@@ -136,6 +136,8 @@ Release switches after startup, reconnect, or configuration changes before using
 them. Disconnecting the controller releases its PTT requests without releasing
 other PTT sources. Relay-only v1 firmware remains supported, without switch inputs.
 
+**Optional hardware:** See [DVMConsole - GPIO Relay & Light Tower](https://makerworld.com/en/models/3862581-dvmconsole-gpio-relay-light-tower#profileId-4469149) on MakerWorld for the printable enclosure files, bill of materials (BOM), and PDF build guide. Use **Test relay** to check each light before assigning triggers.
+
 ## Reset Settings
 
 Clears saved user settings.

@@ -61,6 +61,10 @@ The same documentation is also built into the app under `Help > Documentation`.
 - [Audio Settings](dvmconsole/Docs/Getting%20Started/04-Operations/03-Audio%20Settings.md)
 - [Alert Tones](dvmconsole/Docs/Getting%20Started/04-Operations/04-Alert%20Tones.md)
 
+### Optional GPIO hardware
+
+The [DVMConsole - GPIO Relay & Light Tower](https://makerworld.com/en/models/3862581-dvmconsole-gpio-relay-light-tower#profileId-4469149) listing on MakerWorld includes the printable enclosure files, bill of materials (BOM), and step-by-step PDF build guide. See the [Console GPIO guide](firmware/ConsoleGpio/README.md#tower-light) for the Arduino firmware and wiring.
+
 ## Building From Source
 
 Most users should use the downloads above. For developers, the [Building guide](dvmconsole/Docs/Getting%20Started/02-Building.md) covers Visual Studio, the .NET SDK, submodules, native codec requirements, and release packaging.

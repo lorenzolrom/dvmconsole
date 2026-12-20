@@ -4,6 +4,10 @@ Console GPIO provides eight independently controlled relay outputs and six switc
 
 ## Tower light
 
+The [DVMConsole - GPIO Relay & Light Tower](https://makerworld.com/en/models/3862581-dvmconsole-gpio-relay-light-tower#profileId-4469149) listing on MakerWorld includes the STL files, a multi-plate 3MF project, the full bill of materials (BOM), and a PDF guide to assembly, wiring, and testing.
+
+The tower uses relays 1-5. The enclosure's 10-pin rear connector provides access to relays 6-8 and the six switch inputs. You can use Console GPIO without the enclosure or tower.
+
 ### Hardware
 
 - [Arduino Uno R3](https://www.amazon.com/dp/B008GRTSV6)
