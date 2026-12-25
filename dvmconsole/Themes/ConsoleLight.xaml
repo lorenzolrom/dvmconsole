@@ -8,4 +8,5 @@
     <SolidColorBrush x:Key="ConsoleIconBlue" Color="#006BA6" />
     <SolidColorBrush x:Key="ConsoleIconGreen" Color="#008340" />
     <SolidColorBrush x:Key="ConsoleIconAmber" Color="#9A6100" />
+    <SolidColorBrush x:Key="ConsoleIconRed" Color="#C62828" />
 </ResourceDictionary>

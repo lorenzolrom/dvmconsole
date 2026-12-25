@@ -87,6 +87,7 @@ namespace dvmconsole.Controls
         private string lastSrcId = "0";
         private double volume = DEFAULT_VOLUME;
         private System.Windows.Threading.DispatcherTimer statusMessageTimer;
+        private bool emergencyLit;
         private bool isRxOnly;
         private bool isEncryptionSelectable;
         private bool isSelected;
@@ -1353,6 +1354,7 @@ namespace dvmconsole.Controls
             SystemTextBlock.FontSize = metadataFontSize;
             TarTextBlock.FontSize = metadataFontSize;
             StatusMessageTextBlock.FontSize = metadataFontSize;
+            EmergencyTextBlock.FontSize = metadataFontSize;
             FneConnectionWarningTextBlock.FontSize = metadataFontSize;
             SelectableEncryptionButton.Width = metadataFontSize * 2.2;
             SelectableEncryptionButton.Height = metadataFontSize * 1.4;
@@ -1556,6 +1558,29 @@ namespace dvmconsole.Controls
         }
 
         /// <summary>
+        /// Shows or removes an emergency on this card.
+        /// </summary>
+        /// <param name="text">Text that stays on the card, or null when there is no emergency.</param>
+        /// <param name="detail">Tooltip with the caller's name and the time.</param>
+        /// <param name="lit">True on the red half of the flash.</param>
+        internal void SetEmergency(string text, string detail, bool lit)
+        {
+            bool active = text != null;
+            bool small = CardSize == ResourceCardSize.Small;
+            EmergencyTextBlock.Text = SmallEmergencyTextBlock.Text = text ?? string.Empty;
+            EmergencyTextBlock.ToolTip = SmallEmergencyBox.ToolTip = detail;
+            EmergencyTextBlock.Visibility = active && !small ? Visibility.Visible : Visibility.Collapsed;
+            SmallEmergencyBox.Visibility = active && small ? Visibility.Visible : Visibility.Collapsed;
+            LastSrcIdTextBlock.Visibility = active && small ? Visibility.Hidden : Visibility.Visible;
+
+            bool isLit = active && lit;
+            if (emergencyLit == isLit)
+                return;
+            emergencyLit = isLit;
+            UpdateBackground();
+        }
+
+        /// <summary>
         /// 
         /// </summary>
         private void UpdateBackground()
@@ -1566,7 +1591,11 @@ namespace dvmconsole.Controls
                 return;
             }
 
-            if (IsReceivingEncrypted)
+            if (emergencyLit)
+            {
+                SetCardBackground(RED_GRADIENT);
+            }
+            else if (IsReceivingEncrypted)
             {
                 SetCardBackground(ORANGE_GRADIENT);
             }

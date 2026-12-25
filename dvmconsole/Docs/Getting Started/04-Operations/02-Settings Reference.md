@@ -134,6 +134,10 @@ Keeps the console above other windows.
 
 Ends every transmission started by PTT, including group PTT. Patches keep forwarding, and tones keep playing. The shortcut is **Esc**.
 
+## Clear All Emergencies
+
+Stops the emergency alarm and the flashing cards and tabs. Same as **Clear Emergency** on the toolbar. See [Console Operation](01-Console%20Operation.md).
+
 ## Groups
 
 Opens the Groups window.

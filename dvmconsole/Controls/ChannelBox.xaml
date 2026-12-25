@@ -44,6 +44,10 @@
                                FontSize="10"
                                TextTrimming="CharacterEllipsis"
                                ToolTip="{Binding LastSrcId}" />
+                    <!-- Takes the place of the last ID on small cards, which have no room for another line. -->
+                    <Viewbox x:Name="SmallEmergencyBox" StretchDirection="DownOnly" HorizontalAlignment="Left" Visibility="Collapsed">
+                        <TextBlock x:Name="SmallEmergencyTextBlock" FontSize="9" FontWeight="Bold" Foreground="White" />
+                    </Viewbox>
                     <!-- Briefly covers the last ID to say why something did not happen. -->
                     <TextBlock x:Name="StatusMessageTextBlock"
                                FontSize="10"
@@ -55,7 +59,9 @@
                                Visibility="Collapsed" />
                 </Grid>
                 <TextBlock x:Name="SystemTextBlock" Text="{Binding SystemName}" FontStyle="Italic" Foreground="Gold" FontSize="10" TextTrimming="CharacterEllipsis"/>
-                <StackPanel x:Name="BadgePanel" Orientation="Horizontal">
+                <!-- May reach under the patch icon, which only covers the lines above. -->
+                <StackPanel x:Name="BadgePanel" Orientation="Horizontal" Margin="0,0,-48,0">
+                    <TextBlock x:Name="EmergencyTextBlock" FontSize="10" FontWeight="Bold" Foreground="White" Margin="0,0,6,0" Visibility="Collapsed" />
                     <TextBlock x:Name="TarTextBlock"
                                Text="TAR"
                                FontSize="10"

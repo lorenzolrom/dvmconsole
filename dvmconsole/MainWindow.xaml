@@ -50,6 +50,7 @@
             </MenuItem>
             <MenuItem Header="_Radio">
                 <MenuItem Header="_Release All PTT" InputGestureText="Esc" Click="ReleaseAllPtt_Click" />
+                <MenuItem Header="Clear All _Emergencies" Click="ClearEmergency_Click" x:Name="menuClearEmergencies" IsEnabled="False" />
                 <MenuItem Header="_Select/Unselect All On Tab" InputGestureText="Ctrl+A" Click="SelectAll_Click" x:Name="menuSelectAll" />
                 <MenuItem Header="_Groups" InputGestureText="Ctrl+G" Click="PatchGroups_Click" x:Name="menuPatchGroups" />
                 <Separator />
@@ -98,7 +99,8 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <ToolBar Grid.Column="0" ClipToBounds="False" Style="{StaticResource MaterialDesignToolBar}" Background="{DynamicResource MaterialDesignPaper}">
+            <ToolBar Grid.Column="0" ClipToBounds="False" Style="{StaticResource MaterialDesignToolBar}" Background="{DynamicResource MaterialDesignPaper}"
+                     MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid, AncestorLevel=2}}">
                 <!-- Application Banner -->
                 <Image Width="48" Height="48" VerticalAlignment="Top" HorizontalAlignment="Left" Source="/dvmconsole;component/Assets/AppIcon.png" Stretch="Uniform" SnapsToDevicePixels="True"/>
                 <Separator />
@@ -232,6 +234,17 @@
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                         Style="{StaticResource ConsoleToolbarButton}">
                     <Control Style="{StaticResource ConsoleToolbarIcon}" Template="{StaticResource ConsoleIcon.Audio}" />
+                </Button>
+
+                <Separator />
+
+                <!-- Clear Emergency: stays on the toolbar when a narrow window moves other buttons to the overflow menu -->
+                <Button x:Name="btnClearEmergency" Height="42" Width="42" Click="ClearEmergency_Click" ToolTip="Clear Emergency" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
+                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolBar.OverflowMode="Never"
+                        AutomationProperties.Name="Clear Emergency"
+                        Style="{StaticResource ConsoleToolbarButton}">
+                    <Control x:Name="iconClearEmergency" Style="{StaticResource ConsoleToolbarIcon}" Template="{StaticResource ConsoleIcon.ClearEmergency}"
+                             Background="{DynamicResource ConsoleIconRed}" />
                 </Button>
             </ToolBar>
 

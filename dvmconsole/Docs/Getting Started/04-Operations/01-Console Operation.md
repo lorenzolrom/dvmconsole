@@ -162,6 +162,22 @@ Tabs show an audio activity icon when a resource on that tab is receiving. Long 
 
 ---
 
+# Emergencies
+
+When a radio keys up on a P25 talkgroup in emergency mode:
+
+- Every card for that talkgroup flashes red and shows **EMERGENCY** with the radio's ID. Hover over the text for the alias and time.
+- The card's tab flashes red with a warning sign. **More** flashes for a hidden zone.
+- An alarm beeps twice a second on this computer. It is never transmitted, patched, or recorded.
+- **Clear Emergency**, the stop sign at the end of the toolbar, flashes red. Its tooltip counts the talkgroups with an emergency.
+- **Event History** records the talkgroup and the caller.
+
+This works whether or not the card is selected, but you only hear the call on a selected card. The alarm continues after the call ends, until you click **Clear Emergency** or choose **Radio > Clear All Emergencies**. Clearing only affects this console: it sends nothing to the radio or to other consoles. If the radio keys up again and is still in emergency mode, the alarm starts again.
+
+DMR, NXDN, and analog emergencies are not detected.
+
+---
+
 # Receiving Pages
 
 P25 pages addressed to the receiving system's configured Console RID play a local

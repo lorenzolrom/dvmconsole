@@ -583,6 +583,9 @@ namespace dvmconsole
             {
                 try
                 {
+                if (e.DUID == P25DUID.LDU1)
+                    CheckP25Emergency(sourceSystemName, e.SrcId, e.DstId, e.StreamId, data);
+
                 foreach (ChannelBox channel in GetReceiveChannels())
                 {
                     if (channel.IsLocalPlayback)

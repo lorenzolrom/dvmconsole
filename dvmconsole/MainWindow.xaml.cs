@@ -1205,6 +1205,7 @@ namespace dvmconsole
         /// </summary>
         private void UnloadCodeplugCore()
         {
+            ForgetEmergencies();
             ClearRuntimeSelectedResourcesForWidgetRebuild();
             ClearResourceWidgets();
             Codeplug = null;
@@ -1264,6 +1265,7 @@ namespace dvmconsole
                 try { await ResetFneConnectionsAsync(); }
                 catch (Exception stopError) { Log.StackTrace(stopError, false); }
                 ClearResourceWidgets();
+                ForgetEmergencies();
                 Codeplug = null;
                 DisableControls();
                 if (!isShuttingDown)
@@ -1364,6 +1366,7 @@ namespace dvmconsole
         private void LoadCodeplugCore(Codeplug loaded)
         {
             Log.Startup("Loading codeplug");
+            ForgetEmergencies();
             ClearNxdnKeys();
             ClearLocalKeys();
             DisableControls();
@@ -4444,6 +4447,7 @@ namespace dvmconsole
             isShuttingDown = true;
             IsEnabled = false;
             statusBarTimer?.Stop();
+            ForgetEmergencies();
             StopSleepWakeHandling();
             channelHoldTimer.Stop();
             channelHoldTimer.Elapsed -= OnHoldTimerElapsed;
