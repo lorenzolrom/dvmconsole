@@ -32,6 +32,11 @@ namespace dvmconsole
         public FnePeer peer;
         public string ConfiguredSystemName { get; }
 
+        private readonly CallRejectionTracker rejections = new();
+        // In-call control events leave out the stream ID. FNECore passes the frame here first, on the same thread.
+        [ThreadStatic]
+        private static uint receivedStreamId;
+
         /*
         ** Methods
         */
@@ -43,6 +48,29 @@ namespace dvmconsole
         {
             peer = (FnePeer)fne;
             ConfiguredSystemName = system?.Name ?? string.Empty;
+
+            peer.NetworkFrameHandler = (_, _, streamId) =>
+            {
+                receivedStreamId = streamId;
+                return false;
+            };
+            peer.P25InCallControl += (_, e) => HandleInCallControl(ChannelMode.P25, e.DstId, e.Command);
+            peer.DMRInCallControl += (_, e) => HandleInCallControl(ChannelMode.DMR, e.DstId, e.Command);
+            peer.NXDNInCallControl += (_, e) => HandleInCallControl(ChannelMode.NXDN, e.DstId, e.Command);
+            peer.AnalogInCallControl += (_, e) => HandleInCallControl(ChannelMode.Analog, e.DstId, e.Command);
+        }
+
+        /// <summary>
+        /// Whether the FNE refused this stream. Nothing more may be sent on it, terminators included: after a
+        /// takeover the talkgroup belongs to someone else.
+        /// </summary>
+        internal bool IsStreamRejected(uint streamId) => rejections.Contains(streamId);
+
+        private void HandleInCallControl(ChannelMode mode, uint destinationId, byte command)
+        {
+            uint streamId = receivedStreamId;
+            if (rejections.TryAdd(mode, streamId, command))
+                mainWindow?.CallRejectedByFne(this, new CallRejection(mode, streamId, destinationId));
         }
 
         /// <summary>

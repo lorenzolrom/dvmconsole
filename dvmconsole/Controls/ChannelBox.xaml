@@ -29,7 +29,7 @@
             <!-- TAR Recording Indicator -->
             <!-- Main Info Section -->
             <StackPanel x:Name="InfoPanel" Grid.Column="1" HorizontalAlignment="Left" Width="147" Margin="22,5,0,4" Grid.ColumnSpan="2" Grid.Row="1">
-                <TextBlock x:Name="ChannelTextBlock" FontWeight="Bold" Foreground="White" FontSize="12" TextTrimming="CharacterEllipsis">
+                <TextBlock x:Name="ChannelTextBlock" FontWeight="Bold" Foreground="White" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding ChannelName}">
                     <TextBlock.Text>
                         <MultiBinding StringFormat="{}{0} ({1})">
                             <Binding Path="ChannelName" />
@@ -37,14 +37,25 @@
                         </MultiBinding>
                     </TextBlock.Text>
                 </TextBlock>
-                <TextBlock x:Name="LastSrcIdTextBlock"
-                           Text="{Binding LastSrcId}"
-                           Foreground="Gold"
-                           FontSize="10"
-                           TextTrimming="CharacterEllipsis"
-                           ToolTip="{Binding LastSrcId}" />
+                <Grid x:Name="LastSrcIdPanel">
+                    <TextBlock x:Name="LastSrcIdTextBlock"
+                               Text="{Binding LastSrcId}"
+                               Foreground="Gold"
+                               FontSize="10"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding LastSrcId}" />
+                    <!-- Briefly covers the last ID to say why something did not happen. -->
+                    <TextBlock x:Name="StatusMessageTextBlock"
+                               FontSize="10"
+                               FontWeight="SemiBold"
+                               Foreground="White"
+                               Background="#FFB71C1C"
+                               Padding="3,0"
+                               TextTrimming="CharacterEllipsis"
+                               Visibility="Collapsed" />
+                </Grid>
                 <TextBlock x:Name="SystemTextBlock" Text="{Binding SystemName}" FontStyle="Italic" Foreground="Gold" FontSize="10" TextTrimming="CharacterEllipsis"/>
-                <StackPanel Orientation="Horizontal">
+                <StackPanel x:Name="BadgePanel" Orientation="Horizontal">
                     <TextBlock x:Name="TarTextBlock"
                                Text="TAR"
                                FontSize="10"
@@ -54,17 +65,43 @@
                                Margin="0,0,6,0"
                                Visibility="{Binding TarIndicatorVisibility}"
                                ToolTip="{Binding TarIndicatorToolTip}" />
-                    <TextBlock x:Name="SelectableEncryptionTextBlock"
-                               Text="SELECT"
-                               FontSize="10"
-                               FontWeight="SemiBold"
-                               Foreground="{Binding SelectableEncryptionForeground}"
-                               TextTrimming="CharacterEllipsis"
-                               Margin="0,0,6,0"
-                               Cursor="Hand"
-                               Visibility="{Binding SelectableEncryptionVisibility}"
-                               ToolTip="{Binding SelectableEncryptionToolTip}"
-                               MouseLeftButtonDown="SelectableEncryptionTextBlock_MouseLeftButtonDown" />
+                    <!-- Secure (O with a stroke) or clear (O) transmit, as marked on a radio's selector. -->
+                    <Button x:Name="SelectableEncryptionButton"
+                            Content="{Binding SelectableEncryptionSymbol}"
+                            Width="22"
+                            Height="14"
+                            FontSize="11"
+                            FontWeight="Bold"
+                            Background="{Binding SelectableEncryptionBackground}"
+                            Foreground="{Binding SelectableEncryptionForeground}"
+                            Margin="0,0,5,0"
+                            Cursor="Hand"
+                            Focusable="False"
+                            Visibility="{Binding SelectableEncryptionVisibility}"
+                            ToolTip="{Binding SelectableEncryptionToolTip}"
+                            AutomationProperties.AutomationId="SelectableEncryptionButton"
+                            AutomationProperties.Name="{Binding SelectableEncryptionToolTip}"
+                            Click="SelectableEncryptionButton_Click">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border Background="{TemplateBinding Background}" BorderBrush="#66FFFFFF" BorderThickness="1" CornerRadius="3">
+                                    <Viewbox Stretch="Uniform" Margin="1,0">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Viewbox>
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                    <Viewbox x:Name="KeyIndicator"
+                             Width="16"
+                             Height="13"
+                             Margin="0,0,5,0"
+                             Visibility="{Binding KeyIndicatorVisibility}">
+                        <Grid Width="32" Height="24" Background="Transparent" ToolTip="{Binding KeyIndicatorToolTip}">
+                            <Path Stroke="{Binding KeyIndicatorBrush}" StrokeThickness="3.6" StrokeLineJoin="Round"
+                                  Data="M13,10 A5.5,5.5 0 1 0 13,14 M13,10 H28 V14 H30 V19 H25 V15 H22 V19 H17 V14 H13 Z" />
+                        </Grid>
+                    </Viewbox>
                     <TextBlock x:Name="FneConnectionWarningTextBlock"
                                Text="FNE"
                                FontSize="10"
@@ -115,16 +152,14 @@
             </Rectangle>
 
             <!-- Volume Slider -->
-            <Slider Minimum="0" Maximum="4" Value="{Binding Volume, Mode=TwoWay}"
-                SmallChange="0.1" LargeChange="0.5" TickFrequency="0.1"
-                IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"
+            <Slider Minimum="0" Maximum="1" Value="{Binding VolumePosition, Mode=TwoWay}"
+                SmallChange="0.02" LargeChange="0.1" IsMoveToPointEnabled="True"
                 Height="21" VerticalAlignment="Center" x:Name="VolumeSlider" 
-                ValueChanged="VolumeSlider_ValueChanged"
                 PreviewMouseWheel="VolumeSlider_PreviewMouseWheel"
                 Loaded="VolumeSlider_Loaded"
                 SizeChanged="VolumeSlider_SizeChanged"
                 Margin="12,0,112,0" 
-                Grid.ColumnSpan="2" Grid.Row="2" ToolTip="Channel Volume">
+                Grid.ColumnSpan="2" Grid.Row="2" ToolTip="{Binding VolumeToolTip}">
                 <Slider.Style>
                     <Style TargetType="Slider">
                         <Setter Property="Template">

@@ -50,12 +50,18 @@ namespace dvmconsole.Controls
         public const double LARGE_CARD_HEIGHT = 158;
 
         public const int DEFAULT_PTT_RELEASE_TAIL_MS = 500;
+        /// <summary>
+        /// How long a card shows why something did not happen, in milliseconds.
+        /// </summary>
+        internal const int STATUS_MESSAGE_MS = 3000;
         private const double DEFAULT_VOLUME = 1.0;
-        private const double VOLUME_STEP = 0.1;
         private const double VOLUME_MARKER_TRACK_PADDING = 4.0;
         private const double VOLUME_METER_VISIBLE_THRESHOLD = 0.01;
         private static readonly Brush SELECTABLE_ENCRYPTION_ON_BRUSH = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FFC107"));
-        private static readonly Brush SELECTABLE_ENCRYPTION_OFF_BRUSH = Brushes.LightGray;
+        private static readonly Brush SELECTABLE_ENCRYPTION_OFF_BRUSH = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#66000000"));
+        private static readonly Brush KEY_LOADED_BRUSH = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#5CF08A"));
+        private static readonly Brush KEY_MISSING_BRUSH = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FF5A5A"));
+        private static readonly Brush KEY_IDLE_BRUSH = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#B0B0B0"));
 
         public readonly static Border BORDER_DEFAULT;
         public readonly static Border BORDER_GREEN;
@@ -80,7 +86,7 @@ namespace dvmconsole.Controls
         private bool isTxEncrypted;
         private string lastSrcId = "0";
         private double volume = DEFAULT_VOLUME;
-        private bool updatingVolumeSlider;
+        private System.Windows.Threading.DispatcherTimer statusMessageTimer;
         private bool isRxOnly;
         private bool isEncryptionSelectable;
         private bool isSelected;
@@ -98,7 +104,12 @@ namespace dvmconsole.Controls
         private string tarIndicatorToolTip = "TAR recording enabled for this channel";
         private Visibility selectableEncryptionVisibility = Visibility.Collapsed;
         private string selectableEncryptionToolTip = "Selectable encryption";
-        private Brush selectableEncryptionForeground = Brushes.LightGray;
+        private Brush selectableEncryptionForeground = Brushes.White;
+        private Brush selectableEncryptionBackground = SELECTABLE_ENCRYPTION_OFF_BRUSH;
+        private string selectableEncryptionSymbol = "O";
+        private Visibility keyIndicatorVisibility = Visibility.Collapsed;
+        private string keyIndicatorToolTip = string.Empty;
+        private Brush keyIndicatorBrush = KEY_IDLE_BRUSH;
         private Visibility fneConnectionWarningVisibility = Visibility.Collapsed;
         private string fneConnectionWarningToolTip = "FNE system disconnected. Transmit disabled.";
 
@@ -208,6 +219,10 @@ namespace dvmconsole.Controls
         /// Optional callback used to approve a new outbound PTT start before UI state is latched.
         /// </summary>
         public Func<ChannelBox, bool> CanStartPtt { get; set; }
+
+        /// <summary>
+        /// Reports a refused transmission: short text for the card, then the full reason.
+        /// </summary>
         internal Action<string, string> ShowTransmitError { get; set; }
 
         /// <summary>
@@ -344,6 +359,7 @@ namespace dvmconsole.Controls
                 isTxEncrypted = value;
                 UpdatePTTColor();
                 UpdateSelectableEncryptionIndicator();
+                RefreshEncryptionState();
                 OnPropertyChanged(nameof(IsTxEncrypted));
             }
         }
@@ -509,6 +525,7 @@ namespace dvmconsole.Controls
                     else
                         EnableControls();
                     UpdateBackground();
+                    RefreshEncryptionState();
                 });
             }
         }
@@ -710,6 +727,86 @@ namespace dvmconsole.Controls
         }
 
         /// <summary>
+        /// Background color for the selectable encryption button.
+        /// </summary>
+        public Brush SelectableEncryptionBackground
+        {
+            get => selectableEncryptionBackground;
+            private set
+            {
+                if (selectableEncryptionBackground != value)
+                {
+                    selectableEncryptionBackground = value;
+                    OnPropertyChanged(nameof(SelectableEncryptionBackground));
+                }
+            }
+        }
+
+        /// <summary>
+        /// Symbol on the selectable encryption button.
+        /// </summary>
+        public string SelectableEncryptionSymbol
+        {
+            get => selectableEncryptionSymbol;
+            private set
+            {
+                if (selectableEncryptionSymbol != value)
+                {
+                    selectableEncryptionSymbol = value;
+                    OnPropertyChanged(nameof(SelectableEncryptionSymbol));
+                }
+            }
+        }
+
+        /// <summary>
+        /// Visibility for the encryption key icon.
+        /// </summary>
+        public Visibility KeyIndicatorVisibility
+        {
+            get => keyIndicatorVisibility;
+            private set
+            {
+                if (keyIndicatorVisibility != value)
+                {
+                    keyIndicatorVisibility = value;
+                    OnPropertyChanged(nameof(KeyIndicatorVisibility));
+                }
+            }
+        }
+
+        /// <summary>
+        /// Tooltip for the encryption key icon.
+        /// </summary>
+        public string KeyIndicatorToolTip
+        {
+            get => keyIndicatorToolTip;
+            private set
+            {
+                if (keyIndicatorToolTip != value)
+                {
+                    keyIndicatorToolTip = value;
+                    OnPropertyChanged(nameof(KeyIndicatorToolTip));
+                }
+            }
+        }
+
+        /// <summary>
+        /// Color of the encryption key icon.
+        /// </summary>
+        public Brush KeyIndicatorBrush
+        {
+            get => keyIndicatorBrush;
+            private set
+            {
+                if (keyIndicatorBrush != value)
+                {
+                    keyIndicatorBrush = value;
+                    OnPropertyChanged(nameof(KeyIndicatorBrush));
+                }
+            }
+        }
+
+        /// <summary>
         /// Visibility for the disconnected/unhealthy FNE badge.
         /// </summary>
         public Visibility FneConnectionWarningVisibility
@@ -749,15 +846,36 @@ namespace dvmconsole.Controls
             get => volume;
             set
             {
-                double steppedValue = NormalizeVolume(value);
-                if (Math.Abs(volume - steppedValue) > 0.0001)
+                double gain = VolumeTaper.Normalize(value);
+                if (Math.Abs(volume - gain) > 0.000001)
                 {
-                    volume = steppedValue;
-                    OnPropertyChanged(nameof(Volume));
-                    audioManager.SetTalkgroupVolume(AudioOutputKey, (float)steppedValue);
-                    SettingsManager.Instance?.UpdateChannelVolume(ChannelSettingsKey, steppedValue);
+                    volume = gain;
+                    OnVolumeChanged();
+                    audioManager.SetTalkgroupVolume(AudioOutputKey, (float)gain);
+                    SettingsManager.Instance?.UpdateChannelVolume(ChannelSettingsKey, gain);
                 }
             }
+        }
+
+        /// <summary>
+        /// Volume slider position from 0 to 1.
+        /// </summary>
+        public double VolumePosition
+        {
+            get => VolumeTaper.ToPosition(volume);
+            set => Volume = VolumeTaper.ToGain(value);
+        }
+
+        /// <summary>
+        /// Current volume in decibels.
+        /// </summary>
+        public string VolumeToolTip => $"Channel volume: {VolumeTaper.Describe(volume)}";
+
+        private void OnVolumeChanged()
+        {
+            OnPropertyChanged(nameof(Volume));
+            OnPropertyChanged(nameof(VolumePosition));
+            OnPropertyChanged(nameof(VolumeToolTip));
         }
 
         /// <summary>
@@ -765,8 +883,8 @@ namespace dvmconsole.Controls
         /// </summary>
         public void SetInitialVolume(double value)
         {
-            volume = NormalizeVolume(value);
-            OnPropertyChanged(nameof(Volume));
+            volume = VolumeTaper.Normalize(value);
+            OnVolumeChanged();
         }
 
         /// <summary>
@@ -1142,27 +1260,31 @@ namespace dvmconsole.Controls
             LeftColumn.Width = new GridLength(42);
             RightColumn.Width = new GridLength(24);
             TopSpacerRow.Height = new GridLength(0);
-            InfoRow.Height = new GridLength(44);
-            ControlsRow.Height = new GridLength(20);
+            InfoRow.Height = new GridLength(46);
+            ControlsRow.Height = new GridLength(18);
             BottomSpacerRow.Height = new GridLength(0);
 
             VolumeMeter.Width = 150;
             VolumeMeter.Height = 4;
             VolumeMeter.Margin = new Thickness(0, -21, 0, 0);
 
-            InfoPanel.Width = 86;
-            InfoPanel.Margin = new Thickness(2, 4, 0, 0);
-            SetInfoFontSizes(10, 8);
+            // The name gets the whole first line; everything else sits beside the PTT button below it.
+            Grid.SetColumn(InfoPanel, 0);
+            Grid.SetColumnSpan(InfoPanel, 3);
+            InfoPanel.Width = 142;
+            InfoPanel.Margin = new Thickness(4, 1, 0, 0);
+            SetInfoFontSizes(11, 9);
             SystemTextBlock.Visibility = Visibility.Collapsed;
 
             PatchMemberIcon.Width = 18;
             PatchMemberIcon.Height = 18;
-            PatchMemberIcon.Margin = new Thickness(0, 4, 4, 0);
+            PatchMemberIcon.Margin = new Thickness(0, 26, 3, 0);
 
-            PttButton.Width = 32;
-            PttButton.Height = 32;
-            PttButton.Margin = new Thickness(0, 8, 0, 0);
-            SetButtonImageSize(PttButton, 30, 30);
+            PttButton.Width = 34;
+            PttButton.Height = 40;
+            PttButton.Margin = new Thickness(0, 20, 0, 0);
+            Grid.SetRowSpan(PttButton, 3);
+            SetButtonImageSize(PttButton, 30, 34);
 
             Grid.SetColumn(VolumeSliderBackground, 0);
             Grid.SetColumnSpan(VolumeSliderBackground, 3);
@@ -1172,7 +1294,6 @@ namespace dvmconsole.Controls
             VolumeSliderBackground.Margin = new Thickness(0);
             Grid.SetColumn(VolumeSlider, 0);
             Grid.SetColumnSpan(VolumeSlider, 3);
-            VolumeSlider.Margin = new Thickness(18, -4, 18, 0);
             VolumeSlider.Height = 16;
             BottomButtonsPanel.Visibility = Visibility.Collapsed;
         }
@@ -1231,7 +1352,12 @@ namespace dvmconsole.Controls
             LastSrcIdTextBlock.FontSize = metadataFontSize;
             SystemTextBlock.FontSize = metadataFontSize;
             TarTextBlock.FontSize = metadataFontSize;
-            SelectableEncryptionTextBlock.FontSize = metadataFontSize;
+            StatusMessageTextBlock.FontSize = metadataFontSize;
+            FneConnectionWarningTextBlock.FontSize = metadataFontSize;
+            SelectableEncryptionButton.Width = metadataFontSize * 2.2;
+            SelectableEncryptionButton.Height = metadataFontSize * 1.4;
+            KeyIndicator.Width = metadataFontSize * 1.6;
+            KeyIndicator.Height = metadataFontSize * 1.3;
         }
 
         private static void SetButtonSize(Button button, double width, double height, double imageWidth, double imageHeight)
@@ -1264,6 +1390,14 @@ namespace dvmconsole.Controls
                 return;
 
             bool smallCard = CardSize == ResourceCardSize.Small;
+            if (smallCard)
+            {
+                // A receive-only card has no PTT button to leave room for.
+                double indent = IsRxOnly || forceHidePttButton ? 0 : 38;
+                LastSrcIdPanel.Margin = new Thickness(indent, 1, 20, 0);
+                BadgePanel.Margin = new Thickness(indent, 1, 20, 0);
+                VolumeSlider.Margin = new Thickness(indent + 2, -2, 6, 0);
+            }
             Visibility pttVisibility = (IsRxOnly || forceHidePttButton) ? Visibility.Collapsed : Visibility.Visible;
             Visibility txControlVisibility = (IsRxOnly || smallCard) ? Visibility.Collapsed : Visibility.Visible;
             Visibility secondaryButtonVisibility = smallCard ? Visibility.Collapsed : Visibility.Visible;
@@ -1344,9 +1478,11 @@ namespace dvmconsole.Controls
             Dispatcher.Invoke(() =>
             {
                 SelectableEncryptionVisibility = IsEncryptionSelectable ? Visibility.Visible : Visibility.Collapsed;
-                SelectableEncryptionForeground = IsTxEncrypted
+                SelectableEncryptionSymbol = IsTxEncrypted ? "\u00D8" : "O";
+                SelectableEncryptionBackground = IsTxEncrypted
                     ? SELECTABLE_ENCRYPTION_ON_BRUSH
                     : SELECTABLE_ENCRYPTION_OFF_BRUSH;
+                SelectableEncryptionForeground = IsTxEncrypted ? Brushes.Black : Brushes.White;
                 bool analog = string.Equals(ChannelMode, "ANALOG", StringComparison.OrdinalIgnoreCase);
                 SelectableEncryptionToolTip = analog
                     ? IsTxEncrypted
@@ -1356,6 +1492,67 @@ namespace dvmconsole.Controls
                         ? "Selectable encryption: encrypted TX. Click to transmit clear."
                         : "Selectable encryption: clear TX. Click to transmit encrypted.";
             });
+        }
+
+        /// <summary>
+        /// Updates the key icon: green when the transmit key is loaded, red when a selected card lacks it, and gray
+        /// when it would not be used right now.
+        /// </summary>
+        public void RefreshEncryptionState()
+        {
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(new Action(RefreshEncryptionState));
+                return;
+            }
+
+            if (ConfiguredChannel?.HasEncryptionConfig() != true)
+            {
+                KeyIndicatorVisibility = Visibility.Collapsed;
+                return;
+            }
+
+            bool loaded = HasLoadedTransmitKey();
+            string key = $"{ConfiguredChannel.Algo?.Trim().ToUpperInvariant()} key {ConfiguredChannel.GetKeyId():X}";
+            KeyIndicatorVisibility = Visibility.Visible;
+            KeyIndicatorBrush = !IsTxEncrypted || !loaded && !IsSelected ? KEY_IDLE_BRUSH :
+                loaded ? KEY_LOADED_BRUSH : KEY_MISSING_BRUSH;
+            KeyIndicatorToolTip = $"{key} is {(loaded ? "loaded" : "not loaded")}." +
+                (!IsTxEncrypted ? " Transmitting clear." : loaded ? string.Empty : " Encrypted transmit is blocked until it is.");
+        }
+
+        /// <summary>
+        /// Shows a short message in place of the last ID for a few seconds.
+        /// </summary>
+        /// <param name="text">Text that fits on the card.</param>
+        /// <param name="detail">Full explanation, shown on hover.</param>
+        internal void ShowStatusMessage(string text, string detail = null)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                return;
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(new Action(() => ShowStatusMessage(text, detail)));
+                return;
+            }
+
+            StatusMessageTextBlock.Text = text;
+            StatusMessageTextBlock.ToolTip = detail ?? text;
+            StatusMessageTextBlock.Visibility = Visibility.Visible;
+            if (statusMessageTimer == null)
+            {
+                statusMessageTimer = new System.Windows.Threading.DispatcherTimer
+                {
+                    Interval = TimeSpan.FromMilliseconds(STATUS_MESSAGE_MS)
+                };
+                statusMessageTimer.Tick += (_, _) =>
+                {
+                    statusMessageTimer.Stop();
+                    StatusMessageTextBlock.Visibility = Visibility.Collapsed;
+                };
+            }
+            statusMessageTimer.Stop();
+            statusMessageTimer.Start();
         }
 
         /// <summary>
@@ -1463,7 +1660,7 @@ namespace dvmconsole.Controls
         /// <summary>
         /// Toggles selectable secure TX without changing channel selection.
         /// </summary>
-        private void SelectableEncryptionTextBlock_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        private void SelectableEncryptionButton_Click(object sender, RoutedEventArgs e)
         {
             e.Handled = true;
 
@@ -1473,9 +1670,8 @@ namespace dvmconsole.Controls
             if (PttState || PatchForwardingTxState)
             {
                 bool analog = string.Equals(ChannelMode, "ANALOG", StringComparison.OrdinalIgnoreCase);
-                MessageBox.Show(analog ? "Voice inversion cannot be changed while transmitting." :
-                    "Encryption selection cannot be changed while transmitting.",
-                    analog ? "Selectable Voice Inversion" : "Selectable Encryption", MessageBoxButton.OK, MessageBoxImage.Information);
+                ShowStatusMessage("TRANSMITTING", analog ? "Voice inversion cannot be changed while transmitting." :
+                    "Encryption selection cannot be changed while transmitting.");
                 return;
             }
 
@@ -1540,9 +1736,9 @@ namespace dvmconsole.Controls
             {
                 string message = $"{ChannelName} {ERR_NO_LOADED_ENC_KEY}.";
                 if (ShowTransmitError != null)
-                    ShowTransmitError(message, "Error");
+                    ShowTransmitError("NO KEY", message);
                 else
-                    MessageBox.Show(message, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    ShowStatusMessage("NO KEY", message);
                 PttState = false;
                 return;
             }
@@ -1753,27 +1949,6 @@ namespace dvmconsole.Controls
             PageButtonClicked?.Invoke(sender, this);
         }
 
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
-        private void VolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-        {
-            if (updatingVolumeSlider)
-                return;
-
-            double steppedValue = NormalizeVolume(e.NewValue);
-            if (Math.Abs(steppedValue - e.NewValue) > 0.0001)
-            {
-                updatingVolumeSlider = true;
-                VolumeSlider.Value = steppedValue;
-                updatingVolumeSlider = false;
-            }
-
-            Volume = steppedValue;
-        }
-
         private void VolumeSlider_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
         {
             AdjustVolumeFromMouseWheel(e);
@@ -1789,8 +1964,7 @@ namespace dvmconsole.Controls
             if (!VolumeSlider.IsEnabled)
                 return;
 
-            double direction = e.Delta > 0 ? VOLUME_STEP : -VOLUME_STEP;
-            VolumeSlider.Value = NormalizeVolume(VolumeSlider.Value + direction);
+            VolumePosition += e.Delta > 0 ? VolumeTaper.POSITION_STEP : -VolumeTaper.POSITION_STEP;
             e.Handled = true;
         }
 
@@ -1802,12 +1976,6 @@ namespace dvmconsole.Controls
         private void VolumeSlider_SizeChanged(object sender, SizeChangedEventArgs e)
         {
             UpdateDefaultVolumeMarker();
-        }
-
-        private static double NormalizeVolume(double value)
-        {
-            double steppedValue = Math.Round(value / VOLUME_STEP) * VOLUME_STEP;
-            return Math.Max(0.0, Math.Min(4.0, steppedValue));
         }
 
         private void UpdateDefaultVolumeMarker()
@@ -1822,7 +1990,7 @@ namespace dvmconsole.Controls
             if (sliderWidth <= 0 || range <= 0)
                 return;
 
-            double percent = (DEFAULT_VOLUME - VolumeSlider.Minimum) / range;
+            double percent = (VolumeTaper.ToPosition(DEFAULT_VOLUME) - VolumeSlider.Minimum) / range;
             double usableWidth = Math.Max(0, sliderWidth - (VOLUME_MARKER_TRACK_PADDING * 2));
             double markerWidth = marker.Width > 0 ? marker.Width : 2.0;
             double x = VOLUME_MARKER_TRACK_PADDING + (usableWidth * percent) - (markerWidth / 2.0);

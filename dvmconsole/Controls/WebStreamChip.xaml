@@ -49,21 +49,18 @@
             <Slider x:Name="VolumeSlider"
                     Grid.Row="2"
                     Minimum="0"
-                    Maximum="4"
-                    Value="{Binding Volume, Mode=TwoWay}"
-                    SmallChange="0.1"
-                    LargeChange="0.5"
-                    TickFrequency="0.1"
-                    IsSnapToTickEnabled="True"
+                    Maximum="1"
+                    Value="{Binding VolumePosition, Mode=TwoWay}"
+                    SmallChange="0.02"
+                    LargeChange="0.1"
                     IsMoveToPointEnabled="True"
                     VerticalAlignment="Center"
                     Height="22"
                     Margin="8,0,8,0"
-                    ValueChanged="VolumeSlider_ValueChanged"
                     PreviewMouseWheel="VolumeSlider_PreviewMouseWheel"
                     Loaded="VolumeSlider_Loaded"
                     SizeChanged="VolumeSlider_SizeChanged"
-                    ToolTip="Stream Volume">
+                    ToolTip="{Binding VolumeToolTip}">
                 <Slider.Style>
                     <Style TargetType="Slider">
                         <Setter Property="Template">

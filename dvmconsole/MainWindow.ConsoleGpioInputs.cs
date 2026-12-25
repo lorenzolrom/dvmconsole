@@ -48,7 +48,7 @@ namespace dvmconsole
                 gpioInputSettings = settingsManager.ConsoleGpio;
                 if (latest == null || Stopwatch.GetElapsedTime(latest.Timestamp) > TimeSpan.FromSeconds(1) ||
                     isShuttingDown || isReloadingResources || editingPttKeybinds || editingConsoleGpioInputs ||
-                    transmitErrorDialogs != 0 || !IsEnabled || changedSettings)
+                    !IsEnabled || changedSettings)
                 {
                     ResetConsoleGpioInputs(clearToggle: latest == null || changedSettings || isShuttingDown || isReloadingResources);
                     if (controller != null)

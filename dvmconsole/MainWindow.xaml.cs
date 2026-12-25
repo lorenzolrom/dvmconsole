@@ -84,8 +84,8 @@ namespace dvmconsole
 
         public const int PCM_SAMPLES_LENGTH = 320; // MBE_SAMPLES_LENGTH * 2
 
-        public const int MAX_SYSTEM_NAME_LEN = 10;
-        public const int MAX_CHANNEL_NAME_LEN = 21;
+        public const int MAX_SYSTEM_NAME_LEN = CodeplugLoader.MAX_SYSTEM_NAME_LEN;
+        public const int MAX_CHANNEL_NAME_LEN = CodeplugLoader.MAX_CHANNEL_NAME_LEN;
 
         private const string INVALID_SYSTEM = "INVALID SYSTEM";
         private const string INVALID_CODEPLUG_CHANNEL = "INVALID CODEPLUG CHANNEL";
@@ -349,7 +349,11 @@ namespace dvmconsole
             tarManager = new TarManager(settingsManager);
             InitializeKeyboardShortcuts();
             callHistoryWindow = new CallHistoryWindow(settingsManager, CallHistoryWindow.MAX_CALL_HISTORY, eventHistoryMode: true);
-            patchGroupsWindow = new PatchGroupsWindow(settingsManager, ResolvePatchTalkgroupState);
+            patchGroupsWindow = new PatchGroupsWindow(settingsManager, ResolvePatchTalkgroupState)
+            {
+                MemberVisibleResolver = member => IsPatchMemberVisible(member, GetHiddenResourceZoneSet())
+            };
+            patchGroupsWindow.TransmitRefused += message => RefuseTransmit(null, message);
             patchGroupsWindow.MembershipsCommitted += PatchGroupsWindow_MembershipsCommitted;
             patchGroupsWindow.GroupModesCommitted += PatchGroupsWindow_GroupModesCommitted;
             patchGroupsWindow.GroupEnabledStatesCommitted += PatchGroupsWindow_GroupEnabledStatesCommitted;
@@ -1112,9 +1116,100 @@ namespace dvmconsole
         /// Helper to load the codeplug.
         /// </summary>
         /// <param name="filePath"></param>
-        private Task LoadCodeplug(string filePath)
+        /// <returns>True when the file is now in use; otherwise the previous codeplug, if any, still is.</returns>
+        private async Task<bool> LoadCodeplug(string filePath)
         {
-            return ReloadResourcesAsync((_, _) => LoadCodeplugCore(filePath));
+            Codeplug loaded;
+            List<string> problems;
+            try
+            {
+                // Check the whole file first, so a mistake in it cannot take down the codeplug in use.
+                loaded = CodeplugLoader.Load(filePath, out problems);
+            }
+            catch (CodeplugLoadException ex)
+            {
+                Log.WriteWarning($"Codeplug '{Path.GetFileName(filePath)}' was not loaded. {ex.Message}");
+                bool keepsCurrent = Codeplug != null;
+                if (!keepsCurrent)
+                    DisableControls();
+                MessageBox.Show($"{Path.GetFileName(filePath)} was not loaded.\n\n{ex.Message}" +
+                    (keepsCurrent ? "\n\nThe codeplug you already had open is still in use." : string.Empty),
+                    "Open Codeplug", MessageBoxButton.OK, MessageBoxImage.Error);
+                return false;
+            }
+
+            await ReloadResourcesAsync((_, _) => LoadCodeplugCore(loaded));
+            if (!ReferenceEquals(Codeplug, loaded))
+                return false;
+
+            if (problems.Count > 0 && !isShuttingDown)
+            {
+                foreach (string problem in problems)
+                    Log.WriteWarning($"Codeplug: {problem}");
+                const int shown = 12;
+                string more = problems.Count > shown ? $"\n\nand {problems.Count - shown} more, listed in the debug log." : string.Empty;
+                MessageBox.Show($"{Path.GetFileName(filePath)} is loaded, but some settings need correcting:\n\n" +
+                    string.Join("\n\n", problems.Take(shown)) + more, "Codeplug Problems", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Loads the codeplug file again to pick up edits.
+        /// </summary>
+        private async void ReloadCodeplug_Click(object sender, RoutedEventArgs e)
+        {
+            if (!string.IsNullOrEmpty(Codeplug?.SourcePath))
+                await LoadCodeplug(Codeplug.SourcePath);
+        }
+
+        /// <summary>
+        /// Disconnects and returns to an empty console, which also stays empty at the next start.
+        /// </summary>
+        private async void CloseCodeplug_Click(object sender, RoutedEventArgs e)
+        {
+            if (Codeplug == null || isReloadingResources)
+                return;
+            if (MessageBox.Show("Close the codeplug? All systems will be disconnected.", "Close Codeplug",
+                MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
+                return;
+
+            await ReloadResourcesAsync((_, _) =>
+            {
+                UnloadCodeplugCore();
+                // An empty codeplug builds the single default tab.
+                Codeplug = new Codeplug();
+                try { CreateTabsFromCodeplug(); }
+                finally { Codeplug = null; }
+                GenerateChannelWidgetsCore(new List<string>(), new List<string>());
+                settingsManager.LastCodeplugPath = string.Empty;
+                settingsManager.SaveSettings();
+                Log.WriteLine("Codeplug closed.");
+            });
+        }
+
+        /// <summary>
+        /// Clears everything that came from a codeplug.
+        /// </summary>
+        private void UnloadCodeplugCore()
+        {
+            ClearRuntimeSelectedResourcesForWidgetRebuild();
+            ClearResourceWidgets();
+            Codeplug = null;
+            ClearLocalKeys();
+            ClearNxdnKeys();
+            patchGroupsWindow.SetPatchGroups(null, null);
+            patchGroupModes = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            patchGroupEnabledStates = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            currentPatchMemberships = new Dictionary<string, List<SettingsManager.PatchTalkgroupMember>>();
+            patchManager.ApplyMemberships(new Dictionary<string, List<SettingsManager.PatchTalkgroupMember>>(), patchGroupModes);
+            PublishActiveGroups(publishImmediately: true, reason: "codeplug unloaded");
+            UpdatePatchMemberIndicators(new Dictionary<string, List<SettingsManager.PatchTalkgroupMember>>(), new Dictionary<string, bool>());
+            UpdateMultiSelectIndicators(new Dictionary<string, List<SettingsManager.PatchTalkgroupMember>>());
+            UpdateTarIndicators();
+            if (patchGroupsWindow.Visibility == Visibility.Visible)
+                patchGroupsWindow.Hide();
+            DisableControls();
         }
 
         /// <summary>Quiesces old resources before replacing their configuration or widgets.</summary>
@@ -1253,7 +1348,7 @@ namespace dvmconsole
             catch (Exception ex) { Log.StackTrace(ex, false); }
         }
 
-        private void LoadCodeplugCore(string filePath)
+        private void LoadCodeplugCore(Codeplug loaded)
         {
             Log.Startup("Loading codeplug");
             ClearNxdnKeys();
@@ -1263,84 +1358,8 @@ namespace dvmconsole
 
             try
             {
-                var deserializer = new DeserializerBuilder()
-                    .WithNamingConvention(CamelCaseNamingConvention.Instance)
-                    .IgnoreUnmatchedProperties()
-                    .Build();
-
-                filePath = Path.GetFullPath(filePath);
-                string yaml = File.ReadAllText(filePath);
-                Codeplug = deserializer.Deserialize<Codeplug>(yaml);
-                if (Codeplug != null)
-                    Codeplug.SourcePath = filePath;
-                Codeplug?.NormalizeGroups();
-
-                // perform codeplug validation
-                List<string> errors = new List<string>();
-
-                // ensure string lengths are acceptable
-                // systems
-                Dictionary<string, string> replacedSystemNames = new Dictionary<string, string>();
-                foreach (Codeplug.System system in Codeplug.Systems ?? new List<Codeplug.System>())
-                {
-                    // ensure system name is less then or equals to the max
-                    if (system.Name.Length > MAX_SYSTEM_NAME_LEN)
-                    {
-                        string original = system.Name;
-                        system.Name = system.Name.Substring(0, MAX_SYSTEM_NAME_LEN);
-                        replacedSystemNames.Add(original, system.Name);
-                        Log.WriteLine($"{original} SYSTEM NAME was greater then {MAX_SYSTEM_NAME_LEN} characters, truncated {system.Name}");
-                    }
-                }
-
-                // zones
-                foreach (Codeplug.Zone zone in Codeplug.Zones ?? new List<Codeplug.Zone>())
-                {
-                    // channels
-                    foreach (Codeplug.Channel channel in zone.Channels ?? new List<Codeplug.Channel>())
-                    {
-                        if (Codeplug.Systems.Find((x) => x.Name == channel.System) == null)
-                            errors.Add($"{channel.Name} refers to an {INVALID_SYSTEM} {channel.System}.");
-
-                        if (!channel.ValidateP25EncryptionConfig(out string encryptionError))
-                            errors.Add($"{channel.Name}: {encryptionError} TX is blocked until corrected.");
-
-                        // because we possibly truncated system names above lets see if we
-                        // have to replaced the related system name
-                        if (replacedSystemNames.ContainsKey(channel.System))
-                            channel.System = replacedSystemNames[channel.System];
-
-                        // ensure channel name is less then or equals to the max
-                        if (channel.Name.Length > MAX_CHANNEL_NAME_LEN)
-                        {
-                            string original = channel.Name;
-                            channel.Name = channel.Name.Substring(0, MAX_CHANNEL_NAME_LEN);
-                            Log.WriteLine($"{original} CHANNEL NAME was greater then {MAX_CHANNEL_NAME_LEN} characters, truncated {channel.Name}");
-                        }
-
-                        // clamp slot value
-                        if (channel.Slot <= 0)
-                            channel.Slot = 1;
-                        if (channel.Slot > 2)
-                            channel.Slot = 1;
-                    }
-
-                    foreach (Codeplug.WebStream stream in zone.WebStreams ?? new List<Codeplug.WebStream>())
-                    {
-                        if (string.IsNullOrWhiteSpace(stream.Name))
-                            errors.Add($"Zone '{zone.Name}' has a web stream missing a name.");
-                        if (string.IsNullOrWhiteSpace(stream.Url))
-                            errors.Add($"Web stream '{stream.Name}' is missing a URL.");
-                    }
-                }
-
-                foreach (Codeplug.Group patchGroup in Codeplug.Groups ?? new List<Codeplug.Group>())
-                {
-                    if (string.IsNullOrWhiteSpace(patchGroup.Name))
-                        errors.Add("A group is missing a name.");
-                    if (!patchGroup.IsPatchGroup() && !patchGroup.IsMultiselectGroup())
-                        errors.Add($"Group '{patchGroup.Name}' has invalid type '{patchGroup.Type}'. Expected 'patch' or 'multiselect'.");
-                }
+                Codeplug = loaded;
+                string filePath = loaded.SourcePath;
 
                 patchGroupsWindow.SetMembershipContext(filePath);
                 patchGroupsWindow.SetPatchGroups(Codeplug.Groups, GetConfiguredChannels());
@@ -1352,18 +1371,6 @@ namespace dvmconsole
                 currentPatchMemberships = ClonePatchMemberships(memberships);
                 patchManager.ApplyMemberships(FilterPatchMemberships(memberships, patchGroupEnabledStates), patchGroupModes);
                 PublishActiveGroups(publishImmediately: true, reason: "codeplug loaded");
-
-                // compile list of errors and throw up a messagebox of doom
-                if (errors.Count > 0)
-                {
-                    string newLine = Environment.NewLine + Environment.NewLine;
-                    string messageBoxString = $"Loaded codeplug {filePath} contains errors. {PLEASE_CHECK_CODEPLUG}" + newLine;
-                    foreach (string error in errors)
-                        messageBoxString += error + newLine;
-                    messageBoxString = messageBoxString.TrimEnd(new char[] { '\r', '\n' });
-
-                    MessageBox.Show(messageBoxString, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-                }
 
                 Log.Startup("Loading configured keys");
                 LoadConfiguredEkcKeys();
@@ -1387,23 +1394,7 @@ namespace dvmconsole
             }
             catch
             {
-                ClearRuntimeSelectedResourcesForWidgetRebuild();
-                ClearResourceWidgets();
-                Codeplug = null;
-                ClearLocalKeys();
-                ClearNxdnKeys();
-                patchGroupsWindow.SetPatchGroups(null, null);
-                patchGroupModes = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
-                patchGroupEnabledStates = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
-                currentPatchMemberships = new Dictionary<string, List<SettingsManager.PatchTalkgroupMember>>();
-                patchManager.ApplyMemberships(new Dictionary<string, List<SettingsManager.PatchTalkgroupMember>>(), patchGroupModes);
-                PublishActiveGroups(publishImmediately: true, reason: "codeplug unloaded");
-                UpdatePatchMemberIndicators(new Dictionary<string, List<SettingsManager.PatchTalkgroupMember>>(), new Dictionary<string, bool>());
-                UpdateMultiSelectIndicators(new Dictionary<string, List<SettingsManager.PatchTalkgroupMember>>());
-                UpdateTarIndicators();
-                if (patchGroupsWindow.Visibility == Visibility.Visible)
-                    patchGroupsWindow.Hide();
-                DisableControls();
+                UnloadCodeplugCore();
                 throw;
             }
         }
@@ -1560,8 +1551,7 @@ namespace dvmconsole
                         channelBox.IsRxOnly = channel.RxOnly;
                         ApplyP25TransmitKey(channelBox, channel);
                         channelBox.CanStartPtt = CanStartChannelPtt;
-                        channelBox.ShowTransmitError = (message, title) =>
-                            ShowConsoleTransmitError(message, title, MessageBoxImage.Error);
+                        channelBox.ShowTransmitError = (cardText, message) => RefuseTransmit(cardText, message, channelBox);
                         channelBox.HasTransmitKey = () => channel.GetChannelMode() switch
                         {
                             Codeplug.ChannelMode.NXDN => HasNxdnKey(channel),
@@ -1765,6 +1755,10 @@ namespace dvmconsole
             if (defaultTab != null)
                 elementToTabMap[playbackChannelBox] = defaultTab;
 
+            // Hiding or showing a tab changes which patch members, and which one-way sources, are usable.
+            patchManager.ApplyMemberships(FilterPatchMemberships(currentPatchMemberships, patchGroupEnabledStates), patchGroupModes);
+            PublishActiveGroups(publishImmediately: false, reason: "resource tabs rebuilt");
+            patchGroupsWindow.RefreshTheme();
             UpdatePatchMemberIndicators(FilterPatchMemberships(currentPatchMemberships), patchGroupEnabledStates);
             UpdateMultiSelectIndicators(FilterMultiSelectMemberships(currentPatchMemberships));
             UpdateTarIndicators();
@@ -3054,6 +3048,17 @@ namespace dvmconsole
                     continue;
                 }
 
+                // Nobody is watching an announcement go out, so never guess between two cards with the same ID.
+                if (IsAmbiguousResourceKey(schedule.TargetResourceKey))
+                {
+                    schedule.Enabled = false;
+                    settingsManager.SaveAlertToneScheduleConfigs(schedules);
+                    string reason = $"Timed announcement '{schedule.DisplayName}' was turned off: more than one resource uses its saved system and talkgroup.";
+                    Log.WriteWarning(reason);
+                    ShowOperatorNotice(reason);
+                    continue;
+                }
+
                 if (IsHiddenResourceTarget(schedule.TargetResourceKey))
                 {
                     AdvanceAlertToneSchedule(schedule, nowLocal);
@@ -3107,6 +3112,37 @@ namespace dvmconsole
             return GetHiddenZoneChannelKeys(hiddenZoneNames).Contains(targetResourceKey.Trim());
         }
 
+        /// <summary>
+        /// Determines whether a saved system/talkgroup key matches transmit resources that differ in mode or
+        /// DMR slot. The same channel repeated on several tabs is one resource, not an ambiguity.
+        /// </summary>
+        private bool IsAmbiguousResourceKey(string resourceKey)
+        {
+            if (string.IsNullOrWhiteSpace(resourceKey))
+                return false;
+
+            return GetConfiguredChannels()
+                .Where(channel => !channel.RxOnly &&
+                    string.Equals(ResourceIdentity.Build(channel.System, channel.Tgid), resourceKey.Trim(), StringComparison.OrdinalIgnoreCase))
+                .Select(channel => (Mode: channel.GetChannelMode(),
+                    Slot: channel.GetChannelMode() == Codeplug.ChannelMode.DMR ? channel.Slot : 0))
+                .Distinct()
+                .Count() > 1;
+        }
+
+        /// <summary>
+        /// Names a tone target, adding its mode and slot when another resource shares its system and talkgroup.
+        /// </summary>
+        private string DescribeToneTarget(ChannelBox channel, bool ambiguous)
+        {
+            Codeplug.Channel config = channel.ConfiguredChannel;
+            string detail = !ambiguous || config == null ? string.Empty :
+                config.GetChannelMode() == Codeplug.ChannelMode.DMR
+                    ? $", DMR slot {config.Slot}"
+                    : $", {config.GetChannelMode().ToString().ToUpperInvariant()}";
+            return $"{channel.ChannelName} ({channel.ResourceSystemName} TG {channel.DstId}{detail})";
+        }
+
         private ChannelBox FindAlertToneScheduleTarget(string targetResourceKey)
         {
             if (string.IsNullOrWhiteSpace(targetResourceKey))
@@ -3155,7 +3191,7 @@ namespace dvmconsole
             }
             catch (Exception ex)
             {
-                ShowConsoleTransmitError($"Failed to generate alert tone: {ex.Message}", "Error", MessageBoxImage.Error);
+                RefuseTransmit(null, $"Alert tone {alertNumber} was not sent: {ex.Message}");
                 Log.StackTrace(ex, false);
             }
         }
@@ -3176,7 +3212,7 @@ namespace dvmconsole
             }
             catch (Exception ex)
             {
-                ShowConsoleTransmitError($"Failed to generate channel hold tone: {ex.Message}", "Error", MessageBoxImage.Error);
+                RefuseTransmit(null, $"The channel marker was not sent: {ex.Message}");
                 Log.StackTrace(ex, false);
             }
         }
@@ -3201,7 +3237,7 @@ namespace dvmconsole
 
             if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
             {
-                ShowConsoleTransmitError("Alert file not set or file not found.", "Alert");
+                RefuseTransmit("NO TONE FILE", "The alert tone was not sent: its file is not set or was not found.", targetChannel);
                 return false;
             }
 
@@ -3214,7 +3250,7 @@ namespace dvmconsole
                 .ToList();
             if (requested.Count == 0)
             {
-                MessageBox.Show("Select a resource before sending tones.", "Alert Tone", MessageBoxButton.OK, MessageBoxImage.Information);
+                RefuseTransmit(null, "Select a resource before sending tones.");
                 return false;
             }
 
@@ -3238,7 +3274,7 @@ namespace dvmconsole
             catch (Exception ex)
             {
                 EndPendingAlertToneSend(pending);
-                ShowConsoleTransmitError($"Failed to process alert tone: {ex.Message}", "Error", MessageBoxImage.Error);
+                RefuseTransmit("TONE NOT SENT", $"The alert tone was not sent: {ex.Message}", targetChannel);
                 Log.StackTrace(ex, false);
                 return false;
             }
@@ -3275,7 +3311,7 @@ namespace dvmconsole
             }
             catch (Exception ex)
             {
-                ShowConsoleTransmitError($"Failed to process alert tone: {ex.Message}", "Error", MessageBoxImage.Error);
+                RefuseTransmit("TONE NOT SENT", $"The alert tone was not sent: {ex.Message}", targetChannel);
                 Log.StackTrace(ex, false);
                 return false;
             }
@@ -4853,7 +4889,7 @@ namespace dvmconsole
         private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e)
         {
             const double widthOffset = 16;
-            const double heightOffset = 115;
+            const double heightOffset = 115 + STATUS_BAR_HEIGHT;
 
             if (!windowLoaded)
                 return;
@@ -4926,7 +4962,7 @@ namespace dvmconsole
         private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
         {
             const double widthOffset = 16;
-            const double heightOffset = 115;
+            const double heightOffset = 115 + STATUS_BAR_HEIGHT;
 
             // set PTT toggle mode (this must be done before channel widgets are defined)
             menuToggleLockWidgets.IsChecked = settingsManager.LockWidgets;
@@ -4938,14 +4974,15 @@ namespace dvmconsole
             menuRestoreSelectedChannels.IsChecked = settingsManager.RestoreSelectedChannelsOnStartup;
             menuKeepWindowOnTop.IsChecked = settingsManager.KeepWindowOnTop;
 
-            if (!string.IsNullOrEmpty(settingsManager.LastCodeplugPath) && File.Exists(settingsManager.LastCodeplugPath))
+            bool loaded = !string.IsNullOrEmpty(settingsManager.LastCodeplugPath) && File.Exists(settingsManager.LastCodeplugPath) &&
                 await LoadCodeplug(settingsManager.LastCodeplugPath);
-            else
+            if (!loaded && Codeplug == null && !isShuttingDown)
                 await GenerateChannelWidgets();
 
             if (isShuttingDown)
                 return;
 
+            StartStatusBar();
             AddConsoleEventHistoryEntry("Console started");
             await ConfigureConsoleGpioAsync(testOnStartup: true);
 
@@ -5022,6 +5059,12 @@ namespace dvmconsole
         /// </summary>
         /// <param name="sender"></param>
         /// <param name="e"></param>
+        private async Task OpenCodeplugFileAsync(string filePath)
+        {
+            if (await LoadCodeplug(filePath) && !isShuttingDown)
+                noSaveSettingsOnClose = false;
+        }
+
         private async void OpenCodeplug_Click(object sender, RoutedEventArgs e)
         {
             OpenFileDialog openFileDialog = new OpenFileDialog
@@ -5032,10 +5075,7 @@ namespace dvmconsole
 
             if (openFileDialog.ShowDialog() == true)
             {
-                await LoadCodeplug(openFileDialog.FileName);
-
-                if (Codeplug != null && !isShuttingDown)
-                    noSaveSettingsOnClose = false;
+                await OpenCodeplugFileAsync(openFileDialog.FileName);
             }
         }
 
@@ -5481,6 +5521,22 @@ namespace dvmconsole
 
         private Task ApplyImportedSettingsToRuntime()
         {
+            Codeplug imported = null;
+            if (!string.IsNullOrWhiteSpace(settingsManager.LastCodeplugPath) && File.Exists(settingsManager.LastCodeplugPath))
+            {
+                try
+                {
+                    imported = CodeplugLoader.Load(settingsManager.LastCodeplugPath, out List<string> problems);
+                    foreach (string problem in problems)
+                        Log.WriteWarning($"Codeplug: {problem}");
+                }
+                catch (CodeplugLoadException ex)
+                {
+                    Log.WriteWarning($"The codeplug named in the imported settings was not loaded. {ex.Message}");
+                    ShowOperatorNotice($"The codeplug named in the imported settings was not loaded. {ex.Message}");
+                }
+            }
+
             return ReloadResourcesAsync((channels, streams) =>
             {
                 menuToggleLockWidgets.IsChecked = settingsManager.LockWidgets;
@@ -5499,8 +5555,8 @@ namespace dvmconsole
                 audioManager.ReloadOutputDevices();
                 ApplyConfiguredInputDevice();
 
-                if (!string.IsNullOrWhiteSpace(settingsManager.LastCodeplugPath) && File.Exists(settingsManager.LastCodeplugPath))
-                    LoadCodeplugCore(settingsManager.LastCodeplugPath);
+                if (imported != null)
+                    LoadCodeplugCore(imported);
                 else
                     GenerateChannelWidgetsCore(channels, streams);
             });
@@ -5693,7 +5749,9 @@ namespace dvmconsole
                     return new AlertToneManagerWindow.AlertToneTargetItem
                     {
                         Key = group.Key,
-                        DisplayName = $"{channel.ChannelName} ({channel.ResourceSystemName} TG {channel.DstId})"
+                        DisplayName = IsAmbiguousResourceKey(group.Key)
+                            ? $"Shared ID, will not send: {channel.ResourceSystemName} TG {channel.DstId}"
+                            : DescribeToneTarget(channel, ambiguous: false)
                     };
                 })
                 .OrderBy(target => target.DisplayName, StringComparer.OrdinalIgnoreCase)
@@ -5782,10 +5840,12 @@ namespace dvmconsole
 
             foreach (ChannelBox channel in selectedChannels.OrderBy(channel => channel.ChannelName, StringComparer.OrdinalIgnoreCase))
             {
+                bool ambiguous = IsAmbiguousResourceKey(BuildChannelSelectionKey(channel));
                 targets.Add(new TonePresetManagerWindow.TonePresetTargetItem
                 {
                     Key = BuildChannelSelectionKey(channel),
-                    DisplayName = $"{channel.ChannelName} ({channel.ResourceSystemName} TG {channel.DstId})",
+                    IsAmbiguous = ambiguous,
+                    DisplayName = DescribeToneTarget(channel, ambiguous),
                     Channels = new List<ChannelBox> { channel },
                     ClearPageStateAfterSend = false
                 });
@@ -5884,10 +5944,12 @@ namespace dvmconsole
 
             foreach (ChannelBox channel in selectedChannels.OrderBy(channel => channel.ChannelName, StringComparer.OrdinalIgnoreCase))
             {
+                bool ambiguous = IsAmbiguousResourceKey(BuildChannelSelectionKey(channel));
                 targets.Add(new DtmfPresetManagerWindow.DtmfPresetTargetItem
                 {
                     Key = BuildChannelSelectionKey(channel),
-                    DisplayName = $"{channel.ChannelName} ({channel.ResourceSystemName} TG {channel.DstId})",
+                    IsAmbiguous = ambiguous,
+                    DisplayName = DescribeToneTarget(channel, ambiguous),
                     Channels = new List<ChannelBox> { channel },
                     ClearPageStateAfterSend = false
                 });
@@ -6034,7 +6096,7 @@ namespace dvmconsole
         private void ResizeCanvasToWindow_Click(object sender, RoutedEventArgs e)
         {
             const double widthOffset = 16;
-            const double heightOffset = 115;
+            const double heightOffset = 115 + STATUS_BAR_HEIGHT;
             
             Canvas activeCanvas = GetActiveCanvas();
 
@@ -6530,7 +6592,7 @@ namespace dvmconsole
             Codeplug.System system = Codeplug.GetSystemForChannel(e.ConfiguredChannel);
             if (system == null)
             {
-                ShowConsoleTransmitError($"{e.ChannelName} refers to an {INVALID_SYSTEM} {e.SystemName}. {PLEASE_CHECK_CODEPLUG}", "Error", MessageBoxImage.Error);
+                RefuseTransmit("INVALID SYSTEM", $"{e.ChannelName} refers to an {INVALID_SYSTEM} {e.SystemName}. {PLEASE_CHECK_CODEPLUG}", e);
                 e.IsSelected = false;
                 selectedChannelsManager.RemoveSelectedChannel(e);
                 return;
@@ -6540,7 +6602,7 @@ namespace dvmconsole
             if (cpgChannel == null)
             {
                 // bryanb: this should actually never happen...
-                ShowConsoleTransmitError($"{e.ChannelName} refers to an {INVALID_CODEPLUG_CHANNEL}. {PLEASE_CHECK_CODEPLUG}", "Error", MessageBoxImage.Error);
+                RefuseTransmit("INVALID CHANNEL", $"{e.ChannelName} refers to an {INVALID_CODEPLUG_CHANNEL}. {PLEASE_CHECK_CODEPLUG}", e);
                 e.IsSelected = false;
                 selectedChannelsManager.RemoveSelectedChannel(e);
                 return;
@@ -6559,7 +6621,7 @@ namespace dvmconsole
                     return;
                 }
 
-                ShowConsoleTransmitError($"{e.ChannelName} has a {ERR_INVALID_FNE_REF}. {PLEASE_RESTART_CONSOLE}", "Error", MessageBoxImage.Error);
+                RefuseTransmit("NO FNE", $"{e.ChannelName} has a {ERR_INVALID_FNE_REF}. {PLEASE_RESTART_CONSOLE}", e);
                 e.IsSelected = false;
                 selectedChannelsManager.RemoveSelectedChannel(e);
                 return;
@@ -7358,6 +7420,8 @@ namespace dvmconsole
                     continue;
                 if (enabledStates != null && (!enabledStates.TryGetValue(kvp.Key, out bool isEnabled) || !isEnabled))
                     continue;
+                if (enabledStates != null && IsOneWaySourceUnavailable(kvp.Key, kvp.Value, hiddenZoneNames))
+                    continue;
 
                 List<SettingsManager.PatchTalkgroupMember> visibleMembers = (kvp.Value ?? new List<SettingsManager.PatchTalkgroupMember>())
                     .Where(member => IsPatchMemberVisible(member, hiddenZoneNames))
@@ -7367,6 +7431,16 @@ namespace dvmconsole
             }
 
             return filtered;
+        }
+
+        /// <summary>
+        /// Determines whether a one-way patch must stay idle because its member 1 is hidden or not in the codeplug.
+        /// Dropping only that member would make the next one the source and forward the wrong channel.
+        /// </summary>
+        private bool IsOneWaySourceUnavailable(string groupName, List<SettingsManager.PatchTalkgroupMember> members, HashSet<string> hiddenZoneNames)
+        {
+            return patchGroupModes != null && patchGroupModes.TryGetValue(groupName, out bool oneWay) && oneWay &&
+                members?.Count > 0 && !IsPatchMemberVisible(members[0], hiddenZoneNames);
         }
 
         private bool IsPatchMemberVisible(SettingsManager.PatchTalkgroupMember member, HashSet<string> hiddenZoneNames)
@@ -7555,7 +7629,7 @@ namespace dvmconsole
         {
             if (App.NoAudio)
                 return;
-            int popupVersion = transmitErrorVersion;
+            int errorVersion = transmitErrorVersion;
             StopPatchPttGroup(groupName);
             EnsureAudioInputCaptureHealthy("patch PTT start");
             bool clearedRxPlaybackForTransmit = false;
@@ -7576,13 +7650,13 @@ namespace dvmconsole
                     continue;
                 }
 
-                if (!ValidateFneConnectionAvailable(system.Name, channelBox, null, showWarning: false))
+                if (!ValidateFneConnectionAvailable(system.Name, channelBox))
                     continue;
 
                 if (!ValidateTalkgroupAvailability(fne, cpgChannel, channelBox))
                     continue;
 
-                if (!ValidateP25Transmit(cpgChannel, channelBox))
+                if (!ValidateP25Transmit(cpgChannel, channelBox, showWarning: true))
                     continue;
 
                 if (channelBox.TxStreamId != 0)
@@ -7628,7 +7702,7 @@ namespace dvmconsole
                 }
             }
 
-            if (!clearedRxPlaybackForTransmit && popupVersion == transmitErrorVersion)
+            if (!clearedRxPlaybackForTransmit && errorVersion == transmitErrorVersion)
                 SignalConsoleGpioPttDenied();
         }
 
@@ -7859,7 +7933,10 @@ namespace dvmconsole
             }
 
             if (!ValidateP25Transmit(cpgChannel, channelBox))
+            {
+                channelBox.ShowStatusMessage("PATCH: NO KEY", "This resource could not take the patched call. The debug log says why.");
                 return 0;
+            }
 
             if (!ValidateFneConnectionAvailable(system.Name, channelBox, null, showWarning: false))
             {
@@ -7867,8 +7944,10 @@ namespace dvmconsole
                 return 0;
             }
 
-            if (!ValidateTalkgroupAvailability(fne, cpgChannel, channelBox))
+            // This is tried again for every patched frame, so it must not raise operator warnings.
+            if (!ValidateTalkgroupAvailability(fne, cpgChannel, channelBox, showWarning: false))
             {
+                channelBox.ShowStatusMessage("PATCH: TG UNAVAILABLE", "This resource could not take the patched call. The debug log says why.");
                 Log.WriteWarning($"Patch forward target blocked: {channelBox.ChannelName} ({systemName} TG {tgid}) is unavailable on the FNE.");
                 return 0;
             }
@@ -8431,14 +8510,17 @@ namespace dvmconsole
                 {
                     if (key != null && !networkKeys.Store(sourceSystemName, received.AlgId, key.KeyId, key.GetKey()))
                         Log.WriteWarning($"({sourceSystemName}) Ignoring unsupported key ALGID {received.AlgId} KID {key.KeyId}.");
+                    if (key != null)
+                        KeyRequests.Answered(sourceSystemName, key.KeyId);
                 }
                 ImportNxdnNetworkKeys(e, sourceSystemName);
-                foreach (ChannelBox channel in selectedChannelsManager.GetSelectedChannels())
+                foreach (ChannelBox channel in GetPttResourceCards())
                 {
                     Codeplug.Channel config = channel.ConfiguredChannel;
                     if (config != null && ResourceIdentity.SystemMatches(config.System, sourceSystemName))
                         ApplyP25TransmitKey(channel, config);
                 }
+                RefreshKeyDisplays();
             });
         }
 

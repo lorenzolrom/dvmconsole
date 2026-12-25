@@ -17,18 +17,35 @@ using System.Threading;
 using System.Threading.Tasks;
 
 using fnecore;
+using dvmconsole.Controls;
 
 namespace dvmconsole
 {
     public partial class MainWindow
     {
         private const int STARTUP_KEY_REQUEST_DELAY_MS = 5000;
-        private const int KEY_REQUEST_SPACING_MS = 100;
 
         private readonly object deferredKeyRequestSync = new();
         private readonly Dictionary<string, HashSet<string>> deferredStartupKeyRequestsBySystem = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, CancellationTokenSource> deferredStartupKeyRequestTimers = new(StringComparer.OrdinalIgnoreCase);
         private bool isRestoringSelectedChannelsOnStartup = false;
+        private KeyRequestQueue keyRequests;
+
+        /// <summary>
+        /// Key requests in progress, created on the UI thread so its continuations stay there.
+        /// </summary>
+        private KeyRequestQueue KeyRequests
+        {
+            get
+            {
+                if (keyRequests == null)
+                {
+                    keyRequests = new KeyRequestQueue(SendMasterKeyRequestNow);
+                    keyRequests.Changed += _ => Dispatcher.BeginInvoke(new Action(RefreshKeyDisplays));
+                }
+                return keyRequests;
+            }
+        }
 
         private void QueueMissingChannelKeys(string systemName)
         {
@@ -112,17 +129,7 @@ namespace dvmconsole
                 }
 
                 foreach ((byte algId, ushort keyId) in requestsToSend)
-                {
-                    cts.Token.ThrowIfCancellationRequested();
-
-                    if (GetFneConnectionEntry(systemName)?.IsConnected != true)
-                        return;
-
-                    if (!TrySendMasterKeyRequest(fne, systemName, algId, keyId))
-                        continue;
-
-                    await Task.Delay(KEY_REQUEST_SPACING_MS, cts.Token);
-                }
+                    TrySendMasterKeyRequest(fne, systemName, algId, keyId);
             }
             catch (TaskCanceledException)
             {
@@ -144,6 +151,7 @@ namespace dvmconsole
         private void CancelDeferredStartupKeyRequests(string systemName)
         {
             networkKeys.ClearRequests(systemName);
+            keyRequests?.Cancel(systemName);
             lock (deferredKeyRequestSync)
             {
                 deferredStartupKeyRequestsBySystem.Remove(systemName);
@@ -183,7 +191,15 @@ namespace dvmconsole
             return TrySendMasterKeyRequest(fne, system.Name, algId, keyId);
         }
 
-        private bool TrySendMasterKeyRequest(PeerSystem fne, string systemName, byte algId, ushort keyId)
+        /// <summary>
+        /// Queues a request for a missing key.
+        /// </summary>
+        /// <param name="fne">Connected peer.</param>
+        /// <param name="systemName">Configured system name.</param>
+        /// <param name="algId">Key service algorithm ID.</param>
+        /// <param name="keyId">Key ID.</param>
+        /// <param name="byOperator">Ask now, ahead of waiting requests and despite a recent unanswered one.</param>
+        private bool TrySendMasterKeyRequest(PeerSystem fne, string systemName, byte algId, ushort keyId, bool byOperator = false)
         {
             if (fne?.peer == null || string.IsNullOrWhiteSpace(systemName) || algId is 0 or 0x80 || keyId == 0 ||
                 GetFneConnectionEntry(systemName)?.IsConnected != true)
@@ -203,8 +219,26 @@ namespace dvmconsole
                 return false;
             }
 
+            if (byOperator)
+                networkKeys.ForgetRequest(systemName, algId, keyId);
             if (!networkKeys.TryBeginRequest(systemName, algId, keyId, Environment.TickCount64))
                 return false;
+            return KeyRequests.Enqueue(system.Name, algId, keyId, next: byOperator);
+        }
+
+        /// <summary>
+        /// Sends one queued request, unless its key arrived or its system went away while it waited.
+        /// </summary>
+        private bool SendMasterKeyRequestNow(string systemName, byte algId, ushort keyId)
+        {
+            PeerSystem fne = fneSystemManager?.GetFneSystem(systemName);
+            Codeplug.System system = Codeplug?.Systems?.FirstOrDefault(s =>
+                string.Equals(s.Name, systemName, StringComparison.OrdinalIgnoreCase));
+            if (fne?.peer == null || system == null || isShuttingDown || isReloadingResources ||
+                GetFneConnectionEntry(systemName)?.IsConnected != true ||
+                networkKeys.TryGet(systemName, algId, keyId, out _) || !uint.TryParse(system.Rid, out uint consoleRid))
+                return false;
+
             try
             {
                 fne.peer.SendMasterKeyRequest(algId, keyId, consoleRid);
@@ -217,6 +251,42 @@ namespace dvmconsole
             }
             Log.WriteLine($"({system.Name}) Sent key request RID {consoleRid} ALGID {algId} KID {keyId}");
             return true;
+        }
+
+        /// <summary>
+        /// Asks each connected FNE again for keys this codeplug uses and does not have.
+        /// </summary>
+        /// <returns>The number of requests added.</returns>
+        internal int RequestMissingKeys()
+        {
+            int added = 0;
+            foreach (ChannelBox card in GetPttResourceCards())
+            {
+                Codeplug.Channel config = card.ConfiguredChannel;
+                if (config?.HasEncryptionConfig() != true || card.HasLoadedTransmitKey() ||
+                    config.GetChannelMode() == Codeplug.ChannelMode.DMR)
+                    continue;
+                if (TrySendMasterKeyRequest(fneSystemManager.GetFneSystem(config.System), config.System,
+                    config.GetKeyRequestAlgoId(), config.GetKeyId(), byOperator: true))
+                    added++;
+            }
+            return added;
+        }
+
+        internal (KeyRequestState State, int Attempt) GetKeyRequestState(Codeplug.Channel config) =>
+            keyRequests?.GetState(config.System, config.GetKeyRequestAlgoId(), config.GetKeyId()) ?? (KeyRequestState.None, 0);
+
+        /// <summary>
+        /// Updates everything that shows whether a key is loaded.
+        /// </summary>
+        private void RefreshKeyDisplays()
+        {
+            if (isShuttingDown)
+                return;
+            foreach (ChannelBox card in GetPttResourceCards())
+                card.RefreshEncryptionState();
+            keyStatusWindow?.RefreshKeyStatus();
+            UpdateStatusBar();
         }
 
     }

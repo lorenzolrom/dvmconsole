@@ -23,7 +23,7 @@ namespace dvmconsole
         private DispatcherTimer consoleGpioTimer;
         private long consoleGpioPttDeniedAt;
         private long consoleGpioFneChangedAt;
-        private int transmitErrorDialogs;
+        private long transmitErrorAt;
         private int transmitErrorVersion;
         private readonly Dictionary<ChannelBox, (uint StreamId, ConsoleGpioTrigger Trigger)> gpioToneTransmissions = new();
         private readonly SemaphoreSlim consoleGpioConfiguration = new(1, 1);
@@ -130,27 +130,33 @@ namespace dvmconsole
             Interlocked.Exchange(ref consoleGpioFneChangedAt, Stopwatch.GetTimestamp());
         }
 
-        private void ShowConsoleTransmitError(string message, string title, MessageBoxImage icon = MessageBoxImage.Warning)
+        /// <summary>
+        /// Tells the operator why a transmission did not start, without a popup that would need the mouse to clear.
+        /// </summary>
+        /// <param name="cardText">Short reason shown on the card.</param>
+        /// <param name="message">Full reason, shown in the status bar and on hover.</param>
+        /// <param name="channel">Card that was refused, or null when no single card was.</param>
+        private void RefuseTransmit(string cardText, string message, ChannelBox channel = null)
         {
             if (!Dispatcher.CheckAccess())
             {
-                Dispatcher.Invoke(() => ShowConsoleTransmitError(message, title, icon));
+                Dispatcher.BeginInvoke(new Action(() => RefuseTransmit(cardText, message, channel)));
                 return;
             }
 
             ++transmitErrorVersion;
-            ++transmitErrorDialogs;
-            try
-            {
-                UpdateConsoleGpio(this, EventArgs.Empty);
-                MessageBox.Show(message, title, MessageBoxButton.OK, icon);
-            }
-            finally
-            {
-                --transmitErrorDialogs;
-                UpdateConsoleGpio(this, EventArgs.Empty);
-            }
+            transmitErrorAt = Stopwatch.GetTimestamp();
+            channel?.ShowStatusMessage(cardText, message);
+            ShowOperatorNotice(channel == null ? message : $"{channel.ChannelName}: {message}", temporary: true);
+            PlayTransmitDeniedTone();
+            UpdateConsoleGpio(this, EventArgs.Empty);
         }
+
+        /// <summary>
+        /// Relays set to follow transmit errors stay on for as long as the card shows the reason.
+        /// </summary>
+        private bool IsTransmitErrorShowing => transmitErrorAt != 0 &&
+            Stopwatch.GetElapsedTime(transmitErrorAt).TotalMilliseconds < ChannelBox.STATUS_MESSAGE_MS;
 
         private void UpdateConsoleGpio(object sender, EventArgs e)
         {
@@ -167,23 +173,19 @@ namespace dvmconsole
                 return;
             }
 
-            ConsoleGpioTrigger dialog = transmitErrorDialogs != 0
+            ConsoleGpioTrigger active = IsTransmitErrorShowing
                 ? ConsoleGpioTrigger.TransmitError : ConsoleGpioTrigger.None;
-            ConsoleGpioTrigger active = dialog;
             if (!isReloadingResources)
                 active |= GetConsoleGpioActivity();
 
             byte mask = 0;
-            byte dialogMask = 0;
             for (int index = 0; index < relayTriggers.Length; index++)
             {
                 if ((relayTriggers[index] & active) != 0)
                     mask |= (byte)(1 << index);
-                if ((relayTriggers[index] & dialog) != 0)
-                    dialogMask |= (byte)(1 << index);
             }
 
-            consoleGpio.UpdateMask(mask, dialogMask);
+            consoleGpio.UpdateMask(mask);
         }
 
         private ConsoleGpioTrigger GetConsoleGpioActivity()

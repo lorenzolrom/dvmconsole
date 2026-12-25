@@ -34,6 +34,10 @@ namespace dvmconsole
         /// </summary>
         public string ChannelName { get; set; }
         /// <summary>
+        /// Textual name of the system the key belongs to.
+        /// </summary>
+        public string SystemName { get; set; }
+        /// <summary>
         /// Algorithm ID.
         /// </summary>
         public string AlgId { get; set; }
@@ -91,6 +95,8 @@ namespace dvmconsole
             Dispatcher.Invoke(() =>
             {
                 KeyStatusItems.Clear();
+                int loaded = 0;
+                int total = 0;
 
                 // Iterate through all canvases (all tabs plus the original) so we see
                 // keys for channels on every tab, not just the original canvas.
@@ -139,14 +145,42 @@ namespace dvmconsole
                         KeyStatusItems.Add(new KeyStatusItem
                         {
                             ChannelName = channelBox.ChannelName,
+                            SystemName = system.Name,
                             AlgId = isNxdn ? $"NXDN {cpgChannel.GetNxdnCipherType()}" :
                                 isDmr ? DescribeDmrAlgorithm(cpgChannel.GetDmrAlgorithmId()) : $"0x{cpgChannel.GetAlgoId():X2}",
                             KeyId = $"0x{cpgChannel.GetKeyId():X4}",
-                            KeyStatus = isDmr ? "Encryption unavailable in this build" : hasKey ? "Key Available" : "No Key"
+                            KeyStatus = isDmr ? "Encryption unavailable in this build" : hasKey ? "Key Available" : DescribeMissingKey(cpgChannel)
                         });
+                        if (!isDmr)
+                            total++;
+                        if (!isDmr && hasKey)
+                            loaded++;
                     }
                 }
+
+                SummaryText.Text = total == 0 ? "No encrypted channels in this codeplug." : $"{loaded} of {total} channels have their key.";
+                RequestKeysButton.IsEnabled = loaded < total;
             });
+        }
+
+        private string DescribeMissingKey(Codeplug.Channel channel)
+        {
+            (KeyRequestState state, int attempt) = mainWindow.GetKeyRequestState(channel);
+            return state switch
+            {
+                KeyRequestState.Queued => "No Key - waiting to ask the FNE",
+                KeyRequestState.Requesting => attempt <= 1 ? "Requesting..." : $"Requesting (try {attempt} of {KeyRequestQueue.MAX_ATTEMPTS})...",
+                KeyRequestState.NoReply => "No Key - the FNE did not reply",
+                _ => "No Key"
+            };
+        }
+
+        private void RequestKeys_Click(object sender, RoutedEventArgs e)
+        {
+            int added = mainWindow.RequestMissingKeys();
+            RefreshKeyStatus();
+            if (added == 0)
+                SummaryText.Text += " Nothing to request: check that the FNE is connected.";
         }
 
         private static string DescribeDmrAlgorithm(byte algorithmId) => algorithmId switch

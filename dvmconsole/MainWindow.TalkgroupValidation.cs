@@ -29,23 +29,23 @@ namespace dvmconsole
             return patchGroupsWindow?.IsAnyGroupEditing == true;
         }
 
-        private bool CanStartPttOutsidePatchEditMode(bool showWarning = true)
+        private bool CanStartPttOutsidePatchEditMode(bool showWarning = true, ChannelBox channel = null)
         {
             if (!IsPatchEditModeActive())
                 return true;
 
             Log.WriteWarning("PTT start blocked because patch edit mode is active.");
             if (showWarning)
-                ShowConsoleTransmitError(PATCH_EDIT_PTT_BLOCKED_MESSAGE, "Patch Editing Active");
+                RefuseTransmit("PATCH EDITING", PATCH_EDIT_PTT_BLOCKED_MESSAGE, channel);
 
             return false;
         }
 
         private bool CanStartChannelPtt(ChannelBox channel)
         {
-            int popupVersion = transmitErrorVersion;
+            int errorVersion = transmitErrorVersion;
             bool canStart = CanStartChannelPtt(channel, showWarning: true);
-            if (!canStart && popupVersion == transmitErrorVersion)
+            if (!canStart && errorVersion == transmitErrorVersion)
                 SignalConsoleGpioPttDenied();
             return canStart;
         }
@@ -55,7 +55,7 @@ namespace dvmconsole
             if (App.NoAudio)
             {
                 if (showWarning)
-                    ShowConsoleTransmitError(App.NO_AUDIO_MESSAGE, "No Local Audio");
+                    RefuseTransmit("NO LOCAL AUDIO", App.NO_AUDIO_MESSAGE, channel);
                 return false;
             }
             if (channel == null || channel.IsLocalPlayback)
@@ -71,7 +71,7 @@ namespace dvmconsole
             if (channel.TxStreamId != 0 && !channel.PttState)
                 return false;
 
-            if (!CanStartPttOutsidePatchEditMode(showWarning))
+            if (!CanStartPttOutsidePatchEditMode(showWarning, channel))
                 return false;
 
             if (!TryResolveChannelEndpoint(channel, out Codeplug.Channel cpgChannel, out Codeplug.System system, out PeerSystem fne, out _))
@@ -87,7 +87,7 @@ namespace dvmconsole
                 return false;
             if (!ValidateDmrTransmit(cpgChannel, channel, showWarning))
                 return false;
-            if (!ValidateAnalogTransmit(cpgChannel, showWarning))
+            if (!ValidateAnalogTransmit(cpgChannel, showWarning, channel))
                 return false;
             return ValidateTalkgroupAvailability(fne, cpgChannel, channel, showWarning);
         }
@@ -101,7 +101,7 @@ namespace dvmconsole
                 return false;
             if (!ValidateDmrTransmit(cpgChannel, channel, showWarning))
                 return false;
-            if (!ValidateAnalogTransmit(cpgChannel, showWarning))
+            if (!ValidateAnalogTransmit(cpgChannel, showWarning, channel))
                 return false;
 
             string systemName = cpgChannel.System ?? fne.ConfiguredSystemName ?? fne.SystemName;
@@ -124,7 +124,7 @@ namespace dvmconsole
 
                 Log.WriteWarning($"({systemName}) TX blocked on {cpgChannel.Name} (TG {cpgChannel.Tgid}): {error}");
                 if (showWarning)
-                    ShowConsoleTransmitError($"{systemName} / {cpgChannel.Name} (TG {cpgChannel.Tgid})\n{error}", "Talkgroup Encryption Mismatch");
+                    RefuseTransmit(encrypted ? "TG IS CLEAR ONLY" : "TG REQUIRES ENCRYPTION", error, channel);
                 return false;
             }
 
@@ -134,7 +134,7 @@ namespace dvmconsole
                 fne.DescribeTalkgroupAvailability(cpgChannel));
 
             if (showWarning)
-                ShowConsoleTransmitError(TG_UNAVAILABLE_MESSAGE, "Unavailable Talkgroup");
+                RefuseTransmit("TG UNAVAILABLE", TG_UNAVAILABLE_MESSAGE, channel);
             return false;
         }
 
@@ -173,7 +173,7 @@ namespace dvmconsole
 
             Log.WriteWarning($"TX blocked because FNE system '{normalizedSystemName}' is disconnected.");
             if (showWarning)
-                ShowConsoleTransmitError(FNE_DISCONNECTED_MESSAGE, "FNE Disconnected");
+                RefuseTransmit("FNE DISCONNECTED", FNE_DISCONNECTED_MESSAGE, channel);
 
             return false;
         }

@@ -97,7 +97,7 @@ namespace dvmconsole
             new(ReceiveGroup, ConsoleGpioTrigger.Rx, "Any RX", "A live incoming channel call."),
             new(ReceiveGroup, ConsoleGpioTrigger.RxSecure, "Secure RX", "A live incoming call using digital encryption."),
             new(ReceiveGroup, ConsoleGpioTrigger.PageReceived, "Page Received", "An incoming page is still unacknowledged in Event History."),
-            new(SystemGroup, ConsoleGpioTrigger.TransmitError, "Transmit Error Popup", "On while a Console transmit error or warning popup is open."),
+            new(SystemGroup, ConsoleGpioTrigger.TransmitError, "Transmit Error", "On for 3 seconds when the Console refuses to transmit and shows why."),
             new(SystemGroup, ConsoleGpioTrigger.PttDenied, "PTT Denied Without Popup", "A one-second pulse when PTT is blocked without a popup."),
             new(SystemGroup, ConsoleGpioTrigger.FneDisconnected, "FNE Disconnected", "On while any configured FNE is stopped or disconnected."),
             new(SystemGroup, ConsoleGpioTrigger.FneConnectionChanged, "FNE Connection Change", "A one-second pulse when an FNE connects or disconnects.")

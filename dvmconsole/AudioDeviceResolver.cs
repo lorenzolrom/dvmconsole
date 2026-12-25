@@ -329,6 +329,31 @@ namespace dvmconsole
             return IsWasapiInputDeviceKey(deviceKey) || IsWasapiOutputDeviceKey(deviceKey);
         }
 
+        /// <summary>
+        /// Names the chosen devices that are not connected.
+        /// </summary>
+        /// <param name="inputKey">Saved microphone.</param>
+        /// <param name="outputKey">Saved master output.</param>
+        /// <param name="cardOutputKeys">Saved outputs of individual resources.</param>
+        /// <returns>Text for the operator, or null when nothing is missing.</returns>
+        public static string DescribeMissingDevices(string inputKey, string outputKey, IEnumerable<string> cardOutputKeys)
+        {
+            HashSet<string> inputs = GetInputDeviceOptions().Select(device => device.DeviceKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> outputs = GetOutputDeviceOptions(includeInheritOption: true).Select(device => device.DeviceKey)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            bool IsMissing(string key, HashSet<string> present) => !IsWindowsDefault(key) && !present.Contains(key.Trim());
+
+            List<string> missing = new List<string>();
+            if (IsMissing(inputKey, inputs))
+                missing.Add("microphone");
+            if (IsMissing(outputKey, outputs))
+                missing.Add("speaker");
+            if ((cardOutputKeys ?? Enumerable.Empty<string>()).Any(key => IsMissing(key, outputs)))
+                missing.Add("resource speaker");
+            return missing.Count == 0 ? null
+                : $"Chosen {string.Join(" and ", missing)} not connected, using Windows default";
+        }
+
         public static bool IsWasapiInputDeviceKey(string deviceKey)
         {
             return !string.IsNullOrWhiteSpace(deviceKey) &&

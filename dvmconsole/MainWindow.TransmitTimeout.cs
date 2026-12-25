@@ -23,7 +23,9 @@ namespace dvmconsole
         private const string TIMEOUT_AUDIO_KEY = "__operator_ptt_timeout__";
         private readonly ConcurrentDictionary<ChannelBox, OperatorPttTimeout> operatorPttTimeouts = new();
         private DispatcherTimer transmitTimeoutTimer;
+        private const string TRANSMIT_DENIED_AUDIO_KEY = "__operator_ptt_denied__";
         private long lastTimeoutAlert;
+        private long lastDeniedTone;
         private long lastTimeoutWarning;
 
         private void StartOperatorPtt(ChannelBox channel)
@@ -48,6 +50,29 @@ namespace dvmconsole
             foreach (ChannelBox channel in operatorPttTimeouts.Keys)
                 StopOperatorPtt(channel);
             audioManager?.StopOneShot(TIMEOUT_AUDIO_KEY);
+            audioManager?.StopOneShot(TRANSMIT_DENIED_AUDIO_KEY);
+        }
+
+        /// <summary>
+        /// Plays the local "not transmitting" tone, once when several cards are refused together.
+        /// </summary>
+        private void PlayTransmitDeniedTone()
+        {
+            long now = Stopwatch.GetTimestamp();
+            if (App.NoAudio || lastDeniedTone != 0 && Stopwatch.GetElapsedTime(lastDeniedTone, now).TotalMilliseconds < 500)
+                return;
+            lastDeniedTone = now;
+            try
+            {
+                // Dedicated local playback key: never pass these samples to a TX encoder or TAR.
+                byte[] pcm = new ToneGenerator().GenerateTone(330, 0.4, 0.30);
+                audioManager.StopOneShot(TRANSMIT_DENIED_AUDIO_KEY);
+                audioManager.PlayOneShot(TRANSMIT_DENIED_AUDIO_KEY, pcm);
+            }
+            catch (Exception ex)
+            {
+                Log.WriteWarning($"Unable to play local transmit denied tone: {ex.Message}");
+            }
         }
 
         private bool CanSendOperatorPttAudio(ChannelBox channel, uint stream)

@@ -138,7 +138,8 @@ namespace dvmconsole
             {
                 Log.WriteWarning($"NXDN TX blocked on {config.Name}: {ex.Message}");
                 if (showWarning)
-                    ShowConsoleTransmitError(ex.Message, "NXDN Transmit Unavailable");
+                    RefuseTransmit(channel?.NxdnEndTask.IsCompleted == false ? "STILL FINISHING" :
+                        channel?.IsTxEncrypted == true && !HasNxdnKey(config) ? "NO KEY" : "CHANNEL SETUP ERROR", ex.Message, channel);
                 return false;
             }
         }
@@ -180,7 +181,7 @@ namespace dvmconsole
                                 samples => EncodeNxdnCodeword(channel, samples),
                                 (packet, sequence) =>
                                 {
-                                    if (IsFneSystemConnected(system.Name))
+                                    if (IsFneSystemConnected(system.Name) && !fne.IsStreamRejected(stream))
                                         fne.SendNXDNFrame(call, packet, sequence);
                                 });
                         }

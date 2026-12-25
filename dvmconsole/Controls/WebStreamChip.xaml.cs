@@ -35,7 +35,6 @@ namespace dvmconsole.Controls
         private const int PlaybackBufferLength = 2560;
         private const int MaxConnectionAttempts = 3;
         private const double DefaultVolume = 1.0;
-        private const double VolumeStep = 0.1;
         private const double VolumeMarkerTrackPadding = 4.0;
         private const double AudioActivityRmsThreshold = 0.0035;
         private const short AudioActivityPeakThreshold = 650;
@@ -53,7 +52,6 @@ namespace dvmconsole.Controls
         private bool isConnecting;
         private bool isReceiving;
         private bool isFailed;
-        private bool updatingVolumeSlider;
         private string displayName = string.Empty;
         private string streamUrl = string.Empty;
         private string statusText = "Off";
@@ -194,23 +192,44 @@ namespace dvmconsole.Controls
             get => volume;
             set
             {
-                double normalized = NormalizeVolume(value);
-                if (Math.Abs(volume - normalized) < 0.001)
+                double normalized = VolumeTaper.Normalize(value);
+                if (Math.Abs(volume - normalized) <= 0.000001)
                     return;
 
                 volume = normalized;
                 AudioManager?.SetTalkgroupVolume(ResolveAudioOutputKey(), (float)volume);
                 VolumeChanged?.Invoke(this, volume);
-                OnPropertyChanged(nameof(Volume));
+                OnVolumeChanged();
             }
+        }
+
+        /// <summary>
+        /// Volume slider position from 0 to 1.
+        /// </summary>
+        public double VolumePosition
+        {
+            get => VolumeTaper.ToPosition(volume);
+            set => Volume = VolumeTaper.ToGain(value);
+        }
+
+        /// <summary>
+        /// Current volume in decibels.
+        /// </summary>
+        public string VolumeToolTip => $"Stream volume: {VolumeTaper.Describe(volume)}";
+
+        private void OnVolumeChanged()
+        {
+            OnPropertyChanged(nameof(Volume));
+            OnPropertyChanged(nameof(VolumePosition));
+            OnPropertyChanged(nameof(VolumeToolTip));
         }
 
         public uint StreamId { get; private set; }
 
         public void SetInitialVolume(double value)
         {
-            volume = NormalizeVolume(value);
-            OnPropertyChanged(nameof(Volume));
+            volume = VolumeTaper.Normalize(value);
+            OnVolumeChanged();
         }
 
         public void ApplyCurrentVolume()
@@ -558,22 +577,6 @@ namespace dvmconsole.Controls
             return DisplayName;
         }
 
-        private void VolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-        {
-            if (updatingVolumeSlider)
-                return;
-
-            double steppedValue = NormalizeVolume(e.NewValue);
-            if (Math.Abs(steppedValue - e.NewValue) > 0.0001)
-            {
-                updatingVolumeSlider = true;
-                VolumeSlider.Value = steppedValue;
-                updatingVolumeSlider = false;
-            }
-
-            Volume = steppedValue;
-        }
-
         private void VolumeSlider_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
         {
             AdjustVolumeFromMouseWheel(e);
@@ -589,8 +592,7 @@ namespace dvmconsole.Controls
             if (!VolumeSlider.IsEnabled)
                 return;
 
-            double direction = e.Delta > 0 ? VolumeStep : -VolumeStep;
-            VolumeSlider.Value = NormalizeVolume(VolumeSlider.Value + direction);
+            VolumePosition += e.Delta > 0 ? VolumeTaper.POSITION_STEP : -VolumeTaper.POSITION_STEP;
             e.Handled = true;
         }
 
@@ -602,12 +604,6 @@ namespace dvmconsole.Controls
         private void VolumeSlider_SizeChanged(object sender, SizeChangedEventArgs e)
         {
             UpdateDefaultVolumeMarker();
-        }
-
-        private static double NormalizeVolume(double value)
-        {
-            double steppedValue = Math.Round(value / VolumeStep) * VolumeStep;
-            return Math.Max(0.0, Math.Min(4.0, steppedValue));
         }
 
         private void UpdateDefaultVolumeMarker()
@@ -622,7 +618,7 @@ namespace dvmconsole.Controls
             if (sliderWidth <= 0 || range <= 0)
                 return;
 
-            double percent = (DefaultVolume - VolumeSlider.Minimum) / range;
+            double percent = (VolumeTaper.ToPosition(DefaultVolume) - VolumeSlider.Minimum) / range;
             double usableWidth = Math.Max(0, sliderWidth - (VolumeMarkerTrackPadding * 2));
             double markerWidth = marker.Width > 0 ? marker.Width : 2.0;
             double x = VolumeMarkerTrackPadding + (usableWidth * percent) - (markerWidth / 2.0);

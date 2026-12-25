@@ -69,6 +69,9 @@ namespace dvmconsole
         /// <param name="encrypted">Selected transmit encryption state for a grant demand.</param>
         public void SendP25TDU(uint srcId, uint dstId, bool grantDemand = false, uint streamId = 0, bool encrypted = false)
         {
+            if (streamId != 0 && (this as PeerSystem)?.IsStreamRejected(streamId) == true)
+                return;
+
             RemoteCallData callData = new RemoteCallData()
             {
                 SrcId = srcId,

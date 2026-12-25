@@ -144,6 +144,10 @@ namespace dvmconsole
             public string DisplayName { get; set; } = string.Empty;
             public IReadOnlyList<ChannelBox> Channels { get; set; } = Array.Empty<ChannelBox>();
             public bool ClearPageStateAfterSend { get; set; }
+            /// <summary>
+            /// Another resource has the same system and talkgroup, so a saved preset cannot tell them apart.
+            /// </summary>
+            public bool IsAmbiguous { get; set; }
         }
 
         private TonePresetManagerItem selectedPreset;
@@ -472,8 +476,10 @@ namespace dvmconsole
 
             if (!string.IsNullOrWhiteSpace(preset.TargetResourceKey))
             {
-                return Targets.FirstOrDefault(target =>
+                TonePresetTargetItem saved = Targets.FirstOrDefault(target =>
                     string.Equals(target.Key, preset.TargetResourceKey, StringComparison.OrdinalIgnoreCase));
+                // The saved key fits more than one resource: leave the target empty so the operator picks it.
+                return saved?.IsAmbiguous == true ? null : saved;
             }
 
             return selectedTarget ?? Targets.FirstOrDefault();

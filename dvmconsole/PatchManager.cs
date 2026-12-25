@@ -33,6 +33,10 @@ namespace dvmconsole
             public uint SourceId { get; set; }
             public bool SourceIdLatched { get; set; }
             public DateTime LastActivityUtc { get; set; }
+            /// <summary>
+            /// Members whose FNE refused this call. They are not tried again until the next call.
+            /// </summary>
+            public HashSet<string> RejectedTargets { get; } = new HashSet<string>();
         }
 
         private sealed class ForwardTarget
@@ -120,6 +124,8 @@ namespace dvmconsole
         private readonly Dictionary<string, GroupRuntime> groups = new Dictionary<string, GroupRuntime>();
         private readonly HashSet<string> outboundStreams = new HashSet<string>();
         private readonly Dictionary<string, DateTime> recentlyEndedOutboundStreams = new Dictionary<string, DateTime>();
+        // Streams refused before their start was accepted here.
+        private readonly HashSet<string> rejectedStreams = new HashSet<string>();
         private readonly HashSet<string> activeTargetKeys = new HashSet<string>();
         // A destination stays reserved while a start or stop callback is in flight.
         private readonly HashSet<string> reservedTargetKeys = new HashSet<string>();
@@ -328,7 +334,8 @@ namespace dvmconsole
                     // configured fallback RID when passthrough has no source ID yet.
                     if (sourceStarted || !passthrough || group.Source.SourceIdLatched)
                     {
-                        foreach (PatchMember member in group.Members.Where(m => m.Key != sourceKey && !group.ActiveTargets.ContainsKey(m.Key)))
+                        foreach (PatchMember member in group.Members.Where(m => m.Key != sourceKey && !group.ActiveTargets.ContainsKey(m.Key) &&
+                            !group.Source.RejectedTargets.Contains(m.Key)))
                             starts.Add(new StartWorkItem(group.GroupName, generation, group.Source, member, group.Source.SourceId, passthrough));
                     }
 
@@ -422,6 +429,39 @@ namespace dvmconsole
         }
 
         /// <summary>
+        /// Stops one destination whose FNE refused the call, leaving the rest of the patch running.
+        /// </summary>
+        /// <param name="systemName">Destination system.</param>
+        /// <param name="tgid">Destination talkgroup.</param>
+        /// <param name="streamId">The refused outbound stream.</param>
+        public void RejectTarget(string systemName, string tgid, uint streamId)
+        {
+            string memberKey = BuildKey(systemName, tgid);
+            string streamKey = BuildStreamKey(systemName, tgid, streamId);
+            List<StopWorkItem> stops = new List<StopWorkItem>();
+            lock (sync)
+            {
+                foreach (GroupRuntime group in groups.Values)
+                {
+                    if (!group.ActiveTargets.TryGetValue(memberKey, out ForwardTarget target) || target.StreamId != streamId)
+                        continue;
+                    group.ActiveTargets.Remove(memberKey);
+                    group.Source?.RejectedTargets.Add(memberKey);
+                    stops.Add(new StopWorkItem(target.SystemName, target.Tgid, target.StreamId, target.OutboundSourceId));
+                    outboundStreams.Remove(streamKey);
+                    recentlyEndedOutboundStreams[streamKey] = DateTime.UtcNow + LatePacketSuppressWindow;
+                    activeTargetKeys.Remove(memberKey);
+                    reservedTargetKeys.Add(memberKey);
+                }
+
+                // The start is still in flight on another thread, which checks this before accepting it.
+                if (stops.Count == 0 && reservedTargetKeys.Contains(memberKey))
+                    rejectedStreams.Add(streamKey);
+            }
+            ExecuteStops(stops);
+        }
+
+        /// <summary>
         /// Determines if a stream belongs to patch-generated traffic.
         /// </summary>
         public bool IsPatchedTransmitStream(string systemName, string tgid, uint streamId)
@@ -505,7 +545,10 @@ namespace dvmconsole
                     bool accepted = false;
                     lock (sync)
                     {
-                        if (IsStartCurrentUnsafe(start))
+                        bool rejected = rejectedStreams.Remove(BuildStreamKey(start.Member.SystemName, start.Member.Tgid, streamId));
+                        if (rejected)
+                            start.Source.RejectedTargets.Add(start.Member.Key);
+                        if (!rejected && IsStartCurrentUnsafe(start))
                         {
                             groups[start.GroupName].ActiveTargets[start.Member.Key] = new ForwardTarget
                             {

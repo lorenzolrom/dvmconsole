@@ -52,7 +52,7 @@ namespace dvmconsole
             {
                 Log.WriteWarning($"DMR TX blocked on {config.Name}: {ex.Message}");
                 if (showWarning)
-                    ShowConsoleTransmitError(ex.Message, "DMR Transmit Unavailable");
+                    RefuseTransmit(channel?.DmrEndTask.IsCompleted == false ? "STILL FINISHING" : "CHANNEL SETUP ERROR", ex.Message, channel);
                 return false;
             }
         }
@@ -93,7 +93,8 @@ namespace dvmconsole
                             {
                                 if (!IsFneSystemConnected(system.Name))
                                     throw new InvalidOperationException("The FNE disconnected during DMR transmit.");
-                                fne.SendDMRFrame(call, packet, sequence);
+                                if (!fne.IsStreamRejected(stream))
+                                    fne.SendDMRFrame(call, packet, sequence);
                             });
                     }
                     short[] samples = new short[160];

@@ -8,13 +8,24 @@
         mc:Ignorable="d" Icon="/dvmconsole;component/Assets/key.png"
         Title="Key Status Window" Height="450" Width="800" WindowStartupLocation="CenterOwner">
     <Grid>
-        <ListView x:Name="KeyStatusListView" ItemsSource="{Binding KeyStatusItems}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <DockPanel Margin="10,8,10,8">
+            <Button x:Name="RequestKeysButton" DockPanel.Dock="Right" Content="Request Missing Keys" Padding="12,4,12,4" MinHeight="28"
+                    Style="{StaticResource MaterialDesignPaperDarkButton}" Click="RequestKeys_Click"
+                    ToolTip="Ask each connected FNE again for the keys that are not loaded." />
+            <TextBlock x:Name="SummaryText" VerticalAlignment="Center" TextWrapping="Wrap" />
+        </DockPanel>
+        <ListView Grid.Row="1" x:Name="KeyStatusListView" ItemsSource="{Binding KeyStatusItems}">
             <ListView.View>
                 <GridView>
-                    <GridViewColumn Header="Channel Name" DisplayMemberBinding="{Binding ChannelName}" Width="200" />
-                    <GridViewColumn Header="Algorithm ID" DisplayMemberBinding="{Binding AlgId}" Width="150" />
-                    <GridViewColumn Header="Key ID" DisplayMemberBinding="{Binding KeyId}" Width="120" />
-                    <GridViewColumn Header="Status" DisplayMemberBinding="{Binding KeyStatus}" Width="150" />
+                    <GridViewColumn Header="Channel Name" DisplayMemberBinding="{Binding ChannelName}" Width="180" />
+                    <GridViewColumn Header="System" DisplayMemberBinding="{Binding SystemName}" Width="150" />
+                    <GridViewColumn Header="Algorithm ID" DisplayMemberBinding="{Binding AlgId}" Width="110" />
+                    <GridViewColumn Header="Key ID" DisplayMemberBinding="{Binding KeyId}" Width="80" />
+                    <GridViewColumn Header="Status" DisplayMemberBinding="{Binding KeyStatus}" Width="230" />
                 </GridView>
             </ListView.View>
         </ListView>

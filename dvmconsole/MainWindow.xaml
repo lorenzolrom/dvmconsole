@@ -17,6 +17,7 @@
             <RowDefinition Height="52" />
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <Menu materialDesign:MenuAssist.TopLevelMenuItemHeight="24" Grid.ColumnSpan="2" Background="{DynamicResource MaterialDesignPaper}">
@@ -284,5 +285,30 @@
                 </Canvas.Background>
             </Canvas>
         </ScrollViewer>
+
+        <!-- Status Bar -->
+        <Border x:Name="statusBar" Grid.Row="4" Grid.ColumnSpan="2" Height="24"
+                Background="{DynamicResource MaterialDesignPaper}"
+                BorderBrush="{DynamicResource MaterialDesignDivider}" BorderThickness="0,1,0,0"
+                TextElement.FontSize="12">
+            <DockPanel LastChildFill="True" Margin="10,0">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="statusKeys" Margin="16,0,0,0" />
+                    <TextBlock x:Name="statusPatches" Margin="16,0,0,0" />
+                    <TextBlock x:Name="statusSystems" Margin="16,0,0,0" />
+                    <TextBlock x:Name="statusPttKey" Margin="16,0,0,0" ToolTip="Change it in Radio, PTT Keybinds." />
+                </StackPanel>
+                <TextBlock x:Name="statusCodeplug" DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,16,0" />
+                <!-- Buttons, so they can also be reached without a mouse. -->
+                <Button x:Name="statusAudioWarning" DockPanel.Dock="Left" Visibility="Collapsed" Margin="0,0,16,0"
+                        Cursor="Hand" Click="AudioSettings_Click" ToolTip="Open Audio Settings"
+                        Foreground="{DynamicResource ConsoleIconAmber}" FontWeight="SemiBold"
+                        Style="{StaticResource ConsoleStatusBarButton}" />
+                <Button x:Name="statusNotice" Visibility="Collapsed" HorizontalAlignment="Left"
+                        Cursor="Hand" Click="StatusNotice_Click"
+                        Foreground="{DynamicResource ConsoleIconAmber}" FontWeight="SemiBold"
+                        Style="{StaticResource ConsoleStatusBarButton}" />
+            </DockPanel>
+        </Border>
     </Grid>
 </Window>

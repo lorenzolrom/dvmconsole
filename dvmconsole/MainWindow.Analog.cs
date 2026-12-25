@@ -19,7 +19,7 @@ namespace dvmconsole
 {
     public partial class MainWindow
     {
-        private bool ValidateAnalogTransmit(Codeplug.Channel config, bool showWarning = false)
+        private bool ValidateAnalogTransmit(Codeplug.Channel config, bool showWarning = false, ChannelBox warnOn = null)
         {
             if (config.GetChannelMode() != Codeplug.ChannelMode.Analog)
                 return true;
@@ -40,7 +40,7 @@ namespace dvmconsole
                 "Analog scrambler_code must be 0 (off) or 2 through 16. Code 1's frequency is unknown.";
             Log.WriteWarning($"Analog TX blocked on {config.Name}: {message}");
             if (showWarning)
-                ShowConsoleTransmitError(message, "Analog Transmit Unavailable");
+                RefuseTransmit(finishing ? "STILL FINISHING" : "CHANNEL SETUP ERROR", message, warnOn ?? channel);
             return false;
         }
 
@@ -65,6 +65,8 @@ namespace dvmconsole
                             {
                                 if (!IsFneSystemConnected(system.Name))
                                     throw new InvalidOperationException("The FNE connection was lost.");
+                                if (fne.IsStreamRejected(stream))
+                                    return;
                                 fne.peer.SendMasterTraffic(new Tuple<byte, byte>(Constants.NET_FUNC_PROTOCOL,
                                     Constants.NET_PROTOCOL_SUBFUNC_ANALOG), packet, sequence, stream);
                             });
