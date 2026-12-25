@@ -5017,6 +5017,7 @@ namespace dvmconsole
             // set window configuration
             if (settingsManager.Maximized)
             {
+                KeepWindowOnScreen();
                 windowLoaded = true;
                 WindowState = WindowState.Maximized;
                 ResizeCanvasToWindow_Click(sender, e);
@@ -5056,6 +5057,7 @@ namespace dvmconsole
                     kvp.Value.Height = settingsManager.CanvasHeight;
                 }
 
+                KeepWindowOnScreen();
                 windowLoaded = true;
             }
 

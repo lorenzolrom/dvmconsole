@@ -44,6 +44,22 @@ namespace dvmconsole
         }
 
         /// <summary>
+        /// Moves the window so the status bar is visible. Windows can open it partly below a small screen.
+        /// </summary>
+        private void KeepWindowOnScreen()
+        {
+            System.Windows.Media.CompositionTarget target = PresentationSource.FromVisual(this)?.CompositionTarget;
+            if (target == null)
+                return;
+
+            var area = System.Windows.Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(this).Handle).WorkingArea;
+            System.Windows.Point topLeft = target.TransformFromDevice.Transform(new System.Windows.Point(area.Left, area.Top));
+            System.Windows.Point bottomRight = target.TransformFromDevice.Transform(new System.Windows.Point(area.Right, area.Bottom));
+            Left = Math.Max(topLeft.X, Math.Min(Left, bottomRight.X - Width));
+            Top = Math.Max(topLeft.Y, Math.Min(Top, bottomRight.Y - Height));
+        }
+
+        /// <summary>
         /// Refreshes the counts at the bottom of the window.
         /// </summary>
         private void UpdateStatusBar()
