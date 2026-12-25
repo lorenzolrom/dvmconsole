@@ -6,7 +6,7 @@
         xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
         TextElement.Foreground="{DynamicResource MaterialDesignBody}" TextElement.FontWeight="Regular" TextElement.FontSize="13"
         Style="{StaticResource MaterialDesignWindow}" Background="{DynamicResource MaterialDesignPaper}" FontFamily="{DynamicResource MaterialDesignFont}"
-        mc:Ignorable="d" Icon="/dvmconsole;component/Assets/patch_edit_off.png"
+        mc:Ignorable="d" Icon="/dvmconsole;component/Assets/patch_edit_on_light.png"
         Title="Groups" Height="450" Width="551" WindowStartupLocation="CenterOwner">
     <Window.Resources>
         <ControlTemplate x:Key="CompactWrappedPatchGroupTabsTemplate" TargetType="{x:Type TabControl}">

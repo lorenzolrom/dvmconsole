@@ -119,9 +119,13 @@ namespace dvmconsole
         }
 
         private static readonly BitmapImage TRANSMIT_OUT_PATCH_ICON = new BitmapImage(new Uri("pack://application:,,,/dvmconsole;component/Assets/transmit_out_patch.png"));
+        private static readonly BitmapImage TRANSMIT_OUT_PATCH_LIGHT_ICON = new BitmapImage(new Uri("pack://application:,,,/dvmconsole;component/Assets/transmit_out_patch_light.png"));
         private static readonly BitmapImage TRANSMIT_IN_PATCH_ICON = new BitmapImage(new Uri("pack://application:,,,/dvmconsole;component/Assets/transmit_in_patch.png"));
+        private static readonly BitmapImage TRANSMIT_IN_PATCH_LIGHT_ICON = new BitmapImage(new Uri("pack://application:,,,/dvmconsole;component/Assets/transmit_in_patch_light.png"));
         private static readonly BitmapImage PATCH_EDIT_OFF_ICON = new BitmapImage(new Uri("pack://application:,,,/dvmconsole;component/Assets/patch_edit_off.png"));
+        private static readonly BitmapImage PATCH_EDIT_OFF_LIGHT_ICON = new BitmapImage(new Uri("pack://application:,,,/dvmconsole;component/Assets/patch_edit_off_light.png"));
         private static readonly BitmapImage PATCH_EDIT_ON_ICON = new BitmapImage(new Uri("pack://application:,,,/dvmconsole;component/Assets/patch_edit_on.png"));
+        private static readonly BitmapImage PATCH_EDIT_ON_LIGHT_ICON = new BitmapImage(new Uri("pack://application:,,,/dvmconsole;component/Assets/patch_edit_on_light.png"));
         private static readonly BitmapImage TRANSMIT_OUT_MSEL_ICON = new BitmapImage(new Uri("pack://application:,,,/dvmconsole;component/Assets/transmit_out_msel.png"));
         private static readonly BitmapImage TRANSMIT_IN_MSEL_ICON = new BitmapImage(new Uri("pack://application:,,,/dvmconsole;component/Assets/transmit_in_msel.png"));
         private static readonly BitmapImage MSEL_EDIT_OFF_ICON = new BitmapImage(new Uri("pack://application:,,,/dvmconsole;component/Assets/msel_inactive.png"));
@@ -156,6 +160,8 @@ namespace dvmconsole
         private string membershipContextKey = string.Empty;
 
         private bool IsDarkTheme => settingsManager?.DarkMode == true;
+        private BitmapImage PatchPttInactiveIcon => IsDarkTheme ? TRANSMIT_OUT_PATCH_ICON : TRANSMIT_OUT_PATCH_LIGHT_ICON;
+        private BitmapImage PatchEditInactiveIcon => IsDarkTheme ? PATCH_EDIT_OFF_ICON : PATCH_EDIT_OFF_LIGHT_ICON;
         private Brush ButtonIdleBackground => IsDarkTheme ? BUTTON_IDLE_BACKGROUND_DARK : BUTTON_IDLE_BACKGROUND_LIGHT;
         private Brush PanelIdleBackground => IsDarkTheme ? PANEL_IDLE_BACKGROUND_DARK : PANEL_IDLE_BACKGROUND_LIGHT;
         private Brush EditStatusBackground => IsDarkTheme ? EDIT_STATUS_BACKGROUND_DARK : EDIT_STATUS_BACKGROUND_LIGHT;
@@ -273,7 +279,7 @@ namespace dvmconsole
 
                 Image pttIcon = new Image
                 {
-                    Source = isMultiSelect ? TRANSMIT_OUT_MSEL_ICON : TRANSMIT_OUT_PATCH_ICON,
+                    Source = isMultiSelect ? TRANSMIT_OUT_MSEL_ICON : PatchPttInactiveIcon,
                     Width = 24,
                     Height = 24,
                     Margin = new Thickness(0, 0, 8, 0)
@@ -351,7 +357,7 @@ namespace dvmconsole
 
                 Image editIcon = new Image
                 {
-                    Source = isMultiSelect ? MSEL_EDIT_OFF_ICON : PATCH_EDIT_OFF_ICON,
+                    Source = isMultiSelect ? MSEL_EDIT_OFF_ICON : PatchEditInactiveIcon,
                     Width = 24,
                     Height = 24,
                     Margin = new Thickness(0, 0, 8, 0)
@@ -549,7 +555,10 @@ namespace dvmconsole
         public void RefreshTheme()
         {
             foreach (PatchTabContext context in tabContexts.Values)
+            {
                 RebuildTalkgroupList(context);
+                UpdateContextVisualState(context);
+            }
         }
 
         public void SetAlertToneTransmitting(string groupName, bool transmitting)
@@ -1367,9 +1376,9 @@ namespace dvmconsole
                 : new SolidColorBrush(Color.FromRgb(0x15, 0x65, 0xC0));
         }
 
-        private static BitmapImage GetPttInactiveIcon(PatchTabContext context) => context.GroupType == "multiselect" ? TRANSMIT_OUT_MSEL_ICON : TRANSMIT_OUT_PATCH_ICON;
-        private static BitmapImage GetPttActiveIcon(PatchTabContext context) => context.GroupType == "multiselect" ? TRANSMIT_IN_MSEL_ICON : TRANSMIT_IN_PATCH_ICON;
-        private static BitmapImage GetEditInactiveIcon(PatchTabContext context) => context.GroupType == "multiselect" ? MSEL_EDIT_OFF_ICON : PATCH_EDIT_OFF_ICON;
-        private static BitmapImage GetEditActiveIcon(PatchTabContext context) => context.GroupType == "multiselect" ? MSEL_EDIT_ON_ICON : PATCH_EDIT_ON_ICON;
+        private BitmapImage GetPttInactiveIcon(PatchTabContext context) => context.GroupType == "multiselect" ? TRANSMIT_OUT_MSEL_ICON : PatchPttInactiveIcon;
+        private BitmapImage GetPttActiveIcon(PatchTabContext context) => context.GroupType == "multiselect" ? TRANSMIT_IN_MSEL_ICON : IsDarkTheme ? TRANSMIT_IN_PATCH_ICON : TRANSMIT_IN_PATCH_LIGHT_ICON;
+        private BitmapImage GetEditInactiveIcon(PatchTabContext context) => context.GroupType == "multiselect" ? MSEL_EDIT_OFF_ICON : PatchEditInactiveIcon;
+        private BitmapImage GetEditActiveIcon(PatchTabContext context) => context.GroupType == "multiselect" ? MSEL_EDIT_ON_ICON : IsDarkTheme ? PATCH_EDIT_ON_ICON : PATCH_EDIT_ON_LIGHT_ICON;
     }
 }

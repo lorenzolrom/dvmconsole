@@ -127,7 +127,7 @@
                         Style="{StaticResource ConsoleToolbarButton}">
                     <StackPanel Width="42">
                         <Control Height="28" Style="{StaticResource ConsoleToolbarIcon}" Template="{StaticResource ConsoleIcon.Alert}" />
-                        <TextBlock TextAlignment="Center" TextTrimming="CharacterEllipsis" Text="1" />
+                        <TextBlock TextAlignment="Center" Text="1" />
                     </StackPanel>
                 </Button>
                 <Button x:Name="btnAlert2" Height="42" Width="42" Margin="0,0,4,0" Tag="2" Click="ToolbarAlertTone_Click" ContextMenuOpening="ToolbarAlertTone_ContextMenuOpening" FontSize="10" FontFamily="Arial" ToolTip="Alert Tone 2" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
@@ -135,7 +135,7 @@
                         Style="{StaticResource ConsoleToolbarButton}">
                     <StackPanel Width="42">
                         <Control Height="28" Style="{StaticResource ConsoleToolbarIcon}" Template="{StaticResource ConsoleIcon.Alert}" />
-                        <TextBlock TextAlignment="Center" TextTrimming="CharacterEllipsis" Text="2" />
+                        <TextBlock TextAlignment="Center" Text="2" />
                     </StackPanel>
                 </Button>
                 <Button x:Name="btnAlert3" Height="42" Width="42" Margin="0,0,4,0" Tag="3" Click="ToolbarAlertTone_Click" ContextMenuOpening="ToolbarAlertTone_ContextMenuOpening" FontSize="10" FontFamily="Arial" ToolTip="Alert Tone 3" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
@@ -143,7 +143,7 @@
                         Style="{StaticResource ConsoleToolbarButton}">
                     <StackPanel Width="42">
                         <Control Height="28" Style="{StaticResource ConsoleToolbarIcon}" Template="{StaticResource ConsoleIcon.Alert}" />
-                        <TextBlock TextAlignment="Center" TextTrimming="CharacterEllipsis" Text="3" />
+                        <TextBlock TextAlignment="Center" Text="3" />
                     </StackPanel>
                 </Button>
                 <Button x:Name="btnAlert4" Height="42" Width="42" Margin="0,0,4,0" Tag="4" Click="ToolbarAlertTone_Click" ContextMenuOpening="ToolbarAlertTone_ContextMenuOpening" FontSize="10" FontFamily="Arial" ToolTip="Alert Tone 4" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
@@ -151,7 +151,7 @@
                         Style="{StaticResource ConsoleToolbarButton}">
                     <StackPanel Width="42">
                         <Control Height="28" Style="{StaticResource ConsoleToolbarIcon}" Template="{StaticResource ConsoleIcon.Alert}" />
-                        <TextBlock TextAlignment="Center" TextTrimming="CharacterEllipsis" Text="4" />
+                        <TextBlock TextAlignment="Center" Text="4" />
                     </StackPanel>
                 </Button>
                 <Button x:Name="btnAlert5" Height="42" Width="42" Margin="0,0,4,0" Tag="5" Click="ToolbarAlertTone_Click" ContextMenuOpening="ToolbarAlertTone_ContextMenuOpening" FontSize="10" FontFamily="Arial" ToolTip="Alert Tone 5" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
@@ -159,7 +159,7 @@
                         Style="{StaticResource ConsoleToolbarButton}">
                     <StackPanel Width="42">
                         <Control Height="28" Style="{StaticResource ConsoleToolbarIcon}" Template="{StaticResource ConsoleIcon.Alert}" />
-                        <TextBlock TextAlignment="Center" TextTrimming="CharacterEllipsis" Text="5" />
+                        <TextBlock TextAlignment="Center" Text="5" />
                     </StackPanel>
                 </Button>
                 <Button x:Name="btnAlert6" Height="42" Width="42" Tag="6" Click="ToolbarAlertTone_Click" ContextMenuOpening="ToolbarAlertTone_ContextMenuOpening" FontSize="10" FontFamily="Arial" ToolTip="Alert Tone 6" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
@@ -167,17 +167,7 @@
                         Style="{StaticResource ConsoleToolbarButton}">
                     <StackPanel Width="42">
                         <Control Height="28" Style="{StaticResource ConsoleToolbarIcon}" Template="{StaticResource ConsoleIcon.Alert}" />
-                        <TextBlock TextAlignment="Center" TextTrimming="CharacterEllipsis" Text="6" />
-                    </StackPanel>
-                </Button>
-
-                <!-- Toneboard -->
-                <Button x:Name="btnToneboard" Height="42" Width="42" Margin="4,0,0,0" Click="Toneboard_Click" FontSize="10" FontFamily="Arial" ToolTip="Toneboard (Ctrl+T)" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
-                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                        Style="{StaticResource ConsoleToolbarButton}">
-                    <StackPanel Width="42">
-                        <Control Height="28" Style="{StaticResource ConsoleToolbarIcon}" Template="{StaticResource ConsoleIcon.Toneboard}" />
-                        <TextBlock TextAlignment="Center" Text="Board" />
+                        <TextBlock TextAlignment="Center" Text="6" />
                     </StackPanel>
                 </Button>
 
@@ -224,6 +214,15 @@
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                         Style="{StaticResource ConsoleToolbarButton}">
                     <Control Style="{StaticResource ConsoleToolbarIcon}" Template="{StaticResource ConsoleIcon.Groups}" />
+                </Button>
+
+                <Separator />
+
+                <!-- Toneboard -->
+                <Button x:Name="btnToneboard" Height="42" Width="42" Click="Toneboard_Click" ToolTip="Toneboard (Ctrl+T)" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
+                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                        Style="{StaticResource ConsoleToolbarButton}">
+                    <Control Style="{StaticResource ConsoleToolbarIcon}" Template="{StaticResource ConsoleIcon.Toneboard}" />
                 </Button>
 
                 <Separator />

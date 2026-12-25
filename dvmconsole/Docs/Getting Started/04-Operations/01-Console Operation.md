@@ -59,7 +59,7 @@ Resource card size is defined in the codeplug with `card_size`.
 
 Supported sizes:
 
-- `small`: compact status/PTT card. Volume, alert tone select, channel marker, and call history buttons are hidden.
+- `small`: compact status/PTT card. Alert tone select, channel marker, and call history buttons are hidden.
 - `normal`: default card size.
 - `large`: larger card with larger text and controls.
 

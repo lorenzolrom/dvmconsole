@@ -34,6 +34,7 @@ namespace dvmconsole
             CheckAudioDevices();
             statusBarTimer ??= new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) =>
             {
+                CheckLostFneLogins();
                 UpdateStatusBar();
                 // Enumerating devices is slower than everything else here.
                 if (++statusBarTicks % 5 == 0)

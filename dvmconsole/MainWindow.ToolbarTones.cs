@@ -31,7 +31,7 @@ namespace dvmconsole
         }
 
         /// <summary>
-        /// Labels each button with the tone it sends.
+        /// Names the tone each button sends in its tooltip; the button itself keeps its number.
         /// </summary>
         private void RefreshToolbarAlertTones()
         {
@@ -39,8 +39,6 @@ namespace dvmconsole
             {
                 string number = (string)button.Tag;
                 SettingsManager.AlertToneConfig tone = GetToolbarAlertTone(number);
-                if (button.Content is Panel panel && panel.Children.OfType<TextBlock>().FirstOrDefault() is TextBlock label)
-                    label.Text = tone?.DisplayName ?? number;
                 string name = tone == null ? $"Alert Tone {number}" : $"Alert Tone {number}: {tone.DisplayName}";
                 button.ToolTip = name + "\nRight-click to choose the tone.";
                 System.Windows.Automation.AutomationProperties.SetName(button, name);

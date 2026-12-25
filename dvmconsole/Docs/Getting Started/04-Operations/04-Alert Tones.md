@@ -8,7 +8,7 @@ Alert tones provide paging, alerts, and channel hold tones.
 
 # Sending Alert Tones
 
-The six toolbar buttons send built-in tones. To put a custom tone on one, right-click it and choose the tone. The button then shows the tone's name.
+The six toolbar buttons send built-in tones. To put a custom tone on one, right-click it and choose the tone. The button keeps its number; point at it to see the tone's name.
 
 Toolbar alert tone buttons send configured alert audio to the appropriate selected or primary resource depending on the current workflow.
 

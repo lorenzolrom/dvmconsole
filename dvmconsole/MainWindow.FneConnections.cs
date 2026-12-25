@@ -38,6 +38,10 @@ namespace dvmconsole
             public SystemStatusBox StatusBox { get; set; }
             public PeerSystem Peer { get; set; }
             public bool IsConnected { get; set; }
+            /// <summary>
+            /// Set while the peer looks for an FNE that stopped answering, so the health check gives it as long as before.
+            /// </summary>
+            public bool LostLogin { get; set; }
             public bool IsBusy { get; set; }
             public bool DesiredStarted { get; set; }
             public bool IsInitialAutoStartPending { get; set; }
@@ -324,6 +328,7 @@ namespace dvmconsole
                     Log.WriteLine($"FNE Peer connected: {entry.SystemName}");
                     bool wasConnected = entry.IsConnected;
                     entry.IsConnected = true;
+                    entry.LostLogin = false;
                     if (!wasConnected)
                         AddFneEventHistoryEntry(entry, connected: true);
                     entry.Health.Reset(Environment.TickCount64, peer.peer.PingsAcked);
@@ -397,6 +402,7 @@ namespace dvmconsole
             }
 
             entry.Peer = null;
+            entry.LostLogin = false;
             entry.SuppressNextDisconnectChime = false;
         }
 
@@ -619,6 +625,27 @@ namespace dvmconsole
             }
         }
 
+        /// <summary>
+        /// Shows a system as disconnected once its peer has lost its login. FNECore reports only an FNE that says
+        /// goodbye; when one goes silent, its peer starts logging in again without an event.
+        /// </summary>
+        private void CheckLostFneLogins()
+        {
+            List<FneConnectionEntry> lost;
+            lock (fneConnectionEntries)
+            {
+                lost = fneConnectionEntries.Values.Where(entry => entry.IsConnected && entry.DesiredStarted && !entry.IsBusy &&
+                    entry.Peer?.IsStarted == true && entry.Peer.peer.Information.State != ConnectionState.RUNNING).ToList();
+            }
+
+            foreach (FneConnectionEntry entry in lost)
+            {
+                Log.WriteWarning($"FNE '{entry.SystemName}' stopped answering; the peer is logging in again.");
+                entry.LostLogin = true;
+                entry.PeerDisconnectedHandler?.Invoke(entry.Peer.peer.PeerId);
+            }
+        }
+
         private bool ShouldRestartUnhealthyFneConnection(FneConnectionEntry entry, long now, out string reason)
         {
             reason = string.Empty;
@@ -626,7 +653,7 @@ namespace dvmconsole
                 return false;
 
             FnePeer peer = entry.Peer?.peer;
-            return entry.Health.ShouldRestart(now, peer != null && entry.Peer.IsStarted, entry.IsConnected,
+            return entry.Health.ShouldRestart(now, peer != null && entry.Peer.IsStarted, entry.IsConnected || entry.LostLogin,
                 peer?.PingsSent ?? 0, peer?.PingsAcked ?? 0, out reason);
         }
 

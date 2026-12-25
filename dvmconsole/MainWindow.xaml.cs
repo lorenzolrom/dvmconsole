@@ -6606,6 +6606,7 @@ namespace dvmconsole
             if (App.NoAudio && e.PttState)
             {
                 e.PttState = false;
+                RefuseTransmit("NO LOCAL AUDIO", App.NO_AUDIO_MESSAGE, e);
                 return;
             }
             if (e.IsLocalPlayback)

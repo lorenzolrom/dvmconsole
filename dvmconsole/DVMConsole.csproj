@@ -52,7 +52,9 @@
     <None Remove="Assets\key.png" />
     <None Remove="Assets\page.png" />
     <None Remove="Assets\patch_edit_off.png" />
+    <None Remove="Assets\patch_edit_off_light.png" />
     <None Remove="Assets\patch_edit_on.png" />
+    <None Remove="Assets\patch_edit_on_light.png" />
     <None Remove="Assets\patch_remote_on.png" />
     <None Remove="Assets\msel_active.png" />
     <None Remove="Assets\msel_inactive.png" />
@@ -60,9 +62,11 @@
     <None Remove="Assets\pttselect.png" />
     <None Remove="Assets\select.png" />
     <None Remove="Assets\transmit_in_patch.png" />
+    <None Remove="Assets\transmit_in_patch_light.png" />
     <None Remove="Assets\transmit_in_msel.png" />
     <None Remove="Assets\transmit_out_msel.png" />
     <None Remove="Assets\transmit_out_patch.png" />
+    <None Remove="Assets\transmit_out_patch_light.png" />
     <None Remove="Docs\Getting Started\01-Overview.md" />
     <None Remove="Docs\Getting Started\02-Building.md" />
     <None Remove="Docs\Getting Started\03-Configurations\01-Codeplug Creation.md" />
@@ -224,7 +228,13 @@
     <Resource Include="Assets\patch_edit_off.png">
       <CopyToOutputDirectory>Never</CopyToOutputDirectory>
     </Resource>
+    <Resource Include="Assets\patch_edit_off_light.png">
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+    </Resource>
     <Resource Include="Assets\patch_edit_on.png">
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Assets\patch_edit_on_light.png">
       <CopyToOutputDirectory>Never</CopyToOutputDirectory>
     </Resource>
     <Resource Include="Assets\patch_remote_on.png">
@@ -245,6 +255,9 @@
     <Resource Include="Assets\transmit_in_patch.png">
       <CopyToOutputDirectory>Never</CopyToOutputDirectory>
     </Resource>
+    <Resource Include="Assets\transmit_in_patch_light.png">
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+    </Resource>
     <Resource Include="Assets\transmit_in_msel.png">
       <CopyToOutputDirectory>Never</CopyToOutputDirectory>
     </Resource>
@@ -252,6 +265,9 @@
       <CopyToOutputDirectory>Never</CopyToOutputDirectory>
     </Resource>
     <Resource Include="Assets\transmit_out_patch.png">
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Assets\transmit_out_patch_light.png">
       <CopyToOutputDirectory>Never</CopyToOutputDirectory>
     </Resource>
   </ItemGroup>
