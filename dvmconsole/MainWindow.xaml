@@ -124,7 +124,7 @@
                 <Separator />
 
                 <!-- Alert Tones -->
-                <Button x:Name="btnAlert1" Height="42" Width="42" Margin="0,0,4,0" Tag="1" Click="ToolbarAlertTone_Click" ContextMenuOpening="ToolbarAlertTone_ContextMenuOpening" FontSize="10" FontFamily="Arial" ToolTip="Alert Tone 1" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
+                <Button x:Name="btnAlert1" Height="42" Width="42" Margin="0,0,4,0" Tag="1" Click="ToolbarAlertTone_Click" FontSize="10" FontFamily="Arial" ToolTip="Alert Tone 1" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                         Style="{StaticResource ConsoleToolbarButton}">
                     <StackPanel Width="42">
@@ -132,7 +132,7 @@
                         <TextBlock TextAlignment="Center" Text="1" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="btnAlert2" Height="42" Width="42" Margin="0,0,4,0" Tag="2" Click="ToolbarAlertTone_Click" ContextMenuOpening="ToolbarAlertTone_ContextMenuOpening" FontSize="10" FontFamily="Arial" ToolTip="Alert Tone 2" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
+                <Button x:Name="btnAlert2" Height="42" Width="42" Margin="0,0,4,0" Tag="2" Click="ToolbarAlertTone_Click" FontSize="10" FontFamily="Arial" ToolTip="Alert Tone 2" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                         Style="{StaticResource ConsoleToolbarButton}">
                     <StackPanel Width="42">
@@ -140,7 +140,7 @@
                         <TextBlock TextAlignment="Center" Text="2" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="btnAlert3" Height="42" Width="42" Margin="0,0,4,0" Tag="3" Click="ToolbarAlertTone_Click" ContextMenuOpening="ToolbarAlertTone_ContextMenuOpening" FontSize="10" FontFamily="Arial" ToolTip="Alert Tone 3" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
+                <Button x:Name="btnAlert3" Height="42" Width="42" Margin="0,0,4,0" Tag="3" Click="ToolbarAlertTone_Click" FontSize="10" FontFamily="Arial" ToolTip="Alert Tone 3" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                         Style="{StaticResource ConsoleToolbarButton}">
                     <StackPanel Width="42">
@@ -148,7 +148,7 @@
                         <TextBlock TextAlignment="Center" Text="3" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="btnAlert4" Height="42" Width="42" Margin="0,0,4,0" Tag="4" Click="ToolbarAlertTone_Click" ContextMenuOpening="ToolbarAlertTone_ContextMenuOpening" FontSize="10" FontFamily="Arial" ToolTip="Alert Tone 4" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
+                <Button x:Name="btnAlert4" Height="42" Width="42" Margin="0,0,4,0" Tag="4" Click="ToolbarAlertTone_Click" FontSize="10" FontFamily="Arial" ToolTip="Alert Tone 4" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                         Style="{StaticResource ConsoleToolbarButton}">
                     <StackPanel Width="42">
@@ -156,7 +156,7 @@
                         <TextBlock TextAlignment="Center" Text="4" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="btnAlert5" Height="42" Width="42" Margin="0,0,4,0" Tag="5" Click="ToolbarAlertTone_Click" ContextMenuOpening="ToolbarAlertTone_ContextMenuOpening" FontSize="10" FontFamily="Arial" ToolTip="Alert Tone 5" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
+                <Button x:Name="btnAlert5" Height="42" Width="42" Margin="0,0,4,0" Tag="5" Click="ToolbarAlertTone_Click" FontSize="10" FontFamily="Arial" ToolTip="Alert Tone 5" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                         Style="{StaticResource ConsoleToolbarButton}">
                     <StackPanel Width="42">
@@ -164,7 +164,7 @@
                         <TextBlock TextAlignment="Center" Text="5" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="btnAlert6" Height="42" Width="42" Tag="6" Click="ToolbarAlertTone_Click" ContextMenuOpening="ToolbarAlertTone_ContextMenuOpening" FontSize="10" FontFamily="Arial" ToolTip="Alert Tone 6" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
+                <Button x:Name="btnAlert6" Height="42" Width="42" Tag="6" Click="ToolbarAlertTone_Click" FontSize="10" FontFamily="Arial" ToolTip="Alert Tone 6" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                         Style="{StaticResource ConsoleToolbarButton}">
                     <StackPanel Width="42">
@@ -173,7 +173,7 @@
                     </StackPanel>
                 </Button>
 
-                <Separator />
+                <Separator x:Name="alertToneSeparator" />
 
                 <!-- Page Subscriber -->
                 <Button x:Name="btnPageSub" Height="42" Width="42" Click="PageRID_Click" ToolTip="Page Subscriber" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
@@ -301,11 +301,11 @@
 
         <!-- Channel Widget Canvas (will be moved to first tab) -->
         <ScrollViewer x:Name="canvasScrollViewer" VerticalAlignment="Stretch" HorizontalAlignment="Stretch" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Visibility="Collapsed">
-            <Canvas x:Name="channelsCanvas" VerticalAlignment="Top">
-                <Canvas.Background>
+            <local:ResourceCanvas x:Name="channelsCanvas">
+                <local:ResourceCanvas.Background>
                     <ImageBrush x:Name="channelsCanvasBg" ImageSource="/dvmconsole;component/Assets/bg_main_hd_dark.png" Stretch="UniformToFill" />
-                </Canvas.Background>
-            </Canvas>
+                </local:ResourceCanvas.Background>
+            </local:ResourceCanvas>
         </ScrollViewer>
 
         <!-- Status Bar -->

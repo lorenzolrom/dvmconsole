@@ -21,7 +21,7 @@ namespace dvmconsole
         private Button[] ToolbarAlertButtons => new[] { btnAlert1, btnAlert2, btnAlert3, btnAlert4, btnAlert5, btnAlert6 };
 
         /// <summary>
-        /// Gets the custom tone on a toolbar button, or null when the button sends its built-in tone.
+        /// Gets the custom tone on a toolbar button, or null when the button has none.
         /// </summary>
         private SettingsManager.AlertToneConfig GetToolbarAlertTone(string button)
         {
@@ -31,7 +31,7 @@ namespace dvmconsole
         }
 
         /// <summary>
-        /// Names the tone each button sends in its tooltip; the button itself keeps its number.
+        /// Shows a button for each number that has a tone, and names the tone in its tooltip.
         /// </summary>
         private void RefreshToolbarAlertTones()
         {
@@ -39,53 +39,19 @@ namespace dvmconsole
             {
                 string number = (string)button.Tag;
                 SettingsManager.AlertToneConfig tone = GetToolbarAlertTone(number);
-                string name = tone == null ? $"Alert Tone {number}" : $"Alert Tone {number}: {tone.DisplayName}";
-                button.ToolTip = name + "\nRight-click to choose the tone.";
-                System.Windows.Automation.AutomationProperties.SetName(button, name);
+                button.Visibility = tone == null ? Visibility.Collapsed : Visibility.Visible;
+                button.ToolTip = $"Alert Tone {number}: {tone?.DisplayName}";
+                System.Windows.Automation.AutomationProperties.SetName(button, (string)button.ToolTip);
             }
+            alertToneSeparator.Visibility = ToolbarAlertButtons.Any(button => button.Visibility == Visibility.Visible)
+                ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private async void ToolbarAlertTone_Click(object sender, RoutedEventArgs e)
         {
-            string number = (string)((Button)sender).Tag;
-            SettingsManager.AlertToneConfig tone = GetToolbarAlertTone(number);
+            SettingsManager.AlertToneConfig tone = GetToolbarAlertTone((string)((Button)sender).Tag);
             if (tone != null)
                 await SendAlertToneAsync(tone.FilePath);
-            else
-                await SendBuiltInAlertToneAsync(int.Parse(number));
-        }
-
-        private void ToolbarAlertTone_ContextMenuOpening(object sender, ContextMenuEventArgs e)
-        {
-            Button button = (Button)sender;
-            string number = (string)button.Tag;
-            string current = GetToolbarAlertTone(number)?.Id;
-
-            MenuItem Choice(string header, string id)
-            {
-                // A TextBlock keeps underscores in tone names from becoming access keys.
-                MenuItem item = new MenuItem
-                {
-                    Header = new TextBlock { Text = header },
-                    IsCheckable = true,
-                    IsChecked = string.Equals(id, current, StringComparison.OrdinalIgnoreCase)
-                };
-                item.Click += (_, _) => AssignToolbarAlertTone(number, id);
-                return item;
-            }
-
-            ContextMenu menu = new ContextMenu { PlacementTarget = button };
-            menu.Items.Add(Choice($"Built-in tone {number}", null));
-            menu.Items.Add(new Separator());
-            foreach (SettingsManager.AlertToneConfig tone in settingsManager.GetAlertToneConfigs()
-                .OrderBy(tone => tone.DisplayName, StringComparer.CurrentCultureIgnoreCase))
-                menu.Items.Add(Choice(tone.DisplayName, tone.Id));
-            MenuItem manage = new MenuItem { Header = "Manage Custom Alert Tones..." };
-            manage.Click += ManageAlertTones_Click;
-            menu.Items.Add(manage);
-
-            e.Handled = true;
-            menu.IsOpen = true;
         }
 
         /// <summary>
@@ -100,17 +66,6 @@ namespace dvmconsole
                     .Where(tab => tab != null).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             settingsManager.SaveAlertToneConfigs(tones);
             RefreshAlertToneWidgets();
-        }
-
-        private void AssignToolbarAlertTone(string number, string toneId)
-        {
-            settingsManager.ToolbarAlertTones ??= new Dictionary<string, string>();
-            if (toneId == null)
-                settingsManager.ToolbarAlertTones.Remove(number);
-            else
-                settingsManager.ToolbarAlertTones[number] = toneId;
-            settingsManager.SaveSettings();
-            RefreshToolbarAlertTones();
         }
     }
 }

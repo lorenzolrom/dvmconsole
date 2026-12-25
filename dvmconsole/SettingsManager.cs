@@ -158,7 +158,7 @@ namespace dvmconsole
         public List<AlertToneConfig> AlertTones { get; set; } = new List<AlertToneConfig>();
         /// <summary>
         /// Custom tone IDs assigned to the toolbar's alert tone buttons, keyed by button number "1" to "6".
-        /// A button without one sends its built-in tone.
+        /// A number without one has no button.
         /// </summary>
         public Dictionary<string, string> ToolbarAlertTones { get; set; } = new Dictionary<string, string>();
         /// <summary>
@@ -2949,7 +2949,7 @@ namespace dvmconsole
         /// Prunes saved state using system/talkgroup resource keys. Legacy name and
         /// bare-TGID arguments remain in the signature for caller compatibility.
         /// </summary>
-        public void PruneResourceSettings(IEnumerable<string> validChannelNames, IEnumerable<string> validTalkgroupIds, IEnumerable<string> validSystemNames, IEnumerable<string> validWebStreamNames = null, IEnumerable<string> validSelectableEncryptionKeys = null, IEnumerable<string> validResourceKeys = null)
+        public void PruneResourceSettings(IEnumerable<string> validChannelNames, IEnumerable<string> validTalkgroupIds, IEnumerable<string> validSystemNames, IEnumerable<string> validWebStreamNames = null, IEnumerable<string> validSelectableEncryptionKeys = null, IEnumerable<string> validResourceKeys = null, IEnumerable<string> validPositionKeys = null)
         {
             HashSet<string> systemNames = new HashSet<string>(
                 validSystemNames?.Where(v => !string.IsNullOrWhiteSpace(v)) ?? Enumerable.Empty<string>(),
@@ -2969,7 +2969,9 @@ namespace dvmconsole
             validChannelResourceKeys.Add(MainWindow.PLAYBACKCHNAME);
 
             bool changed = false;
-            changed |= PruneDictionary(ChannelPositions, validChannelResourceKeys);
+            HashSet<string> channelPositionKeys = new HashSet<string>(validChannelResourceKeys, StringComparer.OrdinalIgnoreCase);
+            channelPositionKeys.UnionWith(validPositionKeys?.Where(v => !string.IsNullOrWhiteSpace(v)) ?? Enumerable.Empty<string>());
+            changed |= PruneDictionary(ChannelPositions, channelPositionKeys);
             changed |= PruneDictionary(ChannelVolumes, validChannelResourceKeys);
             changed |= PruneList(SelectedChannels, resourceKeys);
             HashSet<string> validTarKeys = new HashSet<string>(resourceKeys, StringComparer.OrdinalIgnoreCase);

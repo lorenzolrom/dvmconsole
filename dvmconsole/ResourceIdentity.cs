@@ -25,6 +25,20 @@ namespace dvmconsole
             return $"{system}|{tgid}";
         }
 
+        /// <summary>
+        /// Builds the key a card's position is saved under. When a talkgroup has cards in more than one mode, the first
+        /// mode in the codeplug keeps the plain resource key and the others add their mode, so the cards do not stack.
+        /// </summary>
+        public static string BuildPositionKey(Codeplug.Channel channel, IEnumerable<Codeplug.Channel> channels)
+        {
+            string key = Build(channel.System, channel.Tgid);
+            Codeplug.Channel first = channels?.FirstOrDefault(other => other != null &&
+                string.Equals(Build(other.System, other.Tgid), key, StringComparison.OrdinalIgnoreCase));
+            return first == null || first.GetChannelMode() == channel.GetChannelMode()
+                ? key
+                : $"{key}|{channel.GetChannelMode().ToString().ToLowerInvariant()}";
+        }
+
         public static bool SystemMatches(string left, string right)
         {
             return string.Equals(

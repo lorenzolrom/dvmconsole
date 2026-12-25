@@ -57,8 +57,6 @@ namespace dvmconsole.Controls
         private const double DEFAULT_VOLUME = 1.0;
         private const double VOLUME_MARKER_TRACK_PADDING = 4.0;
         private const double VOLUME_METER_VISIBLE_THRESHOLD = 0.01;
-        private static readonly Brush SELECTABLE_ENCRYPTION_ON_BRUSH = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FFC107"));
-        private static readonly Brush SELECTABLE_ENCRYPTION_OFF_BRUSH = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#66000000"));
         private static readonly Brush KEY_LOADED_BRUSH = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#5CF08A"));
         private static readonly Brush KEY_MISSING_BRUSH = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FF5A5A"));
         private static readonly Brush KEY_IDLE_BRUSH = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#B0B0B0"));
@@ -105,9 +103,8 @@ namespace dvmconsole.Controls
         private string tarIndicatorToolTip = "TAR recording enabled for this channel";
         private Visibility selectableEncryptionVisibility = Visibility.Collapsed;
         private string selectableEncryptionToolTip = "Selectable encryption";
-        private Brush selectableEncryptionForeground = Brushes.White;
-        private Brush selectableEncryptionBackground = SELECTABLE_ENCRYPTION_OFF_BRUSH;
-        private string selectableEncryptionSymbol = "O";
+        private Brush selectableEncryptionBackground = GRAY_GRADIENT;
+        private Visibility selectableEncryptionStrokeVisibility = Visibility.Collapsed;
         private Visibility keyIndicatorVisibility = Visibility.Collapsed;
         private string keyIndicatorToolTip = string.Empty;
         private Brush keyIndicatorBrush = KEY_IDLE_BRUSH;
@@ -378,6 +375,7 @@ namespace dvmconsole.Controls
 
                 isEncryptionSelectable = value;
                 UpdateSelectableEncryptionIndicator();
+                ApplyCardSizeLayout();
                 OnPropertyChanged(nameof(IsEncryptionSelectable));
             }
         }
@@ -680,7 +678,7 @@ namespace dvmconsole.Controls
         }
 
         /// <summary>
-        /// Visibility for the selectable encryption badge.
+        /// Visibility for the selectable encryption button.
         /// </summary>
         public Visibility SelectableEncryptionVisibility
         {
@@ -696,7 +694,7 @@ namespace dvmconsole.Controls
         }
 
         /// <summary>
-        /// Tooltip for the selectable encryption badge.
+        /// Tooltip for the selectable encryption button.
         /// </summary>
         public string SelectableEncryptionToolTip
         {
@@ -707,22 +705,6 @@ namespace dvmconsole.Controls
                 {
                     selectableEncryptionToolTip = value;
                     OnPropertyChanged(nameof(SelectableEncryptionToolTip));
-                }
-            }
-        }
-
-        /// <summary>
-        /// Foreground color for the selectable encryption badge.
-        /// </summary>
-        public Brush SelectableEncryptionForeground
-        {
-            get => selectableEncryptionForeground;
-            private set
-            {
-                if (selectableEncryptionForeground != value)
-                {
-                    selectableEncryptionForeground = value;
-                    OnPropertyChanged(nameof(SelectableEncryptionForeground));
                 }
             }
         }
@@ -744,17 +726,17 @@ namespace dvmconsole.Controls
         }
 
         /// <summary>
-        /// Symbol on the selectable encryption button.
+        /// Shows the stroke through the ring on the selectable encryption button while transmit is secure.
         /// </summary>
-        public string SelectableEncryptionSymbol
+        public Visibility SelectableEncryptionStrokeVisibility
         {
-            get => selectableEncryptionSymbol;
+            get => selectableEncryptionStrokeVisibility;
             private set
             {
-                if (selectableEncryptionSymbol != value)
+                if (selectableEncryptionStrokeVisibility != value)
                 {
-                    selectableEncryptionSymbol = value;
-                    OnPropertyChanged(nameof(SelectableEncryptionSymbol));
+                    selectableEncryptionStrokeVisibility = value;
+                    OnPropertyChanged(nameof(SelectableEncryptionStrokeVisibility));
                 }
             }
         }
@@ -1133,6 +1115,7 @@ namespace dvmconsole.Controls
             PageSelectButton.IsEnabled = !IsRxOnly && CardSize != ResourceCardSize.Small;
             ChannelMarkerBtn.IsEnabled = !IsRxOnly && CardSize != ResourceCardSize.Small;
             ChannelCallHistoryBtn.IsEnabled = CardSize != ResourceCardSize.Small;
+            SelectableEncryptionButton.IsEnabled = true;
 
             VolumeSlider.IsEnabled = true;
         }
@@ -1146,6 +1129,7 @@ namespace dvmconsole.Controls
             PageSelectButton.IsEnabled = false;
             ChannelMarkerBtn.IsEnabled = false;
             ChannelCallHistoryBtn.IsEnabled = false;
+            SelectableEncryptionButton.IsEnabled = false;
 
             VolumeSlider.IsEnabled = false;
         }
@@ -1238,19 +1222,18 @@ namespace dvmconsole.Controls
             Grid.SetColumn(VolumeSliderBackground, 0);
             Grid.SetColumnSpan(VolumeSliderBackground, 2);
             VolumeSliderBackground.HorizontalAlignment = HorizontalAlignment.Left;
-            VolumeSliderBackground.Width = 116;
             VolumeSliderBackground.Height = 40;
             VolumeSliderBackground.Margin = new Thickness(6, -4, 0, 0);
             Grid.SetColumn(VolumeSlider, 0);
             Grid.SetColumnSpan(VolumeSlider, 2);
-            VolumeSlider.Margin = new Thickness(12, 0, 112, 0);
             VolumeSlider.Height = 21;
 
-            BottomButtonsPanel.Margin = new Thickness(70, -8, -2, 0);
             SetButtonSize(PageSelectButton, 38, 40, 32, 32);
             SetButtonSize(ChannelMarkerBtn, 38, 40, 32, 32);
+            SetButtonSize(SelectableEncryptionButton, 38, 40, 32, 32);
             SetButtonSize(ChannelCallHistoryBtn, 38, 40, 32, 32);
             ChannelMarkerBtn.Margin = new Thickness(5, 0, 0, 0);
+            SelectableEncryptionButton.Margin = new Thickness(5, 0, 0, 0);
             ChannelCallHistoryBtn.Margin = new Thickness(5, 0, 0, 0);
         }
 
@@ -1296,7 +1279,8 @@ namespace dvmconsole.Controls
             Grid.SetColumn(VolumeSlider, 0);
             Grid.SetColumnSpan(VolumeSlider, 3);
             VolumeSlider.Height = 16;
-            BottomButtonsPanel.Visibility = Visibility.Collapsed;
+            SetButtonSize(SelectableEncryptionButton, 22, 20, 17, 17);
+            SelectableEncryptionButton.Margin = new Thickness(0);
         }
 
         private void ApplyLargeCardLayout()
@@ -1331,19 +1315,18 @@ namespace dvmconsole.Controls
             Grid.SetColumn(VolumeSliderBackground, 0);
             Grid.SetColumnSpan(VolumeSliderBackground, 2);
             VolumeSliderBackground.HorizontalAlignment = HorizontalAlignment.Left;
-            VolumeSliderBackground.Width = 166;
             VolumeSliderBackground.Height = 54;
             VolumeSliderBackground.Margin = new Thickness(10, -6, 0, 0);
             Grid.SetColumn(VolumeSlider, 0);
             Grid.SetColumnSpan(VolumeSlider, 2);
-            VolumeSlider.Margin = new Thickness(20, 0, 158, 0);
             VolumeSlider.Height = 30;
 
-            BottomButtonsPanel.Margin = new Thickness(104, -10, -2, 0);
             SetButtonSize(PageSelectButton, 58, 54, 46, 46);
             SetButtonSize(ChannelMarkerBtn, 58, 54, 46, 46);
+            SetButtonSize(SelectableEncryptionButton, 58, 54, 46, 46);
             SetButtonSize(ChannelCallHistoryBtn, 58, 54, 46, 46);
             ChannelMarkerBtn.Margin = new Thickness(6, 0, 0, 0);
+            SelectableEncryptionButton.Margin = new Thickness(6, 0, 0, 0);
             ChannelCallHistoryBtn.Margin = new Thickness(6, 0, 0, 0);
         }
 
@@ -1356,8 +1339,6 @@ namespace dvmconsole.Controls
             StatusMessageTextBlock.FontSize = metadataFontSize;
             EmergencyTextBlock.FontSize = metadataFontSize;
             FneConnectionWarningTextBlock.FontSize = metadataFontSize;
-            SelectableEncryptionButton.Width = metadataFontSize * 2.2;
-            SelectableEncryptionButton.Height = metadataFontSize * 1.4;
             KeyIndicator.Width = metadataFontSize * 1.6;
             KeyIndicator.Height = metadataFontSize * 1.3;
         }
@@ -1371,7 +1352,12 @@ namespace dvmconsole.Controls
 
         private static void SetButtonImageSize(Button button, double imageWidth, double imageHeight)
         {
-            if (button.Content is Image image)
+            if (button.Content is Viewbox drawing)
+            {
+                drawing.Width = imageWidth;
+                drawing.Height = imageHeight;
+            }
+            else if (button.Content is Image image)
             {
                 image.Width = imageWidth;
                 image.Height = imageHeight;
@@ -1398,7 +1384,19 @@ namespace dvmconsole.Controls
                 double indent = IsRxOnly || forceHidePttButton ? 0 : 38;
                 LastSrcIdPanel.Margin = new Thickness(indent, 1, 20, 0);
                 BadgePanel.Margin = new Thickness(indent, 1, 20, 0);
-                VolumeSlider.Margin = new Thickness(indent + 2, -2, 6, 0);
+                VolumeSlider.Margin = new Thickness(indent + 2, -2, IsEncryptionSelectable ? 32 : 6, 0);
+                BottomButtonsPanel.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
+                BottomButtonsPanel.Margin = new Thickness(0, -4, 5, 0);
+            }
+            else
+            {
+                // The encryption button takes its place from the volume slider, unless hidden buttons already left room.
+                bool large = CardSize == ResourceCardSize.Large;
+                double taken = !IsEncryptionSelectable || IsRxOnly ? 0 : large ? 64 : 43;
+                VolumeSliderBackground.Width = (large ? 166 : 116) - taken;
+                VolumeSlider.Margin = new Thickness(large ? 20 : 12, 0, (large ? 158 : 112) + taken, 0);
+                BottomButtonsPanel.HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch;
+                BottomButtonsPanel.Margin = new Thickness((large ? 104 : 70) - taken, large ? -10 : -8, -2, 0);
             }
             Visibility pttVisibility = (IsRxOnly || forceHidePttButton) ? Visibility.Collapsed : Visibility.Visible;
             Visibility txControlVisibility = (IsRxOnly || smallCard) ? Visibility.Collapsed : Visibility.Visible;
@@ -1408,7 +1406,7 @@ namespace dvmconsole.Controls
             PageSelectButton.Visibility = txControlVisibility;
             ChannelMarkerBtn.Visibility = txControlVisibility;
             ChannelCallHistoryBtn.Visibility = secondaryButtonVisibility;
-            BottomButtonsPanel.Visibility = secondaryButtonVisibility;
+            BottomButtonsPanel.Visibility = smallCard && !IsEncryptionSelectable ? Visibility.Collapsed : Visibility.Visible;
             VolumeSliderBackground.Visibility = smallCard ? Visibility.Collapsed : Visibility.Visible;
             VolumeSlider.Visibility = Visibility.Visible;
 
@@ -1473,18 +1471,15 @@ namespace dvmconsole.Controls
         }
 
         /// <summary>
-        /// Updates the selectable encryption badge state.
+        /// Updates the selectable encryption button.
         /// </summary>
         private void UpdateSelectableEncryptionIndicator()
         {
             Dispatcher.Invoke(() =>
             {
                 SelectableEncryptionVisibility = IsEncryptionSelectable ? Visibility.Visible : Visibility.Collapsed;
-                SelectableEncryptionSymbol = IsTxEncrypted ? "\u00D8" : "O";
-                SelectableEncryptionBackground = IsTxEncrypted
-                    ? SELECTABLE_ENCRYPTION_ON_BRUSH
-                    : SELECTABLE_ENCRYPTION_OFF_BRUSH;
-                SelectableEncryptionForeground = IsTxEncrypted ? Brushes.Black : Brushes.White;
+                SelectableEncryptionStrokeVisibility = IsTxEncrypted ? Visibility.Visible : Visibility.Collapsed;
+                SelectableEncryptionBackground = IsTxEncrypted ? ORANGE_GRADIENT : GRAY_GRADIENT;
                 bool analog = string.Equals(ChannelMode, "ANALOG", StringComparison.OrdinalIgnoreCase);
                 SelectableEncryptionToolTip = analog
                     ? IsTxEncrypted

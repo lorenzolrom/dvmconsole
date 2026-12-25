@@ -71,33 +71,6 @@
                                Margin="0,0,6,0"
                                Visibility="{Binding TarIndicatorVisibility}"
                                ToolTip="{Binding TarIndicatorToolTip}" />
-                    <!-- Secure (O with a stroke) or clear (O) transmit, as marked on a radio's selector. -->
-                    <Button x:Name="SelectableEncryptionButton"
-                            Content="{Binding SelectableEncryptionSymbol}"
-                            Width="22"
-                            Height="14"
-                            FontSize="11"
-                            FontWeight="Bold"
-                            Background="{Binding SelectableEncryptionBackground}"
-                            Foreground="{Binding SelectableEncryptionForeground}"
-                            Margin="0,0,5,0"
-                            Cursor="Hand"
-                            Focusable="False"
-                            Visibility="{Binding SelectableEncryptionVisibility}"
-                            ToolTip="{Binding SelectableEncryptionToolTip}"
-                            AutomationProperties.AutomationId="SelectableEncryptionButton"
-                            AutomationProperties.Name="{Binding SelectableEncryptionToolTip}"
-                            Click="SelectableEncryptionButton_Click">
-                        <Button.Template>
-                            <ControlTemplate TargetType="Button">
-                                <Border Background="{TemplateBinding Background}" BorderBrush="#66FFFFFF" BorderThickness="1" CornerRadius="3">
-                                    <Viewbox Stretch="Uniform" Margin="1,0">
-                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Viewbox>
-                                </Border>
-                            </ControlTemplate>
-                        </Button.Template>
-                    </Button>
                     <Viewbox x:Name="KeyIndicator"
                              Width="16"
                              Height="13"
@@ -217,6 +190,25 @@
                 <Button x:Name="ChannelMarkerBtn" Width="38" Height="40" Click="ChannelMarkerBtn_Click" Margin="5,0,0,0" ToolTip="Transmit Channel Marker" Padding="0"
                         Style="{StaticResource MaterialDesignPaperDarkButton}">
                     <Image Source="/dvmconsole;component/Assets/channelmarker.png" Width="34" Height="34" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" SnapsToDevicePixels="True" Margin="0"/>
+                </Button>
+                <!-- Secure (a ring with a stroke) or clear (a ring) transmit, as marked on a radio's selector. -->
+                <Button x:Name="SelectableEncryptionButton" Width="38" Height="40" Click="SelectableEncryptionButton_Click" Margin="5,0,0,0" Padding="0"
+                        Background="{Binding SelectableEncryptionBackground}"
+                        Visibility="{Binding SelectableEncryptionVisibility}"
+                        ToolTip="{Binding SelectableEncryptionToolTip}"
+                        Focusable="False"
+                        AutomationProperties.AutomationId="SelectableEncryptionButton"
+                        AutomationProperties.Name="{Binding SelectableEncryptionToolTip}"
+                        Style="{StaticResource MaterialDesignPaperDarkButton}">
+                    <!-- Same 64-unit size, ink and line weight as the icons beside it. -->
+                    <Viewbox Width="32" Height="32">
+                        <Canvas Width="64" Height="64">
+                            <Ellipse Canvas.Left="12" Canvas.Top="12" Width="40" Height="40" Stroke="#292D38" StrokeThickness="5" />
+                            <Line X1="13" Y1="51" X2="51" Y2="13" Stroke="#292D38" StrokeThickness="5"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  Visibility="{Binding SelectableEncryptionStrokeVisibility}" />
+                        </Canvas>
+                    </Viewbox>
                 </Button>
                 <Button x:Name="ChannelCallHistoryBtn" Width="38" Height="40" Click="ChannelCallHistoryBtn_Click" Margin="5,0,0,0" ToolTip="Channel Call History" Padding="0"
                         Style="{StaticResource MaterialDesignPaperDarkButton}">

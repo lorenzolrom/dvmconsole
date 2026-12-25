@@ -80,7 +80,7 @@ Startup requests wait five seconds after connection and are spaced 100 ms apart.
 
 FNECore unwraps EHR responses to the required two-byte key and rejects invalid padding. Check **Key Status** for the actual loaded state.
 
-**SELECT** switches secure-capable resources between clear and encrypted TX and saves that choice. Encrypted TX is blocked if the key is missing or invalid. Incoming encrypted audio is muted without a matching key or usable synchronization. A wrong key cannot be reliably detected by these unauthenticated voice ciphers.
+The card's encryption button switches secure-capable resources between clear and encrypted TX and saves that choice. Encrypted TX is blocked if the key is missing or invalid. Incoming encrypted audio is muted without a matching key or usable synchronization. A wrong key cannot be reliably detected by these unauthenticated voice ciphers.
 
 ---
 

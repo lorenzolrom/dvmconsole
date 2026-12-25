@@ -87,7 +87,7 @@ If the console cannot transmit, it plays a low tone and shows the reason on the 
 
 # Selectable TX Protection
 
-Some P25 and NXDN secure-capable resources, and analog resources with a configured voice-inversion code, show a button in the card text area: **Ø** on amber transmits protected, and **O** transmits clear. DMR encryption is unavailable in this build; configured encrypted DMR transmit is rejected rather than silently sent in the clear.
+Some P25 and NXDN secure-capable resources, and analog resources with a configured voice-inversion code, show a button beside the call history button, marked like a radio's secure switch: a ring with a stroke (**Ø**) on orange transmits protected, and a plain ring (**O**) transmits clear. Like the buttons beside it, it works while the card is selected. DMR encryption is unavailable in this build; configured encrypted DMR transmit is rejected rather than silently sent in the clear.
 
 Click it to toggle that resource between protected and clear console transmit. The choice is saved by system/talkgroup and restored on the next startup. Analog voice inversion is not encryption, uses no FNE key, and cannot signal its on/off state to receivers. On an analog resource, the button also controls local RX decoding from the next call; both consoles must select the same mode to hear clear audio.
 

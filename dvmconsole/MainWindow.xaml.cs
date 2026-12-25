@@ -109,18 +109,7 @@ namespace dvmconsole
         private const double GENERATED_ALERT_TONE_AMPLITUDE = 1845.0 / short.MaxValue;
         private const double GENERATED_HOLD_TONE_AMPLITUDE = 0.10;
         private const double LEGACY_ALERT_TONE_FREQUENCY_HZ = 1000.0;
-        private const double LEGACY_ALERT_TONE_ALT_HIGH_HZ = 1500.0;
-        private const double LEGACY_ALERT_TONE_ALT_LOW_HZ = 800.0;
-        private const double LEGACY_ALERT_TONE_DURATION_MS = 5000.0;
-        private const double LEGACY_ALERT_TONE_FAST_STEP_MS = 125.0;
-        private const double LEGACY_ALERT_TONE_FAST_ALT_HIGH_HZ = 1500.0;
-        private const double LEGACY_ALERT_TONE_FAST_ALT_LOW_HZ = 1000.0;
-        private const double LEGACY_ALERT_TONE_EVENT_LOW_HZ = 940.0;
-        private const double LEGACY_ALERT_TONE_EVENT_HIGH_HZ = 1640.0;
-        private const double LEGACY_ALERT_TONE_WARBLE_LOW_HZ = 460.0;
-        private const double LEGACY_ALERT_TONE_WARBLE_HIGH_HZ = 860.0;
         private const double GENERATED_HOLD_TONE_FREQUENCY_HZ = 650.0;
-        private const double LEGACY_ALERT_TONE_STEP_MS = 250.0;
         private const int GENERATED_HOLD_TONE_MS = 500;
         private static readonly TimeSpan WaveInStaleRestartThreshold = TimeSpan.FromSeconds(5);
         private static readonly TimeSpan WaveInRestartThrottle = TimeSpan.FromSeconds(10);
@@ -855,11 +844,7 @@ namespace dvmconsole
             };
             
             // Rebuilt tabs need a hit-testable background even before the next window resize.
-            Canvas canvas = new Canvas
-            {
-                Width = channelsCanvas.Width,
-                Height = channelsCanvas.Height
-            };
+            Canvas canvas = new ResourceCanvas();
             AttachLayoutSelectionCanvasEvents(canvas);
             
             // Set background from original canvas or channelsCanvasBg
@@ -1601,8 +1586,8 @@ namespace dvmconsole
                         if (!systemStatuses.ContainsKey(statusKey))
                             systemStatuses.Add(statusKey, new SlotStatus());
 
-                        string channelResourceKey = ResourceIdentity.Build(channel.System, channel.Tgid);
-                        if (settingsManager.TryGetChannelPosition(channelResourceKey, channel.Name, out var position))
+                        string channelPositionKey = ResourceIdentity.BuildPositionKey(channel, GetConfiguredChannels());
+                        if (settingsManager.TryGetChannelPosition(channelPositionKey, channel.Name, out var position))
                         {
                             Canvas.SetLeft(channelBox, position.X);
                             Canvas.SetTop(channelBox, position.Y);
@@ -2281,113 +2266,6 @@ namespace dvmconsole
                 EndNxdnTransmission(e);
                 e.TxStreamId = 0;
                 e.NxdnFailedStreamId = 0;
-            }
-        }
-
-        private static GeneratedTonePayload BuildLegacyAlertTonePayload(int alertNumber)
-        {
-            List<GeneratedToneStep> steps = new List<GeneratedToneStep>();
-
-            switch (alertNumber)
-            {
-                case 1:
-                    steps.Add(GeneratedToneStep.Tone(LEGACY_ALERT_TONE_FREQUENCY_HZ, LEGACY_ALERT_TONE_DURATION_MS));
-                    break;
-
-                case 2:
-                    AddAlternatingToneSteps(
-                        steps,
-                        LEGACY_ALERT_TONE_ALT_HIGH_HZ,
-                        LEGACY_ALERT_TONE_ALT_LOW_HZ,
-                        LEGACY_ALERT_TONE_STEP_MS,
-                        LEGACY_ALERT_TONE_DURATION_MS);
-                    break;
-
-                case 3:
-                    AddPulsedToneSteps(
-                        steps,
-                        LEGACY_ALERT_TONE_FREQUENCY_HZ,
-                        LEGACY_ALERT_TONE_STEP_MS,
-                        LEGACY_ALERT_TONE_STEP_MS,
-                        LEGACY_ALERT_TONE_DURATION_MS);
-                    break;
-
-                case 4:
-                    AddAlternatingToneSteps(
-                        steps,
-                        LEGACY_ALERT_TONE_FAST_ALT_HIGH_HZ,
-                        LEGACY_ALERT_TONE_FAST_ALT_LOW_HZ,
-                        LEGACY_ALERT_TONE_FAST_STEP_MS,
-                        LEGACY_ALERT_TONE_DURATION_MS);
-                    break;
-
-                case 5:
-                    AddAlternatingToneSteps(
-                        steps,
-                        LEGACY_ALERT_TONE_EVENT_LOW_HZ,
-                        LEGACY_ALERT_TONE_EVENT_HIGH_HZ,
-                        LEGACY_ALERT_TONE_STEP_MS,
-                        LEGACY_ALERT_TONE_DURATION_MS);
-                    break;
-
-                case 6:
-                    AddAlternatingToneSteps(
-                        steps,
-                        LEGACY_ALERT_TONE_WARBLE_LOW_HZ,
-                        LEGACY_ALERT_TONE_WARBLE_HIGH_HZ,
-                        LEGACY_ALERT_TONE_FAST_STEP_MS,
-                        LEGACY_ALERT_TONE_DURATION_MS);
-                    break;
-
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(alertNumber), "Unsupported built-in alert tone.");
-            }
-
-            return BuildGeneratedTonePayload(steps, GENERATED_ALERT_TONE_AMPLITUDE, ALERT_TONE_LEAD_IN_MS, ALERT_TONE_TAIL_MS);
-        }
-
-        private static void AddAlternatingToneSteps(
-            IList<GeneratedToneStep> steps,
-            double firstFrequencyHz,
-            double secondFrequencyHz,
-            double stepMs,
-            double durationMs)
-        {
-            double remainingMs = durationMs;
-            bool useFirstFrequency = true;
-
-            while (remainingMs > 0)
-            {
-                double currentStepMs = Math.Min(stepMs, remainingMs);
-                steps.Add(GeneratedToneStep.Tone(
-                    useFirstFrequency ? firstFrequencyHz : secondFrequencyHz,
-                    currentStepMs));
-                remainingMs -= currentStepMs;
-                useFirstFrequency = !useFirstFrequency;
-            }
-        }
-
-        private static void AddPulsedToneSteps(
-            IList<GeneratedToneStep> steps,
-            double frequencyHz,
-            double toneMs,
-            double silenceMs,
-            double durationMs)
-        {
-            double remainingMs = durationMs;
-
-            while (remainingMs > 0)
-            {
-                double currentToneMs = Math.Min(toneMs, remainingMs);
-                steps.Add(GeneratedToneStep.Tone(frequencyHz, currentToneMs));
-                remainingMs -= currentToneMs;
-
-                if (remainingMs <= 0)
-                    break;
-
-                double currentSilenceMs = Math.Min(silenceMs, remainingMs);
-                steps.Add(GeneratedToneStep.Silence(currentSilenceMs));
-                remainingMs -= currentSilenceMs;
             }
         }
 
@@ -3191,27 +3069,6 @@ namespace dvmconsole
 
             schedule.NextRunLocal = nextRun;
             schedule.RepeatMinutes = repeatMinutes;
-        }
-
-        private async Task SendBuiltInAlertToneAsync(int alertNumber)
-        {
-            try
-            {
-                GeneratedTonePayload payload = BuildLegacyAlertTonePayload(alertNumber);
-                await SendGeneratedTonePayloadAsync(
-                    payload,
-                    GetAlertToneRequestedChannels(forHold: false, targetChannel: null),
-                    $"ALRT {alertNumber}",
-                    clearPageStateAfterSend: true,
-                    sendStartSignal: true,
-                    $"Alert Tone {alertNumber}",
-                    includeArmedGroups: true);
-            }
-            catch (Exception ex)
-            {
-                RefuseTransmit(null, $"Alert tone {alertNumber} was not sent: {ex.Message}");
-                Log.StackTrace(ex, false);
-            }
         }
 
         private async Task SendGeneratedHoldToneAsync(IEnumerable<ChannelBox> channels)
@@ -4909,54 +4766,10 @@ namespace dvmconsole
         /// <exception cref="NotImplementedException"></exception>
         private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            const double widthOffset = 16;
-            const double heightOffset = 115 + STATUS_BAR_HEIGHT;
-
             if (!windowLoaded)
                 return;
 
-            if (ActualWidth > channelsCanvas.ActualWidth)
-            {
-                channelsCanvas.Width = ActualWidth;
-                canvasScrollViewer.Width = ActualWidth;
-            }
-            else
-                canvasScrollViewer.Width = Width - widthOffset;
-
-            if (ActualHeight > channelsCanvas.ActualHeight)
-            {
-                channelsCanvas.Height = ActualHeight;
-                canvasScrollViewer.Height = ActualHeight;
-            }
-            else
-                canvasScrollViewer.Height = Height - heightOffset;
-
-            foreach (KeyValuePair<TabItem, ScrollViewer> kvp in tabScrollViewers)
-            {
-                if (ActualWidth > channelsCanvas.ActualWidth)
-                    kvp.Value.Width = ActualWidth;
-                else
-                    kvp.Value.Width = Width - widthOffset;
-
-                if (ActualHeight > channelsCanvas.ActualHeight)
-                    kvp.Value.Height = ActualHeight;
-                else
-                    kvp.Value.Height = Height - heightOffset;
-            }
-
-            foreach (KeyValuePair<TabItem, Canvas> kvp in tabCanvases)
-            {
-                if (ActualWidth > channelsCanvas.ActualWidth)
-                    kvp.Value.Width = ActualWidth;
-
-                if (ActualHeight > channelsCanvas.ActualHeight)
-                    kvp.Value.Height = ActualHeight;
-            }
-
-            if (WindowState == WindowState.Maximized)
-                ResizeCanvasToWindow_Click(sender, e);
-            else
-                settingsManager.Maximized = false;
+            settingsManager.Maximized = WindowState == WindowState.Maximized;
 
             if (settingsManager.SnapCallHistoryToWindow && callHistoryWindow.Visibility == Visibility.Visible && 
                 WindowState != WindowState.Maximized)
@@ -4982,9 +4795,6 @@ namespace dvmconsole
         /// <param name="e"></param>
         private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
         {
-            const double widthOffset = 16;
-            const double heightOffset = 115 + STATUS_BAR_HEIGHT;
-
             // set PTT toggle mode (this must be done before channel widgets are defined)
             menuToggleLockWidgets.IsChecked = settingsManager.LockWidgets;
             menuSnapCallHistory.IsChecked = settingsManager.SnapCallHistoryToWindow;
@@ -5024,43 +4834,11 @@ namespace dvmconsole
                 KeepWindowOnScreen();
                 windowLoaded = true;
                 WindowState = WindowState.Maximized;
-                ResizeCanvasToWindow_Click(sender, e);
             }
             else
             {
                 Width = settingsManager.WindowWidth;
-                channelsCanvas.Width = settingsManager.CanvasWidth;
-                if (settingsManager.CanvasWidth > settingsManager.WindowWidth)
-                    canvasScrollViewer.Width = Width - widthOffset;
-                else
-                    canvasScrollViewer.Width = Width;
-
                 Height = settingsManager.WindowHeight;
-                channelsCanvas.Height = settingsManager.CanvasHeight;
-                if (settingsManager.CanvasHeight > settingsManager.WindowHeight)
-                    canvasScrollViewer.Height = Height - heightOffset;
-                else
-                    canvasScrollViewer.Height = Height;
-
-                foreach (KeyValuePair<TabItem, ScrollViewer> kvp in tabScrollViewers)
-                {
-                    if (settingsManager.CanvasWidth > settingsManager.WindowWidth)
-                        kvp.Value.Width = Width - widthOffset;
-                    else
-                        kvp.Value.Width = Width;
-
-                    if (settingsManager.CanvasHeight > settingsManager.WindowHeight)
-                        kvp.Value.Height = Height - heightOffset;
-                    else
-                        kvp.Value.Height = Height;
-                }
-
-                foreach (KeyValuePair<TabItem, Canvas> kvp in tabCanvases)
-                {
-                    kvp.Value.Width = settingsManager.CanvasWidth;
-                    kvp.Value.Height = settingsManager.CanvasHeight;
-                }
-
                 KeepWindowOnScreen();
                 windowLoaded = true;
             }
@@ -5464,6 +5242,9 @@ namespace dvmconsole
                     string resourceKey = ResourceIdentity.Build(channel.System, channel.Tgid);
                     if (!string.IsNullOrWhiteSpace(resourceKey))
                         scope.ChannelResourceKeys.Add(resourceKey);
+                    string positionKey = ResourceIdentity.BuildPositionKey(channel, GetConfiguredChannels());
+                    if (positionKey != resourceKey)
+                        scope.ChannelResourceKeys.Add(positionKey);
                 }
 
                 foreach (Codeplug.WebStream stream in zone.WebStreams ?? new List<Codeplug.WebStream>())
@@ -5696,7 +5477,9 @@ namespace dvmconsole
                     DisplayName = config.DisplayName,
                     FilePath = config.FilePath,
                     MainTabs = config.MainTabs.Keys.Select(name => name.Length == 0 ? tabs[0] : name).ToList(),
-                    BoardTabs = config.ToneboardTabs
+                    BoardTabs = config.ToneboardTabs,
+                    ToolbarButton = Enumerable.Range(1, ToolbarAlertButtons.Length)
+                        .FirstOrDefault(number => string.Equals(GetToolbarAlertTone(number.ToString())?.Id, config.Id, StringComparison.OrdinalIgnoreCase))
                 })
                 .ToList();
 
@@ -5740,6 +5523,8 @@ namespace dvmconsole
                     .ToList();
 
                 PlaceNewAlertTones(updatedConfigs);
+                settingsManager.ToolbarAlertTones = items.Where(item => item.ToolbarButton > 0)
+                    .GroupBy(item => item.ToolbarButton).ToDictionary(group => group.Key.ToString(), group => group.First().Id);
                 settingsManager.SaveAlertToneConfigs(updatedConfigs);
                 Dictionary<string, SettingsManager.AlertToneScheduleConfig> currentSchedules = settingsManager.GetAlertToneScheduleConfigs()
                     .ToDictionary(schedule => schedule.Id, StringComparer.OrdinalIgnoreCase);
@@ -6141,30 +5926,8 @@ namespace dvmconsole
                 if (childBottom > ActualHeight)
                     Canvas.SetTop(child, ActualHeight - (child.RenderSize.Height + heightOffset));
             }
-
-            channelsCanvas.Width = ActualWidth;
-            canvasScrollViewer.Width = ActualWidth;
-            channelsCanvas.Height = ActualHeight;
-            canvasScrollViewer.Height = ActualHeight;
-
-            foreach (KeyValuePair<TabItem, ScrollViewer> kvp in tabScrollViewers)
-            {
-                kvp.Value.Width = ActualWidth;
-                kvp.Value.Height = ActualHeight;
-            }
-
-            foreach (KeyValuePair<TabItem, Canvas> kvp in tabCanvases)
-            {
-                kvp.Value.Width = ActualWidth;
-                kvp.Value.Height = ActualHeight;
-            }
-
-            settingsManager.CanvasWidth = ActualWidth;
-            settingsManager.CanvasHeight = ActualHeight;
-
-            settingsManager.WindowWidth = ActualWidth;
-            settingsManager.WindowHeight = ActualHeight;
         }
+
         private void SnapCardsToGrid_Click(object sender, RoutedEventArgs e)
         {
             const double startX = 20;
@@ -6178,7 +5941,7 @@ namespace dvmconsole
             if (canvas == null)
                 return;
 
-            double layoutWidth = canvas.ActualWidth;
+            double layoutWidth = canvas.Parent is ScrollViewer viewer ? viewer.ViewportWidth : canvas.ActualWidth;
             if (layoutWidth < 200)
                 layoutWidth = ActualWidth;
 
@@ -6217,7 +5980,7 @@ namespace dvmconsole
 
                 if (element is ChannelBox channelBox)
                 {
-                    settingsManager.UpdateChannelPosition(channelBox.ChannelSettingsKey, x, y);
+                    settingsManager.UpdateChannelPosition(GetChannelPositionKey(channelBox), x, y);
                 }
                 else if (element is SystemStatusBox systemStatusBox)
                 {
@@ -6464,6 +6227,10 @@ namespace dvmconsole
             return double.IsNaN(top) ? 0 : top;
         }
 
+        private string GetChannelPositionKey(ChannelBox card) => card.ConfiguredChannel == null
+            ? card.ChannelSettingsKey
+            : ResourceIdentity.BuildPositionKey(card.ConfiguredChannel, GetConfiguredChannels());
+
         private void PersistWidgetPositions(IEnumerable<UIElement> elements)
         {
             bool changed = false;
@@ -6477,7 +6244,7 @@ namespace dvmconsole
 
                 if (element is ChannelBox channelBox)
                 {
-                    settingsManager.ChannelPositions[channelBox.ChannelSettingsKey] = new ChannelPosition { X = left, Y = top };
+                    settingsManager.ChannelPositions[GetChannelPositionKey(channelBox)] = new ChannelPosition { X = left, Y = top };
                     changed = true;
                 }
                 else if (element is RegionFrameView frame)
@@ -6858,7 +6625,7 @@ namespace dvmconsole
 
             // Save the new position if it's a ChannelBox
             if (draggedElement is ChannelBox channelBox)
-                settingsManager.UpdateChannelPosition(channelBox.ChannelSettingsKey, newLeft, newTop);
+                settingsManager.UpdateChannelPosition(GetChannelPositionKey(channelBox), newLeft, newTop);
             else if (draggedElement is WebStreamChip streamChip)
                 settingsManager.UpdateWebStreamPosition(streamChip.DisplayName, newLeft, newTop);
         }
@@ -7228,7 +6995,8 @@ namespace dvmconsole
                 .Select(c => BuildSelectableEncryptionStateKey(c.System, c.Tgid));
 
             settingsManager.PruneHiddenResourceZones(Codeplug?.Zones?.Select(z => z.Name) ?? Enumerable.Empty<string>());
-            settingsManager.PruneResourceSettings(validChannelNames, validTalkgroupIds, validSystemNames, validWebStreamNames, validSelectableEncryptionKeys, validResourceKeys);
+            settingsManager.PruneResourceSettings(validChannelNames, validTalkgroupIds, validSystemNames, validWebStreamNames, validSelectableEncryptionKeys, validResourceKeys,
+                channels.Select(c => ResourceIdentity.BuildPositionKey(c, channels)));
         }
 
         /// <summary>

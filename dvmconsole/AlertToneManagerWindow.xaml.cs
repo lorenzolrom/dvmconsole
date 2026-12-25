@@ -39,6 +39,23 @@ namespace dvmconsole
             public List<string> MainTabs { get; set; } = new();
             public List<string> BoardTabs { get; set; } = new();
             public string Id { get; set; } = Guid.NewGuid().ToString("N");
+            private int toolbarButton;
+
+            /// <summary>Toolbar button that sends this tone, from 1, or 0 when it is on none.</summary>
+            public int ToolbarButton
+            {
+                get => toolbarButton;
+                set
+                {
+                    if (toolbarButton == value)
+                        return;
+
+                    toolbarButton = value;
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ToolbarSummary)));
+                }
+            }
+
+            public string ToolbarSummary => toolbarButton == 0 ? "None" : toolbarButton.ToString();
 
             public string DisplayName
             {
@@ -230,6 +247,7 @@ namespace dvmconsole
         public ObservableCollection<AlertToneScheduleManagerItem> Schedules { get; }
         public List<string> AvailableTabs { get; }
         private readonly List<string> boardTabs = new() { "Alerts", "Recordings", "IMBE" };
+        private const int TOOLBAR_BUTTON_COUNT = 6;
         public List<AlertToneTargetItem> TargetResources { get; }
         public List<string> ScheduleModes { get; } = new List<string> { "Once", "Recurring" };
         private readonly Action<IReadOnlyList<AlertToneManagerItem>, IReadOnlyList<AlertToneScheduleManagerItem>> saveCallback;
@@ -261,7 +279,8 @@ namespace dvmconsole
                     DisplayName = item.DisplayName,
                     FilePath = item.FilePath,
                     MainTabs = item.MainTabs.ToList(),
-                    BoardTabs = item.BoardTabs.ToList()
+                    BoardTabs = item.BoardTabs.ToList(),
+                    ToolbarButton = item.ToolbarButton
                 }));
 
             boardTabs.AddRange(AlertTones.SelectMany(item => item.BoardTabs).Except(boardTabs, StringComparer.OrdinalIgnoreCase).ToList());
@@ -326,6 +345,35 @@ namespace dvmconsole
             selector.SelectedIndex = 0;
             while (selector.Items.Count > 1)
                 selector.Items.RemoveAt(selector.Items.Count - 1);
+        }
+
+        private void Toolbar_DropDownOpened(object sender, EventArgs e)
+        {
+            if (sender is not ComboBox selector || selector.DataContext is not AlertToneManagerItem item)
+                return;
+
+            for (int number = 0; number <= TOOLBAR_BUTTON_COUNT; number++)
+            {
+                AlertToneManagerItem other = AlertTones.FirstOrDefault(tone => tone != item && number > 0 && tone.ToolbarButton == number);
+                string label = number == 0 ? "None" : other == null ? number.ToString() : $"{number} (replaces {other.DisplayName})";
+                selector.Items.Add(new ComboBoxItem { Content = new TextBlock { Text = label }, Tag = number, FontWeight = number == item.ToolbarButton ? FontWeights.Bold : FontWeights.Normal });
+            }
+        }
+
+        private void Toolbar_DropDownClosed(object sender, EventArgs e)
+        {
+            var selector = (ComboBox)sender;
+            if (selector.SelectedItem is ComboBoxItem { Tag: int number } && selector.DataContext is AlertToneManagerItem item)
+                AssignToolbarButton(item, number);
+            Tabs_DropDownClosed(sender, e);
+        }
+
+        /// <summary>Puts a tone on a toolbar button in place of the tone there, or on none when the number is 0.</summary>
+        private void AssignToolbarButton(AlertToneManagerItem item, int number)
+        {
+            foreach (AlertToneManagerItem other in AlertTones.Where(tone => tone != item && number > 0 && tone.ToolbarButton == number))
+                other.ToolbarButton = 0;
+            item.ToolbarButton = number;
         }
 
         private void AddBoardTab_Click(object sender, RoutedEventArgs e)
@@ -541,16 +589,6 @@ namespace dvmconsole
                 return;
             }
 
-            AlertToneManagerItem missing = AlertTones.FirstOrDefault(item => item.MainTabs.Count == 0 && item.BoardTabs.Count == 0);
-            if (missing != null)
-            {
-                TonesTab.IsSelected = true;
-                AlertToneGrid.SelectedItem = missing;
-                AlertToneGrid.ScrollIntoView(missing);
-                ShowError("Changes not saved. Choose at least one main or toneboard tab for the selected tone.");
-                return;
-            }
-
             List<AlertToneManagerItem> sanitizedItems = AlertTones
                 .Where(item => !string.IsNullOrWhiteSpace(item.FilePath))
                 .Select(item => new AlertToneManagerItem
@@ -561,7 +599,8 @@ namespace dvmconsole
                         : item.DisplayName.Trim(),
                     FilePath = item.FilePath.Trim(),
                     MainTabs = item.MainTabs.ToList(),
-                    BoardTabs = item.BoardTabs.ToList()
+                    BoardTabs = item.BoardTabs.ToList(),
+                    ToolbarButton = item.ToolbarButton
                 })
                 .ToList();
 

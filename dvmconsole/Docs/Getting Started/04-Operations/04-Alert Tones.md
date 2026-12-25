@@ -1,6 +1,6 @@
 # Alert Tones
 
-The console supports built-in and custom alert tones.
+The console supports custom alert tones and generated tones.
 
 Alert tones provide paging, alerts, and channel hold tones.
 
@@ -8,7 +8,7 @@ Alert tones provide paging, alerts, and channel hold tones.
 
 # Sending Alert Tones
 
-The six toolbar buttons send built-in tones. To put a custom tone on one, right-click it and choose the tone. The button keeps its number; point at it to see the tone's name.
+The toolbar's **Alert Tone 1** to **6** buttons are yours to set. Open **Tones > Manage Custom Alert Tones**, pick a number in a tone's **Toolbar** column and click **Save**. A number without a tone has no button, and a tone is on one button at most. Point at a button to see the tone's name.
 
 Toolbar alert tone buttons send configured alert audio to the appropriate selected or primary resource depending on the current workflow.
 
@@ -125,7 +125,7 @@ Use the confirmation prompt to avoid accidental removal.
 
 Open **Tones > Toneboard**, press **Ctrl+T**, or use the toolbar button. The board stays open while you use Console. Its bell buttons transmit to the same targets as the main window. They are not a local preview.
 
-In **Manage Custom Alert Tones**, check one or more **Main tabs** or **Toneboard tabs** for each tone. For a board-only tone, clear the main tabs. To create a group, select a tone, enter a new tab name and click **Add to selected tone**. Only tabs with tones appear on the board. Right-click a tab on the board to rename or remove it. Removing a tab keeps its tones.
+In **Manage Custom Alert Tones**, check one or more **Main tabs** or **Toneboard tabs** for each tone. For a board-only tone, clear the main tabs. A tone can also be on no tab, for example when only a toolbar button or a timed announcement uses it. To create a group, select a tone, enter a new tab name and click **Add to selected tone**. Only tabs with tones appear on the board. Right-click a tab on the board to rename or remove it. Removing a tab keeps its tones.
 
 Right-click either selector and choose **Fill Up** or **Fill Down** to replace that column's assignments in all rows above or below. Click **Save** to apply your changes.
 

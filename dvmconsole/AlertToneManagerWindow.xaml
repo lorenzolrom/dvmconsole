@@ -31,7 +31,8 @@
                        Text="Manage Custom Alert Tones" />
             <TextBlock Margin="0,6,0,0"
                        Opacity="0.8"
-                       Text="Check one or more tabs per tone. Right-click a selector to fill up or down. Clear Main tabs for a Toneboard-only tone." />
+                       TextWrapping="Wrap"
+                       Text="Check one or more tabs per tone. Right-click a selector to fill up or down. Clear Main tabs for a Toneboard-only tone. Pick a Toolbar number to put a tone on that Alert Tone button; numbers without a tone have no button." />
         </StackPanel>
 
         <TabControl Grid.Row="2">
@@ -112,6 +113,23 @@
                                                     <ComboBoxItem.ContentTemplate>
                                                         <DataTemplate>
                                                             <TextBlock Text="{Binding BoardSummary}" TextTrimming="CharacterEllipsis" />
+                                                        </DataTemplate>
+                                                    </ComboBoxItem.ContentTemplate>
+                                                </ComboBoxItem>
+                                            </ComboBox>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="Toolbar" Width="96" IsReadOnly="True">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ComboBox SelectedIndex="0" IsTextSearchEnabled="False"
+                                                      DropDownOpened="Toolbar_DropDownOpened" DropDownClosed="Toolbar_DropDownClosed"
+                                                      ToolTip="The toolbar's Alert Tone button that sends this tone">
+                                                <ComboBoxItem Visibility="Collapsed" Content="{Binding}">
+                                                    <ComboBoxItem.ContentTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock Text="{Binding ToolbarSummary}" />
                                                         </DataTemplate>
                                                     </ComboBoxItem.ContentTemplate>
                                                 </ComboBoxItem>

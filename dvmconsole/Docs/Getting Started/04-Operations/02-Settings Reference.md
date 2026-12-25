@@ -112,7 +112,7 @@ Snaps channel cards back to a grid-style layout.
 
 ## Fit Channel Display to Window Size
 
-Resizes the channel display area to the current window.
+Moves the cards on the current tab that are outside the window back into it. This is only needed to bring cards closer: a tab scrolls to every card on it, and the console does not move cards by itself.
 
 ## Dark Mode
 

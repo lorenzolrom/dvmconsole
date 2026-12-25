@@ -37,7 +37,7 @@ A receiver joining mid-call waits for valid embedded call information before pla
 
 ## Current Limits
 
-Encrypted DMR is temporarily unavailable while its replacement is developed. Channels with a non-clear `algo` cannot transmit, even if SELECT was previously set to clear. Explicitly configure a separate `algo: "none"` channel for clear testing.
+Encrypted DMR is temporarily unavailable while its replacement is developed. Channels with a non-clear `algo` cannot transmit, even if the encryption button was previously set to clear. Explicitly configure a separate `algo: "none"` channel for clear testing.
 
 DMR keys are not requested from the FNE or loaded from local key files. Detected encrypted or unsupported protected signaling is muted, never sent to the vocoder as clear audio. P25 and NXDN encryption are unchanged.
 

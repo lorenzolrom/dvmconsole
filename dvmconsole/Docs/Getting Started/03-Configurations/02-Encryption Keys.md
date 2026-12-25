@@ -89,13 +89,13 @@ algo: "aes"
 selectable_encryption: true
 ```
 
-When enabled, the resource card shows **SELECT** next to the TAR indicator area. Clicking **SELECT** toggles console transmit between encrypted and clear for that system/talkgroup.
+When enabled, the resource card shows an encryption button beside the call history button. A ring with a stroke (**Ø**) means encrypted and a plain ring (**O**) means clear. Clicking it toggles console transmit between encrypted and clear for that system/talkgroup.
 
 The selected encrypted/clear state is saved and restored across restarts. The key and algorithm still come from the codeplug; the toggle only controls whether the console uses them for transmit.
 
-Analog voice inversion can use the same **SELECT** control, but it is not encryption and does not use a key. See [Analog](08-Analog.md).
+Analog voice inversion can use the same button, but it is not encryption and does not use a key. See [Analog](08-Analog.md).
 
-P25 and NXDN receive use the incoming algorithm and key ID, not the channel's configured transmit key or **SELECT** state. A matching key anywhere in the unlocked EKC can be used; downloaded keys are shared between resources on the same FNE system only. Local keys take precedence. Without a usable matching key, encrypted audio is muted rather than played as noise. This does not enable DMR encryption or change analog inversion.
+P25 and NXDN receive use the incoming algorithm and key ID, not the channel's configured transmit key or button state. A matching key anywhere in the unlocked EKC can be used; downloaded keys are shared between resources on the same FNE system only. Local keys take precedence. Without a usable matching key, encrypted audio is muted rather than played as noise. This does not enable DMR encryption or change analog inversion.
 
 The **ENC KID** column in Event History and channel Call History shows the on-air key ID in hexadecimal, including late-entry updates. Clear calls and non-call events leave it blank. This works without TAR recording enabled.
 
