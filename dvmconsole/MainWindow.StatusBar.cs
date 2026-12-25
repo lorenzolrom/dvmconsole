@@ -55,8 +55,9 @@ namespace dvmconsole
             var area = System.Windows.Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(this).Handle).WorkingArea;
             System.Windows.Point topLeft = target.TransformFromDevice.Transform(new System.Windows.Point(area.Left, area.Top));
             System.Windows.Point bottomRight = target.TransformFromDevice.Transform(new System.Windows.Point(area.Right, area.Bottom));
-            Left = Math.Max(topLeft.X, Math.Min(Left, bottomRight.X - Width));
-            Top = Math.Max(topLeft.Y, Math.Min(Top, bottomRight.Y - Height));
+            // A saved size below the minimum is still shown at the minimum.
+            Left = Math.Max(topLeft.X, Math.Min(Left, bottomRight.X - Math.Max(Width, MinWidth)));
+            Top = Math.Max(topLeft.Y, Math.Min(Top, bottomRight.Y - Math.Max(Height, MinHeight)));
         }
 
         /// <summary>
