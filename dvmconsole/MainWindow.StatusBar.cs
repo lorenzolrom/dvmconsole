@@ -37,6 +37,7 @@ namespace dvmconsole
             {
                 CheckLostFneLogins();
                 UpdateStatusBar();
+                UpdateSystemStatusBoxes();
                 RefreshTalkgroupAvailability();
                 // Generated tones start and stop without a PTT change.
                 foreach (System.Windows.Controls.TabItem tab in tabHeaders.Keys.ToList())

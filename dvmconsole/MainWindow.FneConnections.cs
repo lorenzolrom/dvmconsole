@@ -468,8 +468,26 @@ namespace dvmconsole
             if (entry?.StatusBox == null)
                 return;
 
-            entry.StatusBox.Background = entry.IsConnected ? ChannelBox.GREEN_GRADIENT : ChannelBox.RED_GRADIENT;
-            entry.StatusBox.ConnectionState = entry.IsConnected ? "Connected" : "Disconnected";
+            string state = DescribeState(entry);
+            bool isStopped = state == "Disconnected";
+            entry.StatusBox.Background = entry.IsConnected ? ChannelBox.GREEN_GRADIENT : isStopped ? ChannelBox.RED_GRADIENT : ChannelBox.ORANGE_GRADIENT;
+            entry.StatusBox.ConnectionState = entry.IsConnected || isStopped ? state : "Connecting";
+
+            string details = $"{state}\n{GetFneEndpointText(entry)} — peer {entry.SystemConfig.PeerId}, RID {entry.SystemConfig.Rid}";
+            if (!Equals(entry.StatusBox.ToolTip, details))
+                entry.StatusBox.ToolTip = details;
+        }
+
+        /// <summary>
+        /// Refreshes every system box. A connection attempt moves through its steps without raising an event.
+        /// </summary>
+        private void UpdateSystemStatusBoxes()
+        {
+            List<FneConnectionEntry> entries;
+            lock (fneConnectionEntries)
+                entries = fneConnectionEntries.Values.ToList();
+            foreach (FneConnectionEntry entry in entries)
+                UpdateSystemStatusBox(entry);
         }
 
         private void ResetChannelsForDisconnectedSystem(string systemName)
@@ -683,6 +701,7 @@ namespace dvmconsole
         {
             if (!IsCurrentFneConnectionEntry(entry))
                 return;
+            UpdateSystemStatusBox(entry);
             FneConnectionSnapshot snapshot = CreateSnapshot(entry);
             FneConnectionStateChanged?.Invoke(snapshot);
         }
