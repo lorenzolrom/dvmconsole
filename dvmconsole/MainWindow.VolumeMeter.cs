@@ -34,7 +34,8 @@ namespace dvmconsole
         {
             if (channel == null)
                 return;
-            if (samples == null || samples.Length == 0)
+            // The last update of a call can arrive after key-up; it must not light the meter of an idle card.
+            if (samples == null || samples.Length == 0 || (source == VolumeMeterSource.ConsoleTx && channel.TxStreamId == 0))
             {
                 channel.VolumeMeterLevel = 0;
                 return;
