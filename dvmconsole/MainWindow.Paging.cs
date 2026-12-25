@@ -119,17 +119,19 @@ namespace dvmconsole
         /// </summary>
         private void TrackSentPage(Codeplug.System system, uint consoleRid, uint radioRid)
         {
-            string alias = TryResolveSubscriberAlias(system, (int)radioRid);
             SentPage page = new SentPage
             {
                 SystemName = system.Name,
                 ConsoleRid = consoleRid,
                 RadioRid = radioRid,
-                RadioName = string.IsNullOrWhiteSpace(alias) ? $"RID {radioRid}" : $"{alias} (RID {radioRid})",
+                RadioName = DescribeRadio(system, radioRid),
                 SentUtc = DateTime.UtcNow
             };
             page.HistoryEntry = callHistoryWindow?.AddEvent(system.Name, $"Page to {page.RadioName}: waiting for an answer", radioRid.ToString());
-            ShowPageResult(pageTracker.Add(page), "paged again", null);
+            page.CommandEntry = SubscriberCommands.Add(SubscriberCommand.Page, system.Name, page.RadioName);
+            SentPage replaced = pageTracker.Add(page);
+            replaced?.CommandEntry.Set(SubscriberCommandState.Replaced);
+            ShowPageResult(replaced, "paged again", null);
             ShowOperatorNotice($"Paged {page.RadioName} on {system.Name}. Waiting for an answer.", temporary: true);
 
             pageAnswerTimer ??= new System.Windows.Threading.DispatcherTimer(TimeSpan.FromSeconds(1),
@@ -137,6 +139,7 @@ namespace dvmconsole
                 {
                     foreach (SentPage expired in pageTracker.Expire(DateTime.UtcNow))
                     {
+                        expired.CommandEntry.Set(SubscriberCommandState.NoAnswer);
                         ShowPageResult(expired, "no answer", System.Windows.Media.Brushes.Orange);
                         ShowOperatorNotice($"No answer from {expired.RadioName} on {expired.SystemName}.", temporary: true);
                     }
@@ -163,6 +166,8 @@ namespace dvmconsole
             pageAnswerTimer?.Stop();
             foreach (SentPage page in pageTracker.Clear())
                 ShowPageResult(page, "sent", null);
+            // The systems and their console RIDs may be different ones next.
+            SubscriberCommands.Entries.Clear();
         }
 
         /// <summary>
@@ -183,6 +188,7 @@ namespace dvmconsole
                 if (page == null)
                     return;
                 Log.WriteLine($"({entry.SystemName}) RID {page.RadioRid} acknowledged the page.");
+                page.CommandEntry.Set(SubscriberCommandState.Acknowledged);
                 ShowPageResult(page, $"answered at {DateTime.Now:HH:mm:ss}", System.Windows.Media.Brushes.LimeGreen);
                 ShowOperatorNotice($"{page.RadioName} answered the page on {entry.SystemName}.", temporary: true);
                 audioManager.PlayOneShot(PAGE_ANSWER_OUTPUT_KEY, PAGE_ANSWER_PCM);

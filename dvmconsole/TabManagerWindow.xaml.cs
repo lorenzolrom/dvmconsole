@@ -13,123 +13,157 @@
 
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Runtime.CompilerServices;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 
 namespace dvmconsole
 {
     /// <summary>
-    /// Interaction logic for TabManagerWindow.xaml.
+    /// Shows, hides and reorders the tabs. Changes apply at once.
     /// </summary>
     public partial class TabManagerWindow : Window
     {
-        public ObservableCollection<ZoneVisibilityItem> Zones { get; } = new ObservableCollection<ZoneVisibilityItem>();
-
-        public IReadOnlyList<string> HiddenZoneNames => Zones
-            .Where(zone => !zone.IsVisible)
-            .Select(zone => zone.ZoneName)
-            .Where(name => !string.IsNullOrWhiteSpace(name))
-            .ToList();
-
-        public TabManagerWindow(IEnumerable<ZoneVisibilityItem> zones)
-        {
-            InitializeComponent();
-            DataContext = this;
-
-            foreach (ZoneVisibilityItem zone in zones ?? Enumerable.Empty<ZoneVisibilityItem>())
-            {
-                ZoneVisibilityItem item = new ZoneVisibilityItem
-                {
-                    ZoneName = zone.ZoneName,
-                    IsVisible = zone.IsVisible,
-                    ChannelCount = zone.ChannelCount,
-                    WebStreamCount = zone.WebStreamCount
-                };
-                item.PropertyChanged += ZoneVisibilityItem_PropertyChanged;
-                Zones.Add(item);
-            }
-
-            UpdateStatus();
-        }
-
-        private void ZoneVisibilityItem_PropertyChanged(object sender, PropertyChangedEventArgs e)
-        {
-            if (e.PropertyName == nameof(ZoneVisibilityItem.IsVisible))
-                UpdateStatus();
-        }
-
-        private void ShowAll_Click(object sender, RoutedEventArgs e)
-        {
-            foreach (ZoneVisibilityItem zone in Zones)
-                zone.IsVisible = true;
-
-            UpdateStatus();
-        }
-
-        private void HideAll_Click(object sender, RoutedEventArgs e)
-        {
-            foreach (ZoneVisibilityItem zone in Zones)
-                zone.IsVisible = false;
-
-            UpdateStatus();
-        }
-
-        private void Cancel_Click(object sender, RoutedEventArgs e)
-        {
-            DialogResult = false;
-            Close();
-        }
-
-        private void Save_Click(object sender, RoutedEventArgs e)
-        {
-            if (!Zones.Any(zone => zone.IsVisible))
-            {
-                StatusTextBlock.Text = "Keep at least one zone visible.";
-                return;
-            }
-
-            DialogResult = true;
-            Close();
-        }
-
-        private void UpdateStatus()
-        {
-            int visibleCount = Zones.Count(zone => zone.IsVisible);
-            int hiddenCount = Zones.Count - visibleCount;
-            StatusTextBlock.Text = hiddenCount == 0
-                ? "All zones are currently visible."
-                : $"{hiddenCount} hidden, {visibleCount} visible.";
-        }
-
-        public sealed class ZoneVisibilityItem : INotifyPropertyChanged
+        public sealed class ZoneItem : INotifyPropertyChanged
         {
             private bool isVisible = true;
 
-            public string ZoneName { get; set; } = string.Empty;
+            public string ZoneName { get; init; } = string.Empty;
 
             public bool IsVisible
             {
                 get => isVisible;
                 set
                 {
-                    if (isVisible == value)
-                        return;
-
                     isVisible = value;
-                    OnPropertyChanged();
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsVisible)));
                 }
             }
 
-            public int ChannelCount { get; set; }
-
-            public int WebStreamCount { get; set; }
-
             public event PropertyChangedEventHandler PropertyChanged;
+        }
 
-            private void OnPropertyChanged([CallerMemberName] string propertyName = null)
+        private readonly MainWindow console;
+        private System.Windows.Point dragStart;
+        private ZoneItem dragged;
+
+        public ObservableCollection<ZoneItem> Zones { get; } = new ObservableCollection<ZoneItem>();
+
+        public TabManagerWindow(MainWindow console)
+        {
+            this.console = console;
+            Owner = console;
+            InitializeComponent();
+            DataContext = this;
+            Reload();
+        }
+
+        /// <summary>
+        /// Lists the open codeplug's zones, in the operator's order.
+        /// </summary>
+        internal void Reload()
+        {
+            Zones.Clear();
+            foreach ((string name, bool visible) in console.GetZoneVisibility())
+                Zones.Add(new ZoneItem { ZoneName = name, IsVisible = visible });
+        }
+
+        private async void Zone_Click(object sender, RoutedEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.DataContext is not ZoneItem zone)
+                return;
+
+            // The last visible tab stays: the box is put back.
+            if (zone.IsVisible && Zones.Count(item => item.IsVisible) <= 1)
             {
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+                (sender as System.Windows.Controls.Primitives.ToggleButton).IsChecked = true;
+                return;
             }
+
+            IsEnabled = false;
+            try
+            {
+                await console.SetZoneHiddenAsync(zone.ZoneName, zone.IsVisible);
+            }
+            finally
+            {
+                IsEnabled = true;
+                Reload();
+            }
+        }
+
+        private async void ResetOrder_Click(object sender, RoutedEventArgs e)
+        {
+            await console.SetZoneOrderAsync(Array.Empty<string>());
+            Reload();
+        }
+
+        private void ZoneList_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            dragStart = e.GetPosition(ZoneList);
+            dragged = (e.OriginalSource as FrameworkElement)?.DataContext as ZoneItem;
+        }
+
+        private void ZoneList_PreviewMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+        {
+            if (e.LeftButton != MouseButtonState.Pressed || dragged == null)
+                return;
+            Vector moved = e.GetPosition(ZoneList) - dragStart;
+            if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance)
+                return;
+
+            ZoneItem item = dragged;
+            dragged = null;
+            DragDrop.DoDragDrop(ZoneList, item, System.Windows.DragDropEffects.Move);
+        }
+
+        private void ZoneList_DragOver(object sender, System.Windows.DragEventArgs e)
+        {
+            e.Effects = e.Data.GetDataPresent(typeof(ZoneItem)) ? System.Windows.DragDropEffects.Move : System.Windows.DragDropEffects.None;
+            e.Handled = true;
+        }
+
+        private async void ZoneList_Drop(object sender, System.Windows.DragEventArgs e)
+        {
+            if (e.Data.GetData(typeof(ZoneItem)) is not ZoneItem item)
+                return;
+
+            // Dropped on the upper half of a row it goes above it, else below.
+            int target = Zones.Count;
+            for (int i = 0; i < Zones.Count; i++)
+            {
+                if (ZoneList.ItemContainerGenerator.ContainerFromIndex(i) is ListBoxItem row && e.GetPosition(row).Y < row.ActualHeight / 2)
+                {
+                    target = i;
+                    break;
+                }
+            }
+            await MoveAsync(item, target);
+        }
+
+        private async void ZoneList_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        {
+            Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+            if (Keyboard.Modifiers != ModifierKeys.Alt || key is not (Key.Up or Key.Down) || ZoneList.SelectedItem is not ZoneItem item)
+                return;
+            e.Handled = true;
+            int index = Zones.IndexOf(item);
+            await MoveAsync(item, key == Key.Up ? index - 1 : index + 2);
+        }
+
+        /// <summary>
+        /// Moves a zone to before the row that is now at the given place.
+        /// </summary>
+        private async Task MoveAsync(ZoneItem item, int before)
+        {
+            int from = Zones.IndexOf(item);
+            int to = before > from ? before - 1 : before;
+            if (from < 0 || to < 0 || to >= Zones.Count || to == from)
+                return;
+
+            Zones.Move(from, to);
+            ZoneList.SelectedItem = item;
+            await console.SetZoneOrderAsync(Zones.Select(zone => zone.ZoneName));
         }
     }
 }

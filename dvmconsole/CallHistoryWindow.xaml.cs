@@ -12,19 +12,13 @@
 *
 */
 
-using System;
 using System.Collections.ObjectModel;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
+using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Threading;
-
-using NAudio.Wave;
 
 namespace dvmconsole
 {
@@ -46,6 +40,29 @@ namespace dvmconsole
             DependencyProperty.Register(nameof(RidAlias), typeof(string), typeof(CallEntry), new PropertyMetadata(string.Empty));
         public static readonly DependencyProperty EncryptionKeyIdProperty =
             DependencyProperty.Register(nameof(EncryptionKeyId), typeof(ushort?), typeof(CallEntry), new PropertyMetadata(null));
+
+        public static readonly DependencyProperty IsLiveProperty =
+            DependencyProperty.Register(nameof(IsLive), typeof(bool), typeof(CallEntry), new PropertyMetadata(false));
+        public static readonly DependencyProperty IsEncryptedProperty =
+            DependencyProperty.Register(nameof(IsEncrypted), typeof(bool), typeof(CallEntry), new PropertyMetadata(false));
+
+        /// <summary>
+        /// True while the call is still running.
+        /// </summary>
+        public bool IsLive
+        {
+            get { return (bool)GetValue(IsLiveProperty); }
+            set { SetValue(IsLiveProperty, value); }
+        }
+
+        /// <summary>
+        /// True when any part of the call was encrypted.
+        /// </summary>
+        public bool IsEncrypted
+        {
+            get { return (bool)GetValue(IsEncryptedProperty); }
+            set { SetValue(IsEncryptedProperty, value); }
+        }
 
         /// <summary>
         /// On-air key ID, independent of recording and the channel's transmit key.
@@ -109,6 +126,11 @@ namespace dvmconsole
         public bool IsEvent { get; set; }
 
         /// <summary>
+        /// True when this row is a page received from a radio.
+        /// </summary>
+        public bool IsPage { get; set; }
+
+        /// <summary>
         /// True when this row represents a console-originated transmit call.
         /// </summary>
         public bool IsConsoleTx { get; set; }
@@ -145,27 +167,49 @@ namespace dvmconsole
     /// <summary>
     /// Data view model representing the call history.
     /// </summary>
-    public class CallHistoryViewModel
+    public class CallHistoryViewModel : INotifyPropertyChanged
     {
-        /*
-        ** Properties
-        */
+        private string channelFilter;
 
         /// <summary>
         /// Collection of call history entries.
         /// </summary>
-        public ObservableCollection<CallEntry> CallHistory { get; set; }
+        public ObservableCollection<CallEntry> CallHistory { get; } = new ObservableCollection<CallEntry>();
 
-        /*
-        ** Methods
-        */
+        /// <summary>
+        /// The entries shown, in every place the history is shown.
+        /// </summary>
+        public ICollectionView Entries { get; }
+
+        /// <summary>
+        /// Name of the only channel to show, or null for every call.
+        /// </summary>
+        public string ChannelFilter
+        {
+            get => channelFilter;
+            set
+            {
+                if (channelFilter == value)
+                    return;
+                channelFilter = value;
+                Entries.Filter = value == null ? null : entry => (entry as CallEntry)?.Channel == value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ChannelFilter)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FilterText)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FilterVisibility)));
+            }
+        }
+
+        public string FilterText => $"Channel: {channelFilter}";
+        public Visibility FilterVisibility => channelFilter == null ? Visibility.Collapsed : Visibility.Visible;
+
+        public event PropertyChangedEventHandler PropertyChanged;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="CallHistoryViewModel"/> class.
         /// </summary>
         public CallHistoryViewModel()
         {
-            CallHistory = new ObservableCollection<CallEntry>();
+            Entries = CollectionViewSource.GetDefaultView(CallHistory);
         }
     } // public class CallHistoryViewModel
 
@@ -174,13 +218,10 @@ namespace dvmconsole
     /// </summary>
     public partial class CallHistoryWindow : Window
     {
-        public const int MAX_CALL_HISTORY = 100;
+        public const int MAX_CALL_HISTORY = 500;
+        internal const string TIMESTAMP_FORMAT = "yyyy-MM-dd HH:mm:ss";
         private int maxCallHistory = MAX_CALL_HISTORY;
         private SettingsManager settingsManager;
-        private Dictionary<string, DataGridColumn> columnsByKey;
-        private bool eventHistoryMode;
-        private WaveOut playbackOutput;
-        private AudioFileReader playbackReader;
         private readonly Dictionary<CallEntry, long> pageHighlights = new Dictionary<CallEntry, long>();
         private readonly Dictionary<CallEntry, Action> pageAcknowledgements = new Dictionary<CallEntry, Action>();
         private DispatcherTimer pageHighlightTimer;
@@ -205,24 +246,11 @@ namespace dvmconsole
         /// </summary>
         /// <param name="settingsManager"></param>
         /// <param name="maxCallHistory"></param>
-        public CallHistoryWindow(SettingsManager settingsManager, int maxCallHistory, bool eventHistoryMode = false)
+        public CallHistoryWindow(SettingsManager settingsManager, int maxCallHistory)
         {
             InitializeComponent();
             this.settingsManager = settingsManager;
             this.maxCallHistory = maxCallHistory;
-            this.eventHistoryMode = eventHistoryMode;
-            if (this.eventHistoryMode)
-                Title = "Event History";
-            columnsByKey = new Dictionary<string, DataGridColumn>
-            {
-                { "Timestamp", TimestampColumn },
-                { "Channel", ChannelColumn },
-                { "RidAlias", RidAliasColumn },
-                { "Rid", RidColumn },
-                { "Tgid", TgidColumn },
-                { "EncryptionKeyId", EncryptionKeyIdColumn }
-            };
-
             // clamp max call history count
             if (this.maxCallHistory > MAX_CALL_HISTORY)
                 this.maxCallHistory = MAX_CALL_HISTORY;
@@ -233,7 +261,7 @@ namespace dvmconsole
             DataContext = ViewModel;
 
             ApplyWindowPlacement();
-            ApplyColumnSettings();
+            HistoryView.Attach(this, settingsManager);
         }
 
         /// <summary>
@@ -242,123 +270,10 @@ namespace dvmconsole
         /// <param name="e"></param>
         protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
-            StopPlayback();
+            HistoryView.StopPlayback();
             SaveWindowSettings();
             e.Cancel = true;
             this.Hide();
-        }
-
-        /// <summary>
-        /// Acknowledges a page or plays the recording belonging to the clicked call.
-        /// </summary>
-        private void CallHistoryRow_MouseDoubleClick(object sender, MouseButtonEventArgs e)
-        {
-            if (e.ChangedButton != MouseButton.Left || sender is not DataGridRow row || row.Item is not CallEntry entry)
-                return;
-
-            if (pageHighlights.ContainsKey(entry))
-            {
-                e.Handled = true;
-                AcknowledgePage(entry);
-                return;
-            }
-            if (entry.IsEvent)
-                return;
-
-            e.Handled = true;
-            PlayRecording(entry);
-        }
-
-        private void PlayRecording(CallEntry entry)
-        {
-            StopPlayback();
-            if (App.NoAudio)
-            {
-                PlaybackStatusText.Text = App.NO_AUDIO_MESSAGE;
-                return;
-            }
-            if (entry.Recording == null)
-            {
-                PlaybackStatusText.Text = "No TAR recording was captured for this call.";
-                return;
-            }
-
-            if (!entry.Recording.IsCompleted)
-            {
-                PlaybackStatusText.Text = "This call is still recording or being saved. Try again shortly.";
-                return;
-            }
-
-            TarRecordingMetadata recording = entry.Recording.IsCompletedSuccessfully ? entry.Recording.Result : null;
-            if (recording == null)
-            {
-                PlaybackStatusText.Text = "No TAR audio was saved for this call.";
-                return;
-            }
-
-            if (string.IsNullOrWhiteSpace(recording.FilePath) || !File.Exists(recording.FilePath))
-            {
-                PlaybackStatusText.Text = "The TAR recording for this call is no longer available.";
-                return;
-            }
-
-            try
-            {
-                playbackReader = new AudioFileReader(recording.FilePath);
-                playbackOutput = new WaveOut();
-                playbackOutput.PlaybackStopped += PlaybackOutput_PlaybackStopped;
-                playbackOutput.Init(playbackReader);
-                playbackOutput.Play();
-                StopPlaybackButton.IsEnabled = true;
-                PlaybackStatusText.Text = $"Playing {entry.Channel} / RID {entry.SrcIdText} at {entry.Timestamp}";
-            }
-            catch (Exception ex)
-            {
-                StopPlayback();
-                PlaybackStatusText.Text = $"Unable to play TAR recording. {ex.Message}";
-            }
-        }
-
-        private void PlaybackOutput_PlaybackStopped(object sender, StoppedEventArgs e)
-        {
-            Dispatcher.BeginInvoke(new Action(() =>
-            {
-                // A queued completion from the previous call must not stop a newer playback.
-                if (!ReferenceEquals(sender, playbackOutput))
-                    return;
-
-                StopPlayback();
-                PlaybackStatusText.Text = e.Exception == null ? "Playback finished." : $"Unable to play TAR recording. {e.Exception.Message}";
-            }));
-        }
-
-        private void StopPlayback_Click(object sender, RoutedEventArgs e)
-        {
-            StopPlayback();
-        }
-
-        private void StopPlayback()
-        {
-            if (playbackOutput != null)
-            {
-                playbackOutput.PlaybackStopped -= PlaybackOutput_PlaybackStopped;
-                try
-                {
-                    playbackOutput.Stop();
-                }
-                catch
-                {
-                    /* best effort */
-                }
-
-                playbackOutput.Dispose();
-                playbackOutput = null;
-            }
-
-            playbackReader?.Dispose();
-            playbackReader = null;
-            StopPlaybackButton.IsEnabled = false;
-            PlaybackStatusText.Text = "Double-click a recorded call to play TAR audio.";
         }
 
         private void ApplyWindowPlacement()
@@ -375,34 +290,6 @@ namespace dvmconsole
                 WindowStartupLocation = WindowStartupLocation.Manual;
                 Left = ClampToVirtualScreen(placement.Left.Value, SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenWidth, Width);
                 Top = ClampToVirtualScreen(placement.Top.Value, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenHeight, Height);
-            }
-        }
-
-        private void ApplyColumnSettings()
-        {
-            List<SettingsManager.GridColumnConfig> columnSettings = settingsManager?.CallHistoryColumns;
-            if (columnSettings == null || columnSettings.Count == 0)
-                return;
-
-            foreach (SettingsManager.GridColumnConfig columnSetting in columnSettings)
-            {
-                if (!columnsByKey.TryGetValue(columnSetting.Key, out DataGridColumn column))
-                    continue;
-
-                if (columnSetting.Width > 0)
-                    column.Width = new DataGridLength(columnSetting.Width);
-
-                column.Visibility = columnSetting.Visible ? Visibility.Visible : Visibility.Collapsed;
-            }
-
-            foreach (SettingsManager.GridColumnConfig columnSetting in columnSettings.OrderBy(c => c.DisplayIndex))
-            {
-                if (!columnsByKey.TryGetValue(columnSetting.Key, out DataGridColumn column))
-                    continue;
-
-                int displayIndex = Math.Max(0, Math.Min(CallHistoryGrid.Columns.Count - 1, columnSetting.DisplayIndex));
-                if (column.DisplayIndex != displayIndex)
-                    column.DisplayIndex = displayIndex;
             }
         }
 
@@ -423,21 +310,7 @@ namespace dvmconsole
                     Width = bounds.Width,
                     Height = bounds.Height
                 },
-                GetColumnSettings());
-        }
-
-        private IEnumerable<SettingsManager.GridColumnConfig> GetColumnSettings()
-        {
-            return columnsByKey
-                .Select(kvp => new SettingsManager.GridColumnConfig
-                {
-                    Key = kvp.Key,
-                    DisplayIndex = kvp.Value.DisplayIndex,
-                    Width = kvp.Value.ActualWidth > 0 ? kvp.Value.ActualWidth : kvp.Value.Width.Value,
-                    Visible = kvp.Value.Visibility == Visibility.Visible
-                })
-                .OrderBy(column => column.DisplayIndex)
-                .ToList();
+                HistoryView.GetColumnSettings());
         }
 
         private static double ClampToVirtualScreen(double coordinate, double screenStart, double screenSize, double windowSize)
@@ -473,6 +346,7 @@ namespace dvmconsole
                     Timestamp = timestamp,
                     Recording = recording,
                     IsEvent = false,
+                    ForegroundColor = settingsManager?.DarkMode == false ? Brushes.Black : Brushes.White,
                     BackgroundColor = Brushes.Transparent
                 };
                 ViewModel.CallHistory.Insert(0, entry);
@@ -481,14 +355,14 @@ namespace dvmconsole
         }
 
         /// <summary>
-        /// Adds an informational row to the global Event History view.
+        /// Adds an informational row to the call history.
         /// </summary>
         /// <param name="source"></param>
         /// <param name="message"></param>
         /// <returns>The new row, or null when nothing was added.</returns>
         public CallEntry AddEvent(string source, string message, string ridText = null, string tgidText = null, Brush foreground = null)
         {
-            if (!eventHistoryMode || string.IsNullOrWhiteSpace(message))
+            if (string.IsNullOrWhiteSpace(message))
                 return null;
 
             return Dispatcher.Invoke(() =>
@@ -501,7 +375,7 @@ namespace dvmconsole
                     RidAlias = message.Trim(),
                     SrcIdText = ridText?.Trim() ?? string.Empty,
                     DstIdText = tgidText?.Trim() ?? string.Empty,
-                    Timestamp = DateTime.Now.ToString("HH:mm:ss"),
+                    Timestamp = DateTime.Now.ToString(TIMESTAMP_FORMAT),
                     IsEvent = true,
                     ForegroundColor = foreground ?? (settingsManager?.DarkMode == false ? Brushes.Black : Brushes.White),
                     BackgroundColor = Brushes.Transparent
@@ -517,9 +391,6 @@ namespace dvmconsole
         /// </summary>
         public void AddPage(string systemName, int sourceId, string alias, DateTime receivedAt, Action acknowledge = null)
         {
-            if (!eventHistoryMode)
-                return;
-
             Dispatcher.Invoke(() =>
             {
                 TrimHistoryForNewEntry();
@@ -529,8 +400,9 @@ namespace dvmconsole
                     SrcId = sourceId,
                     SrcIdText = sourceId.ToString(),
                     RidAlias = alias ?? string.Empty,
-                    Timestamp = receivedAt.ToString("HH:mm:ss"),
+                    Timestamp = receivedAt.ToString(TIMESTAMP_FORMAT),
                     IsEvent = true,
+                    IsPage = true,
                     ForegroundColor = Brushes.White,
                     BackgroundColor = Brushes.RoyalBlue
                 };
@@ -555,6 +427,18 @@ namespace dvmconsole
             }
             if (pageHighlights.Count == 0)
                 pageHighlightTimer?.Stop();
+        }
+
+        /// <summary>
+        /// Clears a page's highlight and silences its alert.
+        /// </summary>
+        /// <returns>False when the row is not a page waiting to be acknowledged.</returns>
+        internal bool TryAcknowledgePage(CallEntry entry)
+        {
+            if (!pageHighlights.ContainsKey(entry))
+                return false;
+            AcknowledgePage(entry);
+            return true;
         }
 
         private void AcknowledgePage(CallEntry entry)
@@ -583,7 +467,7 @@ namespace dvmconsole
         }
 
         /// <summary>
-        /// Adds a console-originated transmit row to Event History and marks it active.
+        /// Adds a console-originated transmit row and marks it active.
         /// </summary>
         /// <param name="channel"></param>
         /// <param name="srcId"></param>
@@ -594,7 +478,7 @@ namespace dvmconsole
         /// <param name="recording"></param>
         public void AddConsoleTransmission(string channel, int srcId, int dstId, string ridAlias, string timestamp, uint streamId, Task<TarRecordingMetadata> recording = null, ushort? encryptionKeyId = null)
         {
-            if (!eventHistoryMode || string.IsNullOrWhiteSpace(channel) || streamId == 0)
+            if (string.IsNullOrWhiteSpace(channel) || streamId == 0)
                 return;
 
             Dispatcher.Invoke(() =>
@@ -611,6 +495,8 @@ namespace dvmconsole
                     RidAlias = ridAlias ?? string.Empty,
                     Timestamp = timestamp,
                     IsConsoleTx = true,
+                    IsLive = true,
+                    IsEncrypted = encryptionKeyId != null,
                     EncryptionKeyId = encryptionKeyId,
                     StreamId = streamId,
                     Recording = recording,
@@ -638,55 +524,6 @@ namespace dvmconsole
             });
         }
 
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="channel"></param>
-        /// <param name="srcId"></param>
-        /// <param name="encrypted"></param>
-        public void ChannelKeyed(string channel, int srcId, bool encrypted)
-        {
-            Dispatcher.Invoke(() =>
-            {
-                foreach (var entry in ViewModel.CallHistory.Where(c => !c.IsEvent && !c.IsConsoleTx && c.Channel == channel && c.SrcId == srcId))
-                {
-                    entry.ForegroundColor = Brushes.Black;
-
-                    if (!encrypted)
-                        entry.BackgroundColor = Brushes.LightGreen;
-                    else
-                        entry.BackgroundColor = Brushes.Orange;
-                }
-            });
-        }
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="channel"></param>
-        /// <param name="srcId"></param>
-        public void ChannelUnkeyed(string channel, int srcId)
-        {
-            Dispatcher.Invoke(() =>
-            {
-                foreach (var entry in ViewModel.CallHistory.Where(c => !c.IsEvent && !c.IsConsoleTx && c.Channel == channel && c.SrcId == srcId))
-                    ResetEntryColors(entry);
-            });
-        }
-
-        /// <summary>
-        /// Clears any active call highlighting for a channel, regardless of source RID.
-        /// </summary>
-        /// <param name="channel"></param>
-        public void ClearChannelActivity(string channel)
-        {
-            Dispatcher.Invoke(() =>
-            {
-                foreach (var entry in ViewModel.CallHistory.Where(c => !c.IsEvent && c.Channel == channel))
-                    ResetEntryColors(entry);
-            });
-        }
-
         private void TrimHistoryForNewEntry()
         {
             if (ViewModel.CallHistory.Count == maxCallHistory)
@@ -708,6 +545,7 @@ namespace dvmconsole
             else
                 entry.ForegroundColor = Brushes.Black;
             entry.BackgroundColor = Brushes.Transparent;
+            entry.IsLive = false;
         }
     } // public partial class CallHistoryWindow : Window
 } // namespace dvmconsole

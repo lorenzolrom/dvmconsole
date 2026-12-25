@@ -28,6 +28,7 @@ namespace dvmconsole
     public partial class TarConfigurationWindow : Window, INotifyPropertyChanged
     {
         private const double TAB_HEADER_SCROLL_STEP = 180.0;
+        private const int MAX_KEEP_DAYS = 3650;
 
         public sealed class TarChannelConfigItem : INotifyPropertyChanged
         {
@@ -64,6 +65,22 @@ namespace dvmconsole
 
                     retentionDays = value;
                     PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RetentionDays)));
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RetentionText)));
+                }
+            }
+
+            /// <summary>Days to keep recordings, as shown: 0 is forever.</summary>
+            public string RetentionText
+            {
+                get => RetentionDays == 0 ? "Forever" : RetentionDays.ToString();
+                set
+                {
+                    string text = value?.Trim() ?? string.Empty;
+                    if (string.Equals(text, "Forever", StringComparison.OrdinalIgnoreCase))
+                        RetentionDays = 0;
+                    else if (int.TryParse(text, out int days))
+                        RetentionDays = Math.Clamp(days, 0, MAX_KEEP_DAYS);
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RetentionText)));
                 }
             }
 
@@ -202,6 +219,8 @@ namespace dvmconsole
 
         private void TarConfigurationWindow_Loaded(object sender, RoutedEventArgs e)
         {
+            if (ZoneTabs.SelectedIndex < 0)
+                ZoneTabs.SelectedIndex = 0;
             HookTabOverflowControls();
             UpdateTabScrollButtons();
         }
@@ -358,7 +377,7 @@ namespace dvmconsole
             {
                 System.Windows.MessageBox.Show(
                     $"Unable to use the selected TAR recordings folder. {errorMessage}",
-                    "TAR Configuration",
+                    "Recording Setup",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
                 return;
@@ -372,7 +391,7 @@ namespace dvmconsole
                 {
                     System.Windows.MessageBox.Show(
                         $"Invalid ignored RID list for channel '{item.ChannelName}'. {parseError}",
-                        "TAR Configuration",
+                        "Recording Setup",
                         MessageBoxButton.OK,
                         MessageBoxImage.Error);
                     return;
@@ -392,7 +411,6 @@ namespace dvmconsole
             settingsManager.SaveTarSettings(normalizedPath, configs);
             savedCallback?.Invoke();
 
-            StatusTextBlock.Text = "Changes saved.";
             StatusTextBlock.Visibility = Visibility.Visible;
         }
 
@@ -475,6 +493,21 @@ namespace dvmconsole
             return rows;
         }
 
+        private void SetAllInTab_Click(object sender, RoutedEventArgs e)
+        {
+            if (ZoneTabs.SelectedItem is not TarZoneConfigGroup group)
+                return;
+            bool enable = Equals((sender as FrameworkElement)?.Tag, "On");
+            foreach (TarChannelConfigItem item in group.Channels)
+                item.Enabled = enable;
+        }
+
+        private void KeepDaysStep_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is FrameworkElement { DataContext: TarChannelConfigItem item, Tag: string step })
+                item.RetentionDays = Math.Clamp(item.RetentionDays + int.Parse(step), 0, MAX_KEEP_DAYS);
+        }
+
         private void CommitPendingEdits()
         {
             Keyboard.ClearFocus();
@@ -509,7 +542,6 @@ namespace dvmconsole
 
         private void HideStatus()
         {
-            StatusTextBlock.Text = string.Empty;
             StatusTextBlock.Visibility = Visibility.Collapsed;
         }
 

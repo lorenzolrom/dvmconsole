@@ -29,13 +29,16 @@ namespace dvmconsole
         private void RestoreRegionFrames()
         {
             foreach (var (tab, canvas) in tabCanvases)
+                RestoreRegionFrames(tab, canvas);
+        }
+
+        private void RestoreRegionFrames(TabItem tab, Canvas canvas)
+        {
+            string name = NormalizeZoneName(GetTabDisplayName(tab));
+            if (settingsManager.RegionFrames.TryGetValue(name, out var frames))
             {
-                string name = NormalizeZoneName(GetTabDisplayName(tab));
-                if (settingsManager.RegionFrames.TryGetValue(name, out var frames))
-                {
-                    foreach (RegionFrame frame in frames)
-                        AddRegionView(canvas, name, frame);
-                }
+                foreach (RegionFrame frame in frames)
+                    AddRegionView(canvas, name, frame);
             }
         }
 

@@ -2,7 +2,7 @@
 
 NXDN resources use 4800-bit/s (6.25 kHz) NXDN group voice through the FNE. They can share a codeplug and FNE connection with P25 and DMR resources.
 
-Normal PTT, global/multi-select PTT, patches, generated/custom tones, channel hold, audio routing, RID aliases, Event/Call History, and TAR use the same console controls. NXDN encryption has its own wire format and key limits.
+Normal PTT, global/multi-select PTT, patches, generated/custom tones, channel hold, audio routing, RID aliases, Call History, and TAR use the same console controls. NXDN encryption has its own wire format and key limits.
 
 ---
 
@@ -78,7 +78,7 @@ If the FNE enables `kmfEncKeyRequest`, set `kmfPresharedKey` under the console s
 
 Startup requests wait five seconds after connection and are spaced 100 ms apart. Missing keys for selected resources are requested again after reconnect. Downloaded NXDN keys are scoped to the source FNE and kept in memory, not saved to a local key file.
 
-FNECore unwraps EHR responses to the required two-byte key and rejects invalid padding. Check **Key Status** for the actual loaded state.
+FNECore unwraps EHR responses to the required two-byte key and rejects invalid padding. Check **Network > Encryption Keys** for the actual loaded state.
 
 The card's encryption button switches secure-capable resources between clear and encrypted TX and saves that choice. Encrypted TX is blocked if the key is missing or invalid. Incoming encrypted audio is muted without a matching key or usable synchronization. A wrong key cannot be reliably detected by these unauthenticated voice ciphers.
 

@@ -2,9 +2,9 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
-        Title="TAR Configuration"
+        Title="Recording Setup"
         Width="980"
-        Height="560"
+        Height="620"
         MinWidth="840"
         MinHeight="460"
         WindowStartupLocation="CenterOwner"
@@ -49,6 +49,10 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="CenteredCellText" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
     </Window.Resources>
 
     <Grid Margin="20">
@@ -58,18 +62,12 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="12" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="8" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="16" />
+            <RowDefinition Height="14" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0">
-            <TextBlock FontSize="18"
-                       FontWeight="SemiBold"
-                       Text="Talkgroup Audio Recorder" />
-            <TextBlock Margin="0,6,0,0"
-                       Opacity="0.8"
+            <TextBlock Opacity="0.8" TextWrapping="Wrap"
                        Text="Choose where TAR saves recordings, then enable recording per talkgroup and set retention or ignored subscriber IDs." />
         </StackPanel>
 
@@ -221,11 +219,12 @@
                                   IsReadOnly="False"
                                   Margin="0"
                                   GridLinesVisibility="Horizontal"
+                                  materialDesign:DataGridAssist.CellPadding="12,3"
                                   SelectionMode="Single"
                                   SelectionUnit="FullRow">
                             <DataGrid.Columns>
                                 <DataGridTemplateColumn Header="Record"
-                                                        Width="70"
+                                                        Width="90"
                                                         CellStyle="{StaticResource TarRecordCellStyle}">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
@@ -237,26 +236,49 @@
                                 </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="System"
                                                     Binding="{Binding SystemName}"
+                                                    ElementStyle="{StaticResource CenteredCellText}"
                                                     Width="180"
                                                     IsReadOnly="True" />
                                 <DataGridTextColumn Header="Channel"
                                                     Binding="{Binding ChannelName}"
+                                                    ElementStyle="{StaticResource CenteredCellText}"
                                                     Width="220"
                                                     IsReadOnly="True" />
                                 <DataGridTextColumn Header="TG"
                                                     Binding="{Binding TalkgroupId}"
+                                                    ElementStyle="{StaticResource CenteredCellText}"
                                                     Width="100"
                                                     IsReadOnly="True" />
                                 <DataGridTextColumn Header="Mode"
                                                     Binding="{Binding Mode}"
+                                                    ElementStyle="{StaticResource CenteredCellText}"
                                                     Width="90"
                                                     IsReadOnly="True" />
-                                <DataGridTextColumn Header="Keep Days"
-                                                    Binding="{Binding RetentionDays, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                    Width="95" />
-                                <DataGridTextColumn Header="Ignore RIDs"
-                                                    Binding="{Binding IgnoredSubscriberIdsText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                    Width="*" />
+                                <DataGridTemplateColumn Header="Keep Days" Width="125" SortMemberPath="RetentionDays">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <DockPanel>
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <RepeatButton Content="−" Tag="-1" Width="20" Height="22" Padding="0" Click="KeepDaysStep_Click"
+                                                                  ToolTip="Keep one day less" Style="{StaticResource MaterialDesignFlatButton}" />
+                                                    <RepeatButton Content="+" Tag="1" Width="20" Height="22" Padding="0" Click="KeepDaysStep_Click"
+                                                                  ToolTip="Keep one day more" Style="{StaticResource MaterialDesignFlatButton}" />
+                                                </StackPanel>
+                                                <TextBox Text="{Binding RetentionText, UpdateSourceTrigger=LostFocus}" VerticalAlignment="Center"
+                                                         BorderThickness="0" ToolTip="Days to keep recordings, or 0 to keep them forever" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="Ignore RIDs" Width="*" MinWidth="150" SortMemberPath="IgnoredSubscriberIdsText">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBox Text="{Binding IgnoredSubscriberIdsText, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center"
+                                                     materialDesign:HintAssist.Hint="comma-separated" materialDesign:HintAssist.IsFloating="False"
+                                                     ToolTip="Radio IDs whose calls are not recorded" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                             </DataGrid.Columns>
                         </DataGrid>
                     </Grid>
@@ -264,31 +286,17 @@
             </TabControl.ContentTemplate>
         </TabControl>
 
-        <TextBlock Grid.Row="6"
-                   x:Name="StatusTextBlock"
-                   Foreground="#FF2E7D32"
-                   Visibility="Collapsed" />
-
-        <DockPanel Grid.Row="8"
-                   LastChildFill="False">
-            <StackPanel Orientation="Horizontal"
-                        DockPanel.Dock="Left">
-                <Button Content="Close"
-                        Width="90"
-                        Height="34"
-                        Click="Close_Click"
-                        Style="{StaticResource MaterialDesignOutlinedButton}" />
-            </StackPanel>
-
-            <StackPanel Orientation="Horizontal"
-                        DockPanel.Dock="Right">
-                <Button x:Name="SaveButton"
-                        Content="Save"
-                        Width="90"
-                        Height="34"
-                        Click="Save_Click"
-                        Style="{StaticResource MaterialDesignRaisedButton}" />
-            </StackPanel>
+        <DockPanel Grid.Row="6" LastChildFill="False">
+            <Button Content="Enable All in Tab" Height="34" Padding="14,0" Margin="0,0,10,0" Tag="On" Click="SetAllInTab_Click"
+                    Style="{StaticResource MaterialDesignOutlinedButton}" />
+            <Button Content="Disable All in Tab" Height="34" Padding="14,0" Tag="Off" Click="SetAllInTab_Click"
+                    Style="{StaticResource MaterialDesignOutlinedButton}" />
+            <Button x:Name="SaveButton" DockPanel.Dock="Right" Content="Save" Width="90" Height="34" Click="Save_Click"
+                    Style="{StaticResource MaterialDesignRaisedButton}" />
+            <Button DockPanel.Dock="Right" Content="Close" Width="90" Height="34" Margin="0,0,10,0" IsCancel="True" Click="Close_Click"
+                    Style="{StaticResource MaterialDesignOutlinedButton}" />
+            <TextBlock x:Name="StatusTextBlock" DockPanel.Dock="Right" Text="Saved" Foreground="#4CAF50" VerticalAlignment="Center" Margin="0,0,12,0"
+                       Visibility="Collapsed" />
         </DockPanel>
     </Grid>
 </Window>

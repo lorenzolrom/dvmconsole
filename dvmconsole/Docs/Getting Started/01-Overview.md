@@ -11,7 +11,7 @@ Common tasks include:
 - Send alert tones or hold tones
 - Build patch groups and multi-select groups
 - Manage audio input and output routing
-- View call history, key status, connection status, and debug logs
+- View call history, encryption keys, connection status, and the console log
 
 ---
 
@@ -41,7 +41,7 @@ Zones become tabs across the top of the main console.
 
 Use zones to group resources by dispatch area, agency, site, or operational role.
 
-Zones can also be hidden from the main tab strip with **View > Tab Manager**. Hidden zones are collected behind a **More** tab and their resources stay off until the zone is shown again.
+Zones can also be hidden from the main tab strip with **View > Manage Tabs**. Hidden zones are collected behind a **More** tab and their resources stay off until the zone is shown again.
 
 ## Resources
 
@@ -79,7 +79,7 @@ The main console contains resource cards, system status widgets, toolbar buttons
 Open from:
 
 ```
-Radio > Groups
+Radio > Groups & Patches
 ```
 
 Used to edit patch and multi-select memberships, enable or disable patch groups, and use group PTT.
@@ -89,60 +89,61 @@ Used to edit patch and multi-select memberships, enable or disable patch groups,
 Open from:
 
 ```
-Radio > Audio Settings
+DVM Console > Audio Settings
 ```
 
 Used to select the global microphone input, master output device, per-resource output overrides, and AGC behavior.
 
-## Tab Manager
+## Manage Tabs
 
 Open from:
 
 ```
-View > Tab Manager
+View > Manage Tabs
 ```
 
-Used to choose which codeplug zones are shown across the top of the main console. Hidden zones retain saved layout and configuration, but their resources and web stream chips are not active while hidden.
+Used to choose which codeplug zones are shown across the top of the main console, and in what order. Hidden zones retain saved layout and configuration, but their resources and web stream chips are not active while hidden.
 
-## Alert Tone Manager
+## Custom Tones & Announcements
 
 Open from:
 
 ```
-Tones > Manage Custom Alert Tones
+Tones > Custom Tones & Announcements
 ```
 
-Used to add, rename, delete, replace, assign custom alert tones to tabs, and schedule timed announcements.
+Used to add, preview, rename, delete, and replace custom alert tones, assign them to tabs and toolbar buttons, and schedule timed announcements.
 
 ## Talkgroup Audio Recorder (TAR)
 
 Open from:
 
 ```
-Radio > Talkgroup Audio Recorder
+DVM Console > Recording Setup
+View > Recordings
 ```
 
 Used to configure per-talkgroup recording, review saved recordings, filter results, and manage TAR playback or deletion.
 
-## FNE Connection Manager
+## FNE Connections
 
 Open from:
 
 ```
-Network > FNE Connection Manager
+Network > FNE Connections
 ```
 
-Used to manually start, stop, or restart configured FNE system connections.
+Used to see each configured FNE system's address and state, and to connect, disconnect, or reconnect it.
 
-## Debug Logs
+## Console Log
 
 Open from:
 
 ```
-Help > Debug Logs
+Network > Console Log
 ```
 
-Used to view recent live FNECore/debug log output.
+Used to view, filter, and copy recent Console and FNECore log messages.
 
 ---
 
@@ -161,7 +162,7 @@ When restore selected channels is disabled:
 - resources start unselected
 - per-resource volumes start at default
 
-Patch group members are sticky across restart. Patch active state only restores if **Retain Patch State on Startup** is enabled.
+Patch group members are sticky across restart. Patch active state only restores if **Restore enabled patches** is enabled.
 
 ---
 

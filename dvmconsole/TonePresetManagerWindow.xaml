@@ -1,7 +1,7 @@
 <Window x:Class="dvmconsole.TonePresetManagerWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Tone Presets"
+        Title="QCII Presets"
         Width="1040"
         Height="620"
         MinWidth="900"

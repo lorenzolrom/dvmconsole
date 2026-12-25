@@ -40,6 +40,16 @@ namespace dvmconsole
             }
             if (modifiers == ModifierKeys.None && key == Key.F1)
                 return isRepeat || Run(true, Documentation_Click);
+            if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+                return key switch
+                {
+                    Key.A => isRepeat || Run(menuSelectAll.IsEnabled, SelectAllOnTab_Click),
+                    Key.D => isRepeat || Run(menuDeselectAll.IsEnabled, DeselectAllOnTab_Click),
+                    Key.K => isRepeat || Run(true, (_, _) => menuToggleLockWidgets.IsChecked = !menuToggleLockWidgets.IsChecked),
+                    Key.P => isRepeat || Run(menuPageSubscriber.IsEnabled, PageRID_Click),
+                    Key.Y => isRepeat || Run(true, TarViewer_Click),
+                    _ => false
+                };
             if (modifiers != ModifierKeys.Control)
                 return false;
 
@@ -51,12 +61,10 @@ namespace dvmconsole
             {
                 Key.O => isRepeat || Run(true, OpenCodeplug_Click),
                 Key.R => isRepeat || Run(menuReloadCodeplug.IsEnabled, ReloadCodeplug_Click),
-                Key.A => isRepeat || Run(btnSelectAll.IsEnabled, SelectAll_Click),
+                Key.OemComma => isRepeat || Run(true, Settings_Click),
                 Key.G => isRepeat || Run(btnPatchGroups.IsEnabled, PatchGroups_Click),
-                Key.P => isRepeat || Run(menuPageSubscriber.IsEnabled, PageRID_Click),
-                Key.H => isRepeat || Run(btnCallHistory.IsEnabled, CallHist_Click),
+                Key.Y => isRepeat || Run(btnCallHistory.IsEnabled, CallHist_Click),
                 Key.T => isRepeat || Run(btnToneboard.IsEnabled, Toneboard_Click),
-                Key.K => isRepeat || Run(btnKeyStatus.IsEnabled, KeyStatus_Click),
                 Key.L => isRepeat || Run(true, DebugLogs_Click),
                 _ => false
             };
@@ -71,8 +79,7 @@ namespace dvmconsole
 
         private bool SelectVisibleTab(int index)
         {
-            TabItem tab = resourceTabs.Items.OfType<TabItem>()
-                .Where(item => item.Visibility == Visibility.Visible && !IsHiddenZonesOverflowTab(item)).ElementAtOrDefault(index);
+            TabItem tab = GetZoneTabs().ElementAtOrDefault(index);
             if (tab == null)
                 return false;
             resourceTabs.SelectedItem = tab;
@@ -123,12 +130,16 @@ namespace dvmconsole
             if (!e.Data.GetDataPresent(DataFormats.FileDrop))
                 return;
             e.Effects = GetDraggedCodeplug(e) != null && !isReloadingResources ? DragDropEffects.Copy : DragDropEffects.None;
+            emptyConsoleOutline.Opacity = e.Effects == DragDropEffects.None ? 0.4 : 1;
             e.Handled = true;
         }
+
+        private void Codeplug_DragLeave(object sender, DragEventArgs e) => emptyConsoleOutline.Opacity = 0.4;
 
         private void Codeplug_Drop(object sender, DragEventArgs e)
         {
             string file = GetDraggedCodeplug(e);
+            emptyConsoleOutline.Opacity = 0.4;
             if (file == null || isReloadingResources || isShuttingDown)
                 return;
             e.Handled = true;

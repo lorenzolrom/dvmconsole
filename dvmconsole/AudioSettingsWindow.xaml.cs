@@ -236,6 +236,7 @@ namespace dvmconsole
         private void SetAudioDeviceControlsLoading(bool isLoading)
         {
             DeviceBackendComboBox.IsEnabled = !isLoading;
+            RefreshDevicesButton.IsEnabled = !isLoading;
             InputDeviceComboBox.IsEnabled = !isLoading;
             MasterOutputComboBox.IsEnabled = !isLoading;
             ZoneRoutingTabs.IsEnabled = !isLoading;
@@ -830,12 +831,22 @@ namespace dvmconsole
             if (selectedOption == null || selectedOption.Backend == deviceListBackend)
                 return;
 
+            deviceListBackend = selectedOption.Backend;
+            await RefreshDevicesAsync();
+        }
+
+        private async void RefreshDevices_Click(object sender, RoutedEventArgs e) => await RefreshDevicesAsync();
+
+        /// <summary>
+        /// Lists the devices again, keeping the choices made here.
+        /// </summary>
+        private async Task RefreshDevicesAsync()
+        {
             string selectedInputDeviceKey = InputDeviceComboBox.SelectedValue as string ?? settingsManager.AudioInputDeviceKey;
             string selectedMasterOutputDeviceKey = MasterOutputComboBox.SelectedValue as string ?? settingsManager.MasterOutputDeviceKey;
             Dictionary<string, string> selectedOutputDeviceKeys = CaptureOutputSelections();
             int selectedZoneIndex = Math.Max(0, ZoneRoutingTabs.SelectedIndex);
 
-            deviceListBackend = selectedOption.Backend;
             ClearDeviceOptionCache();
             audioDeviceListsLoaded = false;
             await ReloadAudioDeviceListsAsync(

@@ -1,28 +1,32 @@
 # Settings Reference
 
-This page summarizes user-facing settings in the console.
+This page lists the console's menus and what each command does.
 
 ---
 
-# File Menu
+# DVM Console Menu
 
-## Open, Reload and Close Codeplug
+## About DVM Console
 
-You can also drag a codeplug onto the console window. The file is checked before the open codeplug is replaced. If it cannot be loaded, the message names the line or setting, and the codeplug you had open stays in use.
+Shows version and project information.
 
-A channel with an unknown mode is loaded as receive-only, and an invalid DMR slot becomes slot 1. The console lists each one after loading.
+## Settings
 
-## Import / Export Settings
+Opens the Settings window. The shortcut is **Ctrl+,**.
 
-Transfers saved user preferences, globally or for selected resources. Scoped imports leave unrelated resources and groups alone. Invalid or failed imports leave the existing settings unchanged.
+### General
 
-Opens the Settings Transfer window.
+- **Talk permit tone:** plays a short tone on this computer when keying up. It is not transmitted.
+- **Restore selected channels:** selects the channels that were selected when the console last closed. Selected encrypted resources request their keys shortly after their FNE connects. Turned off, the console starts with nothing selected and default volumes.
+- **Restore enabled patches:** turns on the patches that were on when the console last closed. Patch members are always kept. Off by default.
 
-Use this to move console preferences between machines without manually copying `UserSettings.json`.
+### Backup
+
+Moves saved preferences between machines without copying `UserSettings.json`, for everything or for selected zone tabs. Importing for selected tabs leaves other resources and groups alone. An invalid or failed import leaves the existing settings unchanged.
 
 The transfer file is a portable JSON file. You can choose which categories to export or import, including:
 
-- console layout, widget positions, region frames, and hidden zone tabs
+- console layout, widget positions, region frames, and hidden and reordered zone tabs
 - audio routing and volumes
 - TAR configuration
 - patch and multi-select group state
@@ -31,53 +35,33 @@ The transfer file is a portable JSON file. You can choose which categories to ex
 - startup restore state
 - user preferences
 - call history window preferences
-- keybinds and selectable encryption state
+- PTT keys and selectable encryption state
 
 Press `Ctrl+A` in the transfer window to select all categories and zone tabs.
 
 To share only part of a console layout, enable **Limit transfer to selected zone tabs** and check the zones you want to include. Zone-scoped transfers only include resource/tab-scoped data, such as resource positions, per-resource volume/routing, TAR settings, selectable encryption state, selected resources, web streams, tone presets, timed announcements, and patch/multi-select memberships for those resources.
 
-Global settings are intentionally skipped during a zone-scoped transfer so an imported file does not overwrite the other console's window size, global audio devices, clocks, keybinds, theme, startup behavior, or unrelated tabs.
+Global settings are intentionally skipped during a zone-scoped transfer so an imported file does not overwrite the other console's window size, global audio devices, clocks, PTT keys, theme, startup behavior, or unrelated tabs.
 
 On import, only the selected categories are replaced. The console reloads the current codeplug/widgets after import so layout and routing changes take effect immediately.
 
-## Reset Settings
+**Reset All Settings** clears the saved window layout, card positions, audio routing, selected channels, and other preferences. It cannot be undone, so export the settings first.
 
-Clears saved user settings.
+## Audio Settings
 
-Use with care. This can remove saved window layout, widget positions, audio routing, selected channel state, and other preferences.
+Microphone, speakers, and Receive Boost. See **Audio Settings** for details.
 
----
+## PTT Keys
 
-# View Menu
+Sets five single-key PTT keys and whether they work while the console is in the background. Green follows the Ctrl + left-click primary resource; blue, amber, violet, and cyan each key one resource. Several keys can be held at once. See [Console Operation](01-Console%20Operation.md) for selection and release behavior.
 
-## Event History
+## Recording Setup
 
-Opens the Event History window.
+Chooses the recording folder and which talkgroups are recorded. See **Configurations > Talkgroup Audio Recorder**.
 
-## Snap Event History To Window
+## Toolbar Clocks
 
-Keeps the Event History window aligned next to the main console when shown.
-
-## Tab Manager
-
-Opens the Tab Manager window.
-
-Use this to choose which codeplug zones are shown in the main top tab strip.
-
-Hidden zones are moved behind the **More** tab. Their resources and web stream chips stay off while hidden, but saved layout and per-resource configuration are kept so the zone can be shown again later.
-
-At least one zone must remain visible.
-
-## Select Widgets to Display
-
-Controls whether major widget categories are shown.
-
-## Clock Manager
-
-Opens the Clock Manager window.
-
-Clock Manager controls the optional clocks shown in the top-right toolbar area. Up to eight clocks can be enabled.
+Controls the optional clocks shown in the top-right toolbar area. Up to eight clocks can be enabled.
 
 Each clock has:
 
@@ -85,20 +69,91 @@ Each clock has:
 - a UTC offset, such as `UTC+00`, `UTC-05`, or `UTC+09`
 - a preset box color for visual grouping
 
-Clock Manager also controls the shared clock display format:
+The window also controls the shared clock display format:
 
 - `Use 24-hour time`
 - `Show seconds`
 
 Clock settings are saved and restored on startup. Enabled clock slots, UTC offsets, colors, 12/24-hour mode, and seconds display are all sticky user preferences.
 
-## Lock Widgets
+## Console GPIO
 
-Prevents resource and status widgets from being moved and makes region frames click-through.
+Select the USB controller's COM port, then select a relay and check the triggers that should turn it on. Any checked trigger activates the relay. Clear all triggers to leave it unused, or select **Disabled** as the COM port to turn off automatic relay control. **Save** stores these settings in the current Console profile.
+
+**Any TX** covers PTT, alerts, QCII, DTMF, and patch forwarding. **Transmit Error** turns the relay on for three seconds when a transmission is refused. **FNE Disconnected** stays on while any configured FNE is stopped or disconnected and clears when all are connected. **FNE Connection Change** pulses on each connect or disconnect.
+
+**Test relay** pulses the selected relay on the selected port, including unused relays. If the port is already active, Console resumes its assigned outputs after the pulse. **Test relays 1-8 on Console startup** runs the sequence once when the controller first connects after launch.
+
+The **Switch Inputs** tab configures six normally open switches on Arduino A0-A5
+to GND, using Console GPIO v2 firmware. All inputs default to **Disabled**. Available
+actions include momentary PTT bindings 1-5, acknowledge received pages, reconnect
+one/all FNEs, send a P25 page to an explicit system/RID, mute local RX, and cancel
+active outgoing tones. PTT never latches; reconnect interrupts calls. Local RX mute
+does not affect TAR, patch forwarding, or alert sounds, and can be cleared with
+**Radio > Unmute Receive (Muted by GPIO)**. Input actions are suspended while this dialog is open.
+
+One-shot actions require release and another press, with a five-second cooldown
+per action shared across inputs. Holding a switch never repeats an action, and
+presses during cooldown are ignored, not queued. PTT and momentary RX mute are exempt.
+
+Release switches after startup, reconnect, or configuration changes before using
+them. Disconnecting the controller releases its PTT requests without releasing
+other PTT sources. Relay-only v1 firmware remains supported, without switch inputs.
+
+**Optional hardware:** See [DVMConsole - GPIO Relay & Light Tower](https://makerworld.com/en/models/3862581-dvmconsole-gpio-relay-light-tower#profileId-4469149) on MakerWorld for the printable enclosure files, bill of materials (BOM), and PDF build guide. Use **Test relay** to check each light before assigning triggers.
+
+---
+
+# File Menu
+
+## Open, Reload and Close Codeplug
+
+You can also drag a codeplug onto the console window. The file is checked before the open codeplug is replaced. If it cannot be loaded, a banner names the line or setting, and the codeplug you had open stays in use.
+
+A channel with an unknown mode is loaded as receive-only, and an invalid DMR slot becomes slot 1. The console lists each one after loading.
+
+The console opens the last codeplug when it starts. If there is none, it opens `codeplug.yml` from the config folder when that file exists.
+
+## Show Config Folder
+
+Opens the folder that holds the console's settings.
+
+---
+
+# View Menu
+
+## Go to Tab
+
+Lists the tabs. **Ctrl+1** to **Ctrl+9** go to the first nine.
+
+## Manage Tabs
+
+Shows, hides, and reorders tabs. Changes apply at once.
+
+- Clear a tab's box to hide it. Hidden zones move behind the **More** tab. Their resources and web streams stay off, but their layout and settings are kept. One tab always stays visible.
+- Drag a tab to move it, or select it and press **Alt+Up** or **Alt+Down**. **Reset Order** returns to the codeplug's order.
+
+You can also right-click a tab and choose **Hide Zone** or **Show All Zones**.
+
+## Call History
+
+Opens the call history. The shortcut is **Ctrl+Y**. See [Console Operation](01-Console%20Operation.md).
+
+## Dock Call History in Main Window
+
+Keeps the call history at the bottom of the main window.
+
+## Recordings
+
+Lists saved recordings. The shortcut is **Ctrl+Shift+Y**.
+
+## Lock Layout
+
+Prevents cards and status widgets from being moved and makes region frames click-through. The shortcut is **Ctrl+Shift+K**.
 
 ### Region Frames
 
-Turn off **View > Lock Widgets**, right-click the tab background, and choose **Draw Region**. Drag a rectangle around the area to label, then enter a name and choose a color. Leave a little room above the cards for the label. Press **Esc** or right-click to cancel drawing.
+Turn off **View > Lock Layout**, right-click the tab background, and choose **Draw Region**. Drag a rectangle around the area to label, then enter a name and choose a color. Leave a little room above the cards for the label. Press **Esc** or right-click to cancel drawing.
 
 Drag the label to move only the frame. Drag the bottom-right handle to resize it. Drawing, moving, and resizing snap to the same 5-unit grid as resource cards. Right-click the label to edit or delete the frame.
 
@@ -106,21 +161,25 @@ To move frames and cards together, left-drag from empty space across the frame l
 
 Frames are saved by tab name in **Console Layout** and are included when transferring selected zone tabs. Tabs with the same name in different codeplugs share their frames in the same profile.
 
+## Fit Tab to Window
+
+Scales each tab down so that everything on it fits the window. Turned off, a tab scrolls to every card on it. Card positions do not change.
+
+## Show on Tabs
+
+Shows or hides the channel cards, system status, and alert tones on the tabs.
+
 ## Reset Tab Layout
 
-Snaps channel cards back to a grid-style layout.
-
-## Fit Channel Display to Window Size
-
-Moves the cards on the current tab that are outside the window back into it. This is only needed to bring cards closer: a tab scrolls to every card on it, and the console does not move cards by itself.
+Puts the current tab's cards back in a grid.
 
 ## Dark Mode
 
 Toggles the app theme. Dark mode is the default for new settings; your saved theme preference is restored on startup.
 
-## Select User Background
+## Background Image
 
-Chooses a custom background image for the main console.
+Chooses or removes a picture behind the cards.
 
 ## Always on Top
 
@@ -138,112 +197,29 @@ Ends every transmission started by PTT, including group PTT. Patches keep forwar
 
 Stops the emergency alarm and the flashing cards and tabs. Same as **Clear Emergency** on the toolbar. See [Console Operation](01-Console%20Operation.md).
 
-## Groups
+## Unmute Receive (Muted by GPIO)
 
-Opens the Groups window.
+Shown only while a Console GPIO switch mutes receive audio.
 
-## Subscriber Commands
+## Select All on Tab and Deselect All on Tab
 
-Page, radio check, inhibit, and uninhibit a radio. See [Console Operation](01-Console%20Operation.md).
+Select or deselect every resource on the current tab. The shortcuts are **Ctrl+Shift+A** and **Ctrl+Shift+D**.
 
-## PTT Keybinds
+## Groups & Patches
 
-Configures five single-key PTT bindings. Green follows the Ctrl + left-click primary resource; blue, amber, violet, and cyan target fixed resources. Use **Click to Edit** and then click a resource card to assign a fixed target. Multiple bindings can be held at once. See [Console Operation](01-Console%20Operation.md) for selection and release behavior.
+Opens the Groups & Patches window. The shortcut is **Ctrl+G**.
 
-## Toggle Push To Talk Mode
+## Page, Check, Inhibit, and Uninhibit Radio
 
-When enabled, clicking PTT toggles transmit on or off.
+Open the Radio Command window. See [Console Operation](01-Console%20Operation.md).
 
-When disabled, PTT behaves as press-and-hold.
+## Latch PTT
 
-Default:
+When enabled, a click on PTT keys up and the next click ends the transmission. When disabled, hold PTT to transmit. Off by default, and saved.
 
-```
-Off
-```
+## Mute Receive While Transmitting
 
-This setting is saved.
-
-## Talk Permit Tone
-
-When enabled, the console plays a short local tone when transmit begins.
-
-This is local audio feedback only.
-
-## Mute RX Audio While Transmitting
-
-When enabled, local RX speaker playback is muted while the console is transmitting.
-
-This does not block received network traffic, logs, patch forwarding, or RX visual state. It only suppresses local speaker playback during TX.
-
-Use this when listening through speakers to reduce the chance of received audio feeding back into the microphone.
-
-## Restore Selected Channels On Startup
-
-When enabled, selected resources are restored on startup.
-
-Restored selected encrypted resources request keys after the relevant FNE connection is established and a short delay has passed.
-
-When disabled, selected resources and per-resource volume do not come back sticky on startup.
-
-## Retain Patch State on Startup
-
-When enabled, patch active/on-off state is restored on startup.
-
-Patch members always persist. This setting only controls whether enabled patches come back enabled after restart.
-
-Default:
-
-```
-Off
-```
-
-## Audio Settings
-
-Opens the Audio Settings window.
-
-See **Audio Settings** for details.
-
-## Console GPIO
-
-Select the USB controller's COM port, then select a relay and check the triggers that should turn it on. Any checked trigger activates the relay. Clear all triggers to leave it unused, or select **Disabled** as the COM port to turn off automatic relay control. **Save** stores these settings in the current Console profile.
-
-**Any TX** covers PTT, alerts, QCII, DTMF, and patch forwarding. **Transmit Error** turns the relay on for three seconds when a transmission is refused. **FNE Disconnected** stays on while any configured FNE is stopped or disconnected and clears when all are connected. **FNE Connection Change** pulses on each connect or disconnect.
-
-**Test relay** pulses the selected relay on the selected port, including unused relays. If the port is already active, Console resumes its assigned outputs after the pulse. **Test relays 1-8 on Console startup** runs the sequence once when the controller first connects after launch.
-
-The **Switch Inputs** tab configures six normally open switches on Arduino A0-A5
-to GND, using Console GPIO v2 firmware. All inputs default to **Disabled**. Available
-actions include momentary PTT bindings 1-5, acknowledge received pages, reconnect
-one/all FNEs, send a P25 page to an explicit system/RID, mute local RX, and cancel
-active outgoing tones. PTT never latches; reconnect interrupts calls. Local RX mute
-does not affect TAR, patch forwarding, or alert sounds, and can be cleared from
-the Radio menu. Input actions are suspended while this dialog is open.
-
-One-shot actions require release and another press, with a five-second cooldown
-per action shared across inputs. Holding a switch never repeats an action, and
-presses during cooldown are ignored, not queued. PTT and momentary RX mute are exempt.
-
-Release switches after startup, reconnect, or configuration changes before using
-them. Disconnecting the controller releases its PTT requests without releasing
-other PTT sources. Relay-only v1 firmware remains supported, without switch inputs.
-
-**Optional hardware:** See [DVMConsole - GPIO Relay & Light Tower](https://makerworld.com/en/models/3862581-dvmconsole-gpio-relay-light-tower#profileId-4469149) on MakerWorld for the printable enclosure files, bill of materials (BOM), and PDF build guide. Use **Test relay** to check each light before assigning triggers.
-
-## Talkgroup Audio Recorder
-
-Open from:
-
-```
-Radio > Talkgroup Audio Recorder
-```
-
-Sub-items:
-
-- Viewer
-- Configuration
-
-See **Configurations > Talkgroup Audio Recorder** for TAR recording, retention, playback, filtering, and retention details.
+When enabled, local speakers are muted while the console transmits. This reduces the chance of received audio feeding back into the microphone. It does not affect received network traffic, logs, recordings, patch forwarding, or what the cards show.
 
 ---
 
@@ -253,40 +229,36 @@ See **Configurations > Talkgroup Audio Recorder** for TAR recording, retention, 
 
 Opens a window of custom tone buttons grouped by tab. See [Alert Tones](04-Alert%20Tones.md).
 
-## QCII and DTMF
+## QCII and DTMF Presets
 
 Open the generated tone presets.
 
-## Manage Custom Alert Tones
+## Custom Tones & Announcements
 
-Opens the Alert Tone Manager for custom WAV alert tones and timed announcements.
+Manages custom alert tones, their tabs and toolbar buttons, and timed announcements. See [Alert Tones](04-Alert%20Tones.md).
 
 ---
 
 # Network Menu
 
-## FNE Connection Manager
+## FNE Connections
 
-Opens manual connection controls for configured FNE systems.
+Shows each system's address, peer ID, console RID, and state, and connects or disconnects it. A lock marks a connection that uses transport encryption.
 
-For systems configured with `syncRadioAliases: true`, **Sync Aliases** refreshes the FNE's RID alias list without restarting the connection. **RID Aliases** shows the sync status and alias count. Automatic refresh also runs after connecting; failures retain the previous list. See **Configurations > RID Aliases** for FNE and codeplug requirements.
+For systems configured with `syncRadioAliases: true`, **Sync Aliases** refreshes the FNE's RID alias list without restarting the connection. **Aliases** shows the sync status and alias count. Automatic refresh also runs after connecting; failures retain the previous list. See **Configurations > RID Aliases** for FNE and codeplug requirements. **Sync Radio Aliases** in this menu refreshes every connected system at once.
 
-## Encryption Key Information
+## Encryption Keys
 
-Shows the keys used by the open codeplug and whether each is loaded.
+Shows the keys the open codeplug uses and whether each is loaded, and requests missing ones. See **Configurations > Encryption Keys**.
+
+## Console Log
+
+Shows recent Console and FNECore log messages. Filter them by level or text, and use **Copy** to put the shown lines on the clipboard. The shortcut is **Ctrl+L**.
 
 ---
 
 # Help Menu
 
-## Documentation
+## DVM Console Help
 
-Opens this documentation viewer.
-
-## Debug Logs
-
-Open **Help > Debug Logs** to view recent live Console and FNECore log output.
-
-## About
-
-Shows version and project information.
+Opens this documentation. The shortcut is **F1**.

@@ -11,13 +11,13 @@ TAR records selected talkgroups to local `.wav` files and stores a matching `.js
 Open TAR from:
 
 ```
-Radio > Talkgroup Audio Recorder > Viewer
-Radio > Talkgroup Audio Recorder > Configuration
+View > Recordings
+DVM Console > Recording Setup
 ```
 
-Use **Viewer** to review and play recordings.
+Use **Recordings** to review and play recordings.
 
-Use **Configuration** to choose the recording folder and decide which talkgroups TAR records.
+Use **Recording Setup** to choose the recording folder and decide which talkgroups TAR records.
 
 ---
 
@@ -36,7 +36,7 @@ It can record:
 
 TAR only records when both of these are true:
 
-- TAR is enabled for the talkgroup in TAR Configuration
+- TAR is enabled for the talkgroup in Recording Setup
 - the resource is selected in the main console so the console is actively monitoring or using that path
 
 If a talkgroup is TAR-enabled but the resource is not selected, TAR does not capture live call audio for that resource.
@@ -56,7 +56,7 @@ Documents\DVMConsole\TAR
 You can change this in:
 
 ```
-Radio > Talkgroup Audio Recorder > Configuration
+DVM Console > Recording Setup
 ```
 
 If the folder does not exist, the console creates it when TAR settings are saved.
@@ -65,12 +65,13 @@ If the folder does not exist, the console creates it when TAR settings are saved
 
 # Enable Recording
 
-In the TAR Configuration window:
+In the Recording Setup window:
 
 - channels are grouped by console tab
 - each row is keyed by system and TGID; the same TGID on another system is separate
 - check **Record** to enable TAR on that talkgroup
-- set **Keep Days** for retention
+- set **Keep Days** for retention, or 0 to keep recordings forever
+- use **Enable All in Tab** or **Disable All in Tab** to change every talkgroup in the tab
 - optionally enter ignored subscriber IDs in **Ignore RIDs**
 
 Right-click a **Record** cell and choose **Fill Up** or **Fill Down** to copy its checked or unchecked value to the rows above or below in the current tab. This follows the displayed sort order and leaves retention and ignored RIDs unchanged. Matching resources in other tabs stay synchronized. Click **Save** to apply the changes.
@@ -103,52 +104,33 @@ If TAR is not enabled for that talkgroup, nothing is shown.
 
 ---
 
-# Viewer Basics
+# Recordings Window
 
-The TAR Viewer opens with the newest recordings first.
+The Recordings window opens with the newest recordings first and shows how many match the filters.
 
-Default columns:
-
-- Time
-- Duration
-- Channel
-- TG
-- Source ID
-- Alias
-
-Use the **Columns** button in the TAR Viewer to show or hide additional fields such as:
-
-- Direction
-- Protocol (All, P25, DMR, NXDN, or Analog)
-- System
-- Encryption
-
-Viewer actions:
-
-- Refresh
-- Play
-- Stop
-- Open Folder
-- Delete
+- Double-click a recording to play it, or select it and click **Play**.
+- Right-click a recording to play it, show it in its folder, or delete it. Deleting cannot be undone.
+- **Show Folder** opens the recording folder.
+- **Columns** shows or hides columns.
 
 ---
 
 # Playback From History
 
-Double-click a call in **Event History** or a channel's **Call History** to play that call's TAR recording without opening the Viewer.
+Double-click a call in **Call History** to play that call's recording without opening the Recordings window.
 
 - TAR must have captured the call while recording was enabled for that talkgroup.
 - Playback is available after the call ends and its recording is saved.
-- Console transmit calls in Event History can also be played when TAR recorded them.
-- Use **Stop** to stop playback. Playing another call in the same history window replaces the current playback, and closing the window stops it.
+- Console transmit calls in Call History can also be played when TAR recorded them.
+- Use **Stop Playback** to stop. Playing another call in the same history window replaces the current playback, and closing the window stops it.
 - Calls without saved audio, ignored RIDs, and recordings removed by retention or deletion cannot be played. The history window shows a status message when audio is unavailable.
-- Playback uses local system audio output, like the TAR Viewer.
+- Playback uses local system audio output, like the Recordings window.
 
 ---
 
 # Advanced Filters
 
-Expand **Advanced Filters** in the TAR Viewer to narrow results.
+Search all fields, or filter by direction, protocol, or encryption, at the top of the Recordings window. Expand **Advanced Filters** to narrow results further.
 
 Available filters include:
 
@@ -234,7 +216,7 @@ TAR\
         20260502T221530.125Z_RX_System1_Dispatch1_TG3100_SRC1001_ab12cd34.json
 ```
 
-The Viewer shows timestamps in the local system timezone, but TAR filenames and metadata timestamps are stored in UTC.
+The Recordings window shows timestamps in the local system timezone, but TAR filenames and metadata timestamps are stored in UTC.
 
 ---
 
@@ -264,7 +246,7 @@ Metadata includes:
 - file size
 - sample rate / bit depth / channel count
 
-This metadata is used by the TAR Viewer and also makes the raw archive easier to search or process outside the app if needed.
+This metadata is used by the Recordings window and also makes the raw archive easier to search or process outside the app if needed.
 
 ---
 
@@ -273,5 +255,5 @@ This metadata is used by the TAR Viewer and also makes the raw archive easier to
 - TAR records to `.wav`
 - TAR writes a `.json` sidecar for each recording
 - TAR trims leading and trailing silence before finalizing the saved file
-- TAR viewer playback uses local system audio output
+- Playback uses local system audio output
 - deleting a recording from the Viewer removes both the `.wav` and `.json`

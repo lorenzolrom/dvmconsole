@@ -7,7 +7,7 @@
         TextElement.Foreground="{DynamicResource MaterialDesignBody}" TextElement.FontWeight="Regular" TextElement.FontSize="13"
         Style="{StaticResource MaterialDesignWindow}" Background="{DynamicResource MaterialDesignPaper}" FontFamily="{DynamicResource MaterialDesignFont}"
         Icon="/dvmconsole;component/Assets/AppIcon.ico"
-        AllowDrop="True" PreviewDragOver="Codeplug_PreviewDragOver" Drop="Codeplug_Drop">
+        AllowDrop="True" PreviewDragOver="Codeplug_PreviewDragOver" DragLeave="Codeplug_DragLeave" Drop="Codeplug_Drop">
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="497*"/>
@@ -19,77 +19,139 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <Menu materialDesign:MenuAssist.TopLevelMenuItemHeight="24" Grid.ColumnSpan="2" Background="{DynamicResource MaterialDesignPaper}">
+        <Menu materialDesign:MenuAssist.TopLevelMenuItemHeight="24" Grid.ColumnSpan="2" Background="{DynamicResource MaterialDesignPaper}"
+              ToolTipService.ShowOnDisabled="True">
+            <!-- Everything that is set up once is in the first menu. The rest is grouped by what the operator is doing. -->
+            <MenuItem Header="_DVM Console">
+                <MenuItem Header="_About DVM Console" Click="About_Click"
+                          ToolTip="Version, license and credits." />
+                <Separator />
+                <MenuItem Header="_Settings..." InputGestureText="Ctrl+," Click="Settings_Click"
+                          ToolTip="Talk permit tone, what is restored at startup, and settings export, import and reset." />
+                <MenuItem Header="Audio Se_ttings..." Click="AudioSettings_Click"
+                          ToolTip="Input and output devices, receive boost, microphone gain, EQ and AGC, and each resource's output." />
+                <MenuItem Header="_PTT Keys..." Click="SetGlobalPTTKeybind"
+                          ToolTip="Set the global PTT key and up to four color-coded keys that each transmit on one resource." />
+                <MenuItem Header="_Recording Setup..." Click="TarConfiguration_Click"
+                          ToolTip="Recording folder, and per-talkgroup Record / Keep Days / Ignore RIDs." />
+                <MenuItem Header="Toolbar _Clocks..." Click="ClockManager_Click"
+                          ToolTip="Choose extra time-zone clocks for the toolbar." />
+                <MenuItem Header="Console _GPIO..." Click="ConsoleGpioSettings_Click"
+                          ToolTip="USB relay outputs (tower light) and switch inputs on an Arduino running the Console GPIO firmware." />
+                <Separator />
+                <MenuItem Header="E_xit" InputGestureText="Alt+F4" Click="Exit_Click" />
+            </MenuItem>
             <MenuItem Header="_File">
-                <MenuItem Header="_Open Codeplug..." InputGestureText="Ctrl+O" Click="OpenCodeplug_Click" />
-                <MenuItem Header="_Reload Codeplug" InputGestureText="Ctrl+R" Click="ReloadCodeplug_Click" x:Name="menuReloadCodeplug" IsEnabled="False" />
-                <MenuItem Header="_Close Codeplug" Click="CloseCodeplug_Click" x:Name="menuCloseCodeplug" IsEnabled="False" />
+                <MenuItem Header="_Open Codeplug..." InputGestureText="Ctrl+O" Click="OpenCodeplug_Click"
+                          ToolTip="Load a codeplug (.yml)." />
+                <MenuItem Header="_Reload Codeplug" InputGestureText="Ctrl+R" Click="ReloadCodeplug_Click" x:Name="menuReloadCodeplug" IsEnabled="False"
+                          ToolTip="Re-read the current codeplug and reconnect to every FNE system." />
+                <MenuItem Header="_Close Codeplug" Click="CloseCodeplug_Click" x:Name="menuCloseCodeplug" IsEnabled="False"
+                          ToolTip="Disconnect from all systems and return to the drop screen." />
                 <Separator />
-                <MenuItem Header="_Import / Export Settings" Click="SettingsTransfer_Click" />
-                <MenuItem Header="Reset _Settings" Click="ResetSettings_Click" />
-                <Separator />
-                <MenuItem Header="E_xit" Click="Exit_Click" />
+                <MenuItem Header="_Show Config Folder" Click="ShowConfigFolder_Click"
+                          ToolTip="A codeplug.yml placed here loads automatically at launch when no other codeplug was open." />
             </MenuItem>
             <MenuItem Header="_View">
-                <MenuItem Header="_Event History" InputGestureText="Ctrl+H" Click="CallHist_Click" x:Name="menuCallHistory" />
-                <MenuItem Header="_Snap Event History To Window" IsCheckable="True" Checked="ToggleSnapCallHistory_Click" Unchecked="ToggleSnapCallHistory_Click" x:Name="menuSnapCallHistory" />
+                <!-- Filled with the tabs in view each time it opens. -->
+                <MenuItem Header="_Go to Tab" x:Name="menuGoToTab" IsEnabled="False" SubmenuOpened="GoToTab_SubmenuOpened">
+                    <MenuItem Header="No tabs" IsEnabled="False" />
+                </MenuItem>
+                <MenuItem Header="_Manage Tabs..." Click="TabManager_Click" x:Name="menuTabManager"
+                          ToolTip="Show, hide and reorder tabs." />
                 <Separator />
-                <MenuItem Header="_Tab Manager" Click="TabManager_Click" x:Name="menuTabManager" />
-                <MenuItem Header="Select _Widgets to Display" Click="SelectWidgets_Click" />
-                <MenuItem Header="_Clock Manager" Click="ClockManager_Click" />
+                <MenuItem Header="Call _History" InputGestureText="Ctrl+Y" Click="CallHist_Click" x:Name="menuCallHistory"
+                          ToolTip="Recent calls with radio ID, alias, talkgroup and encryption key." />
+                <MenuItem Header="D_ock Call History in Main Window" IsCheckable="True" Checked="ToggleSnapCallHistory_Click" Unchecked="ToggleSnapCallHistory_Click" x:Name="menuSnapCallHistory"
+                          ToolTip="Keep the call history at the bottom of the main window." />
+                <MenuItem Header="_Recordings" InputGestureText="Ctrl+Shift+Y" Click="TarViewer_Click"
+                          ToolTip="Browse and play recorded calls." />
                 <Separator />
-                <MenuItem Header="_Lock Widgets" IsCheckable="True" Checked="ToggleLockWidgets_Click" Unchecked="ToggleLockWidgets_Click" x:Name="menuToggleLockWidgets" />
-                <MenuItem Header="_Reset Tab Layout" Click="SnapCardsToGrid_Click" x:Name="menuSnapCardsToGrid" />
-                <MenuItem Header="_Fit Channel Display to Window Size" Click="ResizeCanvasToWindow_Click" x:Name="menuFitToWindow" />
+                <MenuItem Header="_Lock Layout" InputGestureText="Ctrl+Shift+K" IsCheckable="True" Checked="ToggleLockWidgets_Click" Unchecked="ToggleLockWidgets_Click" x:Name="menuToggleLockWidgets"
+                          ToolTip="Off: right-drag cards, streams and tiles anywhere on the tab. On: positions are fixed." />
+                <MenuItem Header="_Fit Tab to Window" IsCheckable="True" Checked="ToggleFitTabToWindow_Click" Unchecked="ToggleFitTabToWindow_Click" x:Name="menuFitToWindow"
+                          ToolTip="Scale the tab down so everything on it fits the window." />
+                <MenuItem Header="_Show on Tabs" SubmenuOpened="ShowOnTabs_SubmenuOpened">
+                    <MenuItem Header="_Channels" Click="ShowOnTabs_Click" x:Name="menuShowChannels" IsCheckable="True"
+                              ToolTip="Channel cards and web streams." />
+                    <MenuItem Header="_System Status" Click="ShowOnTabs_Click" x:Name="menuShowSystemStatus" IsCheckable="True"
+                              ToolTip="Each FNE system's connection box." />
+                    <MenuItem Header="_Alert Tones" Click="ShowOnTabs_Click" x:Name="menuShowAlertTones" IsCheckable="True"
+                              ToolTip="Custom alert tone tiles." />
+                </MenuItem>
+                <MenuItem Header="Reset _Tab Layout" Click="SnapCardsToGrid_Click" x:Name="menuSnapCardsToGrid"
+                          ToolTip="Put everything on the current tab back on the automatic grid." />
                 <Separator />
-                <MenuItem Header="_Dark Mode" IsCheckable="True" Checked="ToggleDarkMode_Click" Unchecked="ToggleDarkMode_Click" x:Name="menuDarkMode" />
-                <MenuItem Header="Select _User Background..." Click="OpenUserBackground_Click" x:Name="menuUserBackground" />
-                <MenuItem Header="_Always on Top" IsCheckable="True" Checked="ToggleKeepWindowOnTop_Click" Unchecked="ToggleKeepWindowOnTop_Click" x:Name="menuKeepWindowOnTop" />
+                <MenuItem Header="_Dark Mode" IsCheckable="True" Checked="ToggleDarkMode_Click" Unchecked="ToggleDarkMode_Click" x:Name="menuDarkMode"
+                          ToolTip="Switch between the dark and light console themes." />
+                <MenuItem Header="_Background Image" SubmenuOpened="BackgroundImage_SubmenuOpened">
+                    <MenuItem Header="_Choose..." Click="OpenUserBackground_Click" x:Name="menuUserBackground"
+                              ToolTip="Show an image behind the channel cards." />
+                    <MenuItem Header="_Remove" Click="RemoveUserBackground_Click" x:Name="menuRemoveUserBackground"
+                              ToolTip="Go back to the console's own background." />
+                </MenuItem>
+                <MenuItem Header="_Always on Top" IsCheckable="True" Checked="ToggleKeepWindowOnTop_Click" Unchecked="ToggleKeepWindowOnTop_Click" x:Name="menuKeepWindowOnTop"
+                          ToolTip="Keep the console window above other apps." />
             </MenuItem>
             <MenuItem Header="_Radio">
-                <MenuItem Header="_Release All PTT" InputGestureText="Esc" Click="ReleaseAllPtt_Click" />
-                <MenuItem Header="Clear All _Emergencies" Click="ClearEmergency_Click" x:Name="menuClearEmergencies" IsEnabled="False" />
-                <MenuItem Header="_Select/Unselect All On Tab" InputGestureText="Ctrl+A" Click="SelectAll_Click" x:Name="menuSelectAll" />
-                <MenuItem Header="_Groups" InputGestureText="Ctrl+G" Click="PatchGroups_Click" x:Name="menuPatchGroups" />
+                <MenuItem Header="_Release All PTT" InputGestureText="Esc" Click="ReleaseAllPtt_Click"
+                          ToolTip="Immediately unkey every channel currently transmitting from the mic." />
+                <MenuItem Header="Clear All _Emergencies" Click="ClearEmergency_Click" x:Name="menuClearEmergencies" IsEnabled="False"
+                          ToolTip="Acknowledge and clear all active emergency alarms." />
+                <MenuItem Header="Unmute Receive (Muted by _GPIO)" Click="ClearConsoleGpioMute_Click" x:Name="menuClearGpioMute" Visibility="Collapsed"
+                          ToolTip="A Console GPIO switch input muted live local RX and web-stream audio." />
                 <Separator />
-                <MenuItem Header="_Page Subscriber" InputGestureText="Ctrl+P" Click="PageRID_Click" x:Name="menuPageSubscriber" />
-                <MenuItem Header="Radio _Check Subscriber" Click="RadioCheckRID_Click" x:Name="menuRadioCheckSubscriber" />
-                <MenuItem Header="_Inhibit Subscriber" Click="InhibitRID_Click" x:Name="menuInhibitSubscriber" />
-                <MenuItem Header="_Uninhibit Subscriber" Click="UninhibitRID_Click" x:Name="menuUninhibitSubscriber" />
+                <MenuItem Header="_Select All on Tab" InputGestureText="Ctrl+Shift+A" Click="SelectAllOnTab_Click" x:Name="menuSelectAll"
+                          ToolTip="Select (monitor) every channel on the current tab." />
+                <MenuItem Header="_Deselect All on Tab" InputGestureText="Ctrl+Shift+D" Click="DeselectAllOnTab_Click" x:Name="menuDeselectAll"
+                          ToolTip="Deselect every channel on the current tab; deselected cards go gray and silent." />
                 <Separator />
-                <MenuItem Header="PTT _Keybinds..." Click="SetGlobalPTTKeybind" />
-                <MenuItem Header="_Toggle Push To Talk Mode" IsCheckable="True" Checked="TogglePTTMode_Click" Unchecked="TogglePTTMode_Click" x:Name="menuTogglePTTMode" />
-                <MenuItem Header="Talk Permit T_one" IsCheckable="True" Checked="ToggleTalkPermitTone_Click" Unchecked="ToggleTalkPermitTone_Click" x:Name="menuTalkPermitTone" />
-                <MenuItem Header="_Mute RX Audio While Transmitting" IsCheckable="True" Checked="ToggleMuteRxAudioWhileTransmitting_Click" Unchecked="ToggleMuteRxAudioWhileTransmitting_Click" x:Name="menuMuteRxAudioWhileTransmitting" />
-                <MenuItem Header="Restore Selected Channels On Start_up" IsCheckable="True" Checked="ToggleRestoreSelectedChannels_Click" Unchecked="ToggleRestoreSelectedChannels_Click" x:Name="menuRestoreSelectedChannels" />
-                <MenuItem Header="Retain Patch State o_n Startup" IsCheckable="True" Checked="ToggleRetainPatchStateOnStartup_Click" Unchecked="ToggleRetainPatchStateOnStartup_Click" x:Name="menuRetainPatchStateOnStartup" />
+                <MenuItem Header="Groups &amp; Patc_hes" InputGestureText="Ctrl+G" Click="PatchGroups_Click" x:Name="menuPatchGroups"
+                          ToolTip="Patch and multi-select groups: membership, patch enable, group PTT." />
                 <Separator />
-                <MenuItem Header="_Audio Settings" Click="AudioSettings_Click" />
-                <MenuItem Header="Console GP_IO" Click="ConsoleGpioSettings_Click" />
-                <MenuItem x:Name="menuClearGpioMute" Header="RX muted by GPIO - click to unmute"
-                          Visibility="Collapsed" Click="ClearConsoleGpioMute_Click" />
-                <MenuItem Header="Talkgroup Audio Recor_der">
-                    <MenuItem Header="_Viewer" Click="TarViewer_Click" />
-                    <MenuItem Header="_Configuration" Click="TarConfiguration_Click" />
-                </MenuItem>
+                <MenuItem Header="_Page Radio..." InputGestureText="Ctrl+Shift+P" Click="PageRID_Click" x:Name="menuPageSubscriber"
+                          ToolTip="Send a P25 call alert (digital page) to a radio ID." />
+                <MenuItem Header="Radio _Check..." Click="RadioCheckRID_Click" x:Name="menuRadioCheckSubscriber"
+                          ToolTip="Send a P25 radio check to a radio ID." />
+                <Separator />
+                <MenuItem Header="_Inhibit Radio..." Click="InhibitRID_Click" x:Name="menuInhibitSubscriber"
+                          ToolTip="Remotely disable a radio (P25 extended function, asks for confirmation)." />
+                <MenuItem Header="_Uninhibit Radio..." Click="UninhibitRID_Click" x:Name="menuUninhibitSubscriber"
+                          ToolTip="Re-enable a previously inhibited radio." />
+                <Separator />
+                <MenuItem Header="_Latch PTT (Click On, Click Off)" IsCheckable="True" Checked="TogglePTTMode_Click" Unchecked="TogglePTTMode_Click" x:Name="menuTogglePTTMode"
+                          ToolTip="On: click PTT once to key and again to unkey. Off: hold to talk." />
+                <MenuItem Header="_Mute Receive While Transmitting" IsCheckable="True" Checked="ToggleMuteRxAudioWhileTransmitting_Click" Unchecked="ToggleMuteRxAudioWhileTransmitting_Click" x:Name="menuMuteRxAudioWhileTransmitting"
+                          ToolTip="Silence all received audio while you are transmitting from the mic." />
             </MenuItem>
             <MenuItem Header="_Tones">
-                <MenuItem Header="Tone_board" InputGestureText="Ctrl+T" Click="Toneboard_Click" />
-                <MenuItem Header="_QCII" Click="TonePresets_Click" x:Name="menuTonePresets" />
-                <MenuItem Header="_DTMF" Click="DtmfPresets_Click" x:Name="menuDtmfPresets" />
+                <MenuItem Header="Tone_board" InputGestureText="Ctrl+T" Click="Toneboard_Click"
+                          ToolTip="A window of custom alert tone buttons in tabs; they transmit to the same cards as the main window." />
                 <Separator />
-                <MenuItem Header="_Manage Custom Alert Tones" Click="ManageAlertTones_Click" />
+                <MenuItem Header="_QCII Presets..." Click="TonePresets_Click" x:Name="menuTonePresets"
+                          ToolTip="Tone presets: single tones, holds or ordered tone stacks (Quick Call II), sent to a selected resource." />
+                <MenuItem Header="_DTMF Presets..." Click="DtmfPresets_Click" x:Name="menuDtmfPresets"
+                          ToolTip="DTMF presets: digits, holds or ordered DTMF stacks, sent to a selected resource." />
+                <MenuItem Header="_Custom Tones &amp; Announcements..." Click="ManageAlertTones_Click"
+                          ToolTip="Custom alert tones (tiles on their main tabs, buttons on the toolbar and Toneboard) and timed announcements." />
             </MenuItem>
             <MenuItem Header="_Network">
-                <MenuItem Header="_FNE Connection Manager" Click="FneConnectionManager_Click" />
-                <MenuItem Header="_Encryption Key Information" InputGestureText="Ctrl+K" Click="KeyStatus_Click" x:Name="menuKeyStatus" />
+                <MenuItem Header="_FNE Connections..." Click="FneConnectionManager_Click"
+                          ToolTip="See each FNE system's state; connect, disconnect, reconnect, sync aliases." />
+                <MenuItem Header="_Encryption Keys..." Click="KeyStatus_Click" x:Name="menuKeyStatus"
+                          ToolTip="Each encrypted channel's key, and whether it is loaded; ask the FNE for one again." />
+                <MenuItem Header="_Sync Radio Aliases" Click="SyncRadioAliases_Click" x:Name="menuSyncAliases" IsEnabled="False"
+                          ToolTip="Download the radio alias list from each connected FNE with syncRadioAliases enabled." />
+                <Separator />
+                <MenuItem Header="Console _Log" InputGestureText="Ctrl+L" Click="DebugLogs_Click"
+                          ToolTip="Live console and FNE network log." />
             </MenuItem>
             <MenuItem Header="_Help">
-                <MenuItem Header="_Documentation" InputGestureText="F1" Click="Documentation_Click" />
-                <MenuItem Header="Debug _Logs" InputGestureText="Ctrl+L" Click="DebugLogs_Click" />
-                <MenuItem Header="_About" Click="About_Click" />
+                <MenuItem Header="DVM Console _Help" InputGestureText="F1" Click="Documentation_Click"
+                          ToolTip="Built-in documentation: console guide and codeplug reference." />
             </MenuItem>
         </Menu>
 
@@ -175,8 +237,8 @@
 
                 <Separator x:Name="alertToneSeparator" />
 
-                <!-- Page Subscriber -->
-                <Button x:Name="btnPageSub" Height="42" Width="42" Click="PageRID_Click" ToolTip="Page Subscriber" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
+                <!-- Page Radio -->
+                <Button x:Name="btnPageSub" Height="42" Width="42" Click="PageRID_Click" ToolTip="Page Radio" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                         Style="{StaticResource ConsoleToolbarButton}">
                     <Control Style="{StaticResource ConsoleToolbarIcon}" Template="{StaticResource ConsoleIcon.Page}" />
@@ -194,7 +256,7 @@
                 <Separator />
 
                 <!-- Encryption Key Information -->
-                <Button x:Name="btnKeyStatus" Height="42" Width="42" Click="KeyStatus_Click" ToolTip="Encryption Key Information" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
+                <Button x:Name="btnKeyStatus" Height="42" Width="42" Click="KeyStatus_Click" ToolTip="Encryption Keys" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                         Style="{StaticResource ConsoleToolbarButton}">
                     <Control Style="{StaticResource ConsoleToolbarIcon}" Template="{StaticResource ConsoleIcon.Key}" />
@@ -202,8 +264,8 @@
 
                 <Separator />
 
-                <!-- Event History -->
-                <Button x:Name="btnCallHistory" Height="42" Width="42" Click="CallHist_Click" ToolTip="Event History" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
+                <!-- Call History -->
+                <Button x:Name="btnCallHistory" Height="42" Width="42" Click="CallHist_Click" ToolTip="Call History" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                         Style="{StaticResource ConsoleToolbarButton}">
                     <Control Style="{StaticResource ConsoleToolbarIcon}" Template="{StaticResource ConsoleIcon.History}" />
@@ -212,7 +274,7 @@
                 <Separator />
 
                 <!-- Groups -->
-                <Button x:Name="btnPatchGroups" Height="42" Width="42" Click="PatchGroups_Click" ToolTip="Groups" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
+                <Button x:Name="btnPatchGroups" Height="42" Width="42" Click="PatchGroups_Click" ToolTip="Groups &amp; Patches" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                         Style="{StaticResource ConsoleToolbarButton}">
                     <Control Style="{StaticResource ConsoleToolbarIcon}" Template="{StaticResource ConsoleIcon.Groups}" />
@@ -221,7 +283,7 @@
                 <Separator />
 
                 <!-- Toneboard -->
-                <Button x:Name="btnToneboard" Height="42" Width="42" Click="Toneboard_Click" ToolTip="Toneboard (Ctrl+T)" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
+                <Button x:Name="btnToneboard" Height="42" Width="42" Click="Toneboard_Click" ToolTip="Toneboard" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                         Style="{StaticResource ConsoleToolbarButton}">
                     <Control Style="{StaticResource ConsoleToolbarIcon}" Template="{StaticResource ConsoleIcon.Toneboard}" />
@@ -295,7 +357,7 @@
         </Grid>
 
         <!-- Tab Control for Resource Views -->
-        <TabControl x:Name="resourceTabs" Grid.Row="2" Grid.ColumnSpan="2" Grid.RowSpan="2" VerticalAlignment="Stretch" HorizontalAlignment="Stretch"
+        <TabControl x:Name="resourceTabs" Grid.Row="3" Grid.ColumnSpan="2" VerticalAlignment="Stretch" HorizontalAlignment="Stretch"
                     materialDesign:ColorZoneAssist.Mode="PrimaryDark" Style="{StaticResource MaterialDesignFilledTabControl}">
         </TabControl>
 
@@ -308,8 +370,58 @@
             </local:ResourceCanvas>
         </ScrollViewer>
 
+        <!-- Shown while no codeplug is open -->
+        <Grid x:Name="emptyConsolePanel" Grid.Row="1" Grid.RowSpan="5" Grid.ColumnSpan="2" Panel.ZIndex="10" Visibility="Collapsed"
+              Background="{DynamicResource MaterialDesignPaper}">
+            <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Margin="40">
+                <Rectangle x:Name="emptyConsoleOutline" Stroke="{DynamicResource MaterialDesignBody}" Opacity="0.4" StrokeThickness="2"
+                           StrokeDashArray="4 3" RadiusX="18" RadiusY="18" />
+                <StackPanel Margin="48" MaxWidth="560">
+                    <Viewbox Height="56" Opacity="0.7">
+                        <Canvas Width="48" Height="40">
+                            <Path Stroke="{DynamicResource MaterialDesignBody}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  Data="M24,19 L24,38 M17,11 A10,10 0 0 0 17,25 M31,11 A10,10 0 0 1 31,25 M11,6 A17,17 0 0 0 11,30 M37,6 A17,17 0 0 1 37,30" />
+                            <Ellipse Canvas.Left="21" Canvas.Top="15" Width="6" Height="6" Fill="{DynamicResource MaterialDesignBody}" />
+                        </Canvas>
+                    </Viewbox>
+                    <TextBlock Text="DVM Desktop Dispatch Console" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,18,0,0" />
+                    <TextBlock Text="Drop a codeplug (.yml) here to load it." Opacity="0.7" HorizontalAlignment="Center" Margin="0,18,0,0" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
+                        <Button Content="Open Codeplug..." Click="OpenCodeplug_Click" Margin="0,0,12,0" Style="{StaticResource MaterialDesignRaisedButton}" />
+                        <Button Content="Show Config Folder" Click="ShowConfigFolder_Click" Style="{StaticResource MaterialDesignOutlinedButton}" />
+                    </StackPanel>
+                    <TextBlock Text="A codeplug.yml in the config folder loads automatically at launch." FontSize="12" Opacity="0.5"
+                               TextWrapping="Wrap" TextAlignment="Center" Margin="0,18,0,0" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <!-- Shown while a resource for a PTT key is being picked -->
+        <Border x:Name="pttPickBanner" Grid.Row="2" Grid.ColumnSpan="2" Visibility="Collapsed" Background="{DynamicResource MaterialDesignPaper}">
+            <Grid Height="36">
+                <Border x:Name="pttPickTint" Opacity="0.25" />
+                <DockPanel Margin="14,0">
+                    <Button x:Name="pttPickCancel" DockPanel.Dock="Right" Content="Cancel" Height="26" Padding="12,0" VerticalAlignment="Center"
+                            Style="{StaticResource MaterialDesignOutlinedButton}" />
+                    <Rectangle x:Name="pttPickSwatch" Width="12" Height="12" RadiusX="2" RadiusY="2" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBlock x:Name="pttPickText" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource MaterialDesignBody}" />
+                </DockPanel>
+            </Grid>
+        </Border>
+
+        <!-- Warnings that stay until they are dismissed -->
+        <StackPanel Grid.Row="1" Grid.RowSpan="3" Grid.ColumnSpan="2" Panel.ZIndex="20" VerticalAlignment="Bottom" Margin="16">
+            <local:MessageBanner x:Name="audioWarningBanner" />
+            <local:MessageBanner x:Name="loadErrorBanner" />
+        </StackPanel>
+
+        <!-- Call history, when it is docked -->
+        <Border x:Name="callHistoryDock" Grid.Row="4" Grid.ColumnSpan="2" Height="190" Visibility="Collapsed"
+                Background="{DynamicResource MaterialDesignPaper}"
+                BorderBrush="{DynamicResource MaterialDesignDivider}" BorderThickness="0,1,0,0" />
+
         <!-- Status Bar -->
-        <Border x:Name="statusBar" Grid.Row="4" Grid.ColumnSpan="2" Height="24"
+        <Border x:Name="statusBar" Grid.Row="5" Grid.ColumnSpan="2" Height="24"
                 Background="{DynamicResource MaterialDesignPaper}"
                 BorderBrush="{DynamicResource MaterialDesignDivider}" BorderThickness="0,1,0,0"
                 TextElement.FontSize="12">
@@ -318,14 +430,10 @@
                     <TextBlock x:Name="statusKeys" Margin="16,0,0,0" />
                     <TextBlock x:Name="statusPatches" Margin="16,0,0,0" />
                     <TextBlock x:Name="statusSystems" Margin="16,0,0,0" />
-                    <TextBlock x:Name="statusPttKey" Margin="16,0,0,0" ToolTip="Change it in Radio, PTT Keybinds." />
+                    <TextBlock x:Name="statusPttKey" Margin="16,0,0,0" ToolTip="Set keys in DVM Console, PTT Keys." />
                 </StackPanel>
                 <TextBlock x:Name="statusCodeplug" DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,16,0" />
-                <!-- Buttons, so they can also be reached without a mouse. -->
-                <Button x:Name="statusAudioWarning" DockPanel.Dock="Left" Visibility="Collapsed" Margin="0,0,16,0"
-                        Cursor="Hand" Click="AudioSettings_Click" ToolTip="Open Audio Settings"
-                        Foreground="{DynamicResource ConsoleIconAmber}" FontWeight="SemiBold"
-                        Style="{StaticResource ConsoleStatusBarButton}" />
+                <!-- A button, so it can also be reached without a mouse. -->
                 <Button x:Name="statusNotice" Visibility="Collapsed" HorizontalAlignment="Left"
                         Cursor="Hand" Click="StatusNotice_Click"
                         Foreground="{DynamicResource ConsoleIconAmber}" FontWeight="SemiBold"

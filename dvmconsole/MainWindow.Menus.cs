@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+* Digital Voice Modem - Desktop Dispatch Console
+* AGPLv3 Open Source. Use is subject to license terms.
+* DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+*
+* @package DVM / Desktop Dispatch Console
+* @license AGPLv3 License (https://opensource.org/licenses/AGPL-3.0)
+*
+*   Copyright (C) 2026 DVMProject Authors
+*
+*/
+
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using dvmconsole.Controls;
+
+namespace dvmconsole
+{
+    public partial class MainWindow
+    {
+        private SettingsWindow settingsWindow;
+
+        private void Settings_Click(object sender, RoutedEventArgs e)
+        {
+            if (settingsWindow == null)
+            {
+                settingsWindow = new SettingsWindow(settingsManager, new SettingsTransferView(settingsManager,
+                    ApplyImportedSettingsToRuntime, GetConfiguredZoneNames(), BuildSettingsTransferScope, ResetSettings))
+                { Owner = this };
+                settingsWindow.Closed += (_, _) => settingsWindow = null;
+                settingsWindow.Show();
+            }
+
+            if (settingsWindow.WindowState == WindowState.Minimized)
+                settingsWindow.WindowState = WindowState.Normal;
+            settingsWindow.Activate();
+        }
+
+        private void ShowConfigFolder_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                Directory.CreateDirectory(SettingsManager.UserAppDataPath);
+                Process.Start(new ProcessStartInfo(SettingsManager.UserAppDataPath) { UseShellExecute = true })?.Dispose();
+            }
+            catch (Exception ex)
+            {
+                Log.WriteWarning($"Unable to open the config folder: {ex.Message}");
+                ShowOperatorNotice($"Unable to open the config folder. {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Gets the codeplug to load at launch: the last one used, or else one placed in the config folder.
+        /// </summary>
+        private string FindStartupCodeplug()
+        {
+            if (!string.IsNullOrEmpty(settingsManager.LastCodeplugPath) && File.Exists(settingsManager.LastCodeplugPath))
+                return settingsManager.LastCodeplugPath;
+            return new[] { "codeplug.yml", "codeplug.yaml" }
+                .Select(name => Path.Combine(SettingsManager.UserAppDataPath, name)).FirstOrDefault(File.Exists);
+        }
+
+        /// <summary>
+        /// Shows how to open a codeplug while none is open.
+        /// </summary>
+        private void UpdateEmptyConsole() =>
+            emptyConsolePanel.Visibility = Codeplug == null && !isShuttingDown ? Visibility.Visible : Visibility.Collapsed;
+
+        private List<TabItem> GetZoneTabs() => resourceTabs.Items.OfType<TabItem>()
+            .Where(tab => tab.Visibility == Visibility.Visible && !IsHiddenZonesOverflowTab(tab)).ToList();
+
+        private void GoToTab_SubmenuOpened(object sender, RoutedEventArgs e)
+        {
+            // Opening Show on Tabs or another nested menu also raises this event.
+            if (!ReferenceEquals(e.OriginalSource, menuGoToTab))
+                return;
+
+            menuGoToTab.Items.Clear();
+            List<TabItem> tabs = GetZoneTabs();
+            for (int i = 0; i < tabs.Count; i++)
+            {
+                TabItem tab = tabs[i];
+                MenuItem item = new MenuItem
+                {
+                    // A TextBlock keeps an underscore in a tab name from becoming an access key.
+                    Header = new TextBlock { Text = GetTabDisplayName(tab) },
+                    IsChecked = ReferenceEquals(tab, resourceTabs.SelectedItem),
+                    InputGestureText = i < 9 ? $"Ctrl+{i + 1}" : string.Empty
+                };
+                item.Click += (_, _) => resourceTabs.SelectedItem = tab;
+                menuGoToTab.Items.Add(item);
+            }
+        }
+
+        private void ShowOnTabs_SubmenuOpened(object sender, RoutedEventArgs e)
+        {
+            menuShowChannels.IsChecked = settingsManager.ShowChannels;
+            menuShowSystemStatus.IsChecked = settingsManager.ShowSystemStatus;
+            menuShowAlertTones.IsChecked = settingsManager.ShowAlertTones;
+        }
+
+        private async void ShowOnTabs_Click(object sender, RoutedEventArgs e)
+        {
+            settingsManager.ShowChannels = menuShowChannels.IsChecked;
+            settingsManager.ShowSystemStatus = menuShowSystemStatus.IsChecked;
+            settingsManager.ShowAlertTones = menuShowAlertTones.IsChecked;
+            settingsManager.SaveSettings();
+            await GenerateChannelWidgets();
+        }
+
+        private void BackgroundImage_SubmenuOpened(object sender, RoutedEventArgs e) =>
+            menuRemoveUserBackground.IsEnabled = !string.IsNullOrEmpty(settingsManager.UserBackgroundImage);
+
+        private void RemoveUserBackground_Click(object sender, RoutedEventArgs e)
+        {
+            settingsManager.UserBackgroundImage = null;
+            settingsManager.SaveSettings();
+            UpdateBackground();
+        }
+
+        private void ToggleFitTabToWindow_Click(object sender, RoutedEventArgs e)
+        {
+            settingsManager.FitTabToWindow = menuFitToWindow.IsChecked;
+            ApplyFitTabToWindow();
+            if (windowLoaded)
+                settingsManager.SaveSettings();
+        }
+
+        private void ApplyFitTabToWindow()
+        {
+            foreach (ResourceCanvas canvas in tabCanvases.Values.OfType<ResourceCanvas>())
+                canvas.FitToWindow = settingsManager.FitTabToWindow;
+        }
+
+        private async void SyncRadioAliases_Click(object sender, RoutedEventArgs e)
+        {
+            List<string> systems = (Codeplug?.Systems ?? new()).Where(system => system.SyncRadioAliases && IsFneSystemConnected(system.Name))
+                .Select(system => system.Name).ToList();
+            if (systems.Count == 0)
+            {
+                ShowOperatorNotice("No connected FNE has syncRadioAliases turned on in the codeplug.");
+                return;
+            }
+            await Task.WhenAll(systems.Select(SyncFneAliasesAsync));
+        }
+    }
+}

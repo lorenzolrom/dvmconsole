@@ -159,7 +159,10 @@ namespace dvmconsole
         private ChannelBox playbackChannelBox;
 
         private CallHistoryWindow callHistoryWindow;
+        private CallHistoryView dockedCallHistory;
         private KeyStatusWindow keyStatusWindow;
+        private TabManagerWindow tabManagerWindow;
+        private DebugLogWindow debugLogWindow;
         private AudioSettingsWindow audioSettingsWindow;
         private PatchGroupsWindow patchGroupsWindow;
 
@@ -337,7 +340,7 @@ namespace dvmconsole
                 MessageBox.Show(settingsManager.ProfileWarning, "Console Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
             tarManager = new TarManager(settingsManager);
             InitializeKeyboardShortcuts();
-            callHistoryWindow = new CallHistoryWindow(settingsManager, CallHistoryWindow.MAX_CALL_HISTORY, eventHistoryMode: true);
+            callHistoryWindow = new CallHistoryWindow(settingsManager, CallHistoryWindow.MAX_CALL_HISTORY);
             patchGroupsWindow = new PatchGroupsWindow(settingsManager, ResolvePatchTalkgroupState)
             {
                 MemberVisibleResolver = member => IsPatchMemberVisible(member, GetHiddenResourceZoneSet())
@@ -384,7 +387,6 @@ namespace dvmconsole
             selectedChannelsManager.PrimaryChannelChanged += PrimaryChannelChanged;
             selectedChannelsManager.ChannelSelectionChanged += SelectedChannelsManager_ChannelSelectionChanged;
 
-            LocationChanged += MainWindow_LocationChanged;
             SizeChanged += MainWindow_SizeChanged;
             Loaded += MainWindow_Loaded;
             Closed += MainWindow_Closed;
@@ -495,9 +497,8 @@ namespace dvmconsole
             // Create tabs from zones
             if (Codeplug.Zones != null && Codeplug.Zones.Count > 0)
             {
-                List<Codeplug.Zone> zones = Codeplug.Zones
-                    .Where(zone => !string.IsNullOrWhiteSpace(zone?.Name))
-                    .ToList();
+                List<Codeplug.Zone> zones = settingsManager.OrderZones(Codeplug.Zones
+                    .Where(zone => !string.IsNullOrWhiteSpace(zone?.Name)));
                 settingsManager.PruneHiddenResourceZones(zones.Select(zone => zone.Name));
 
                 HashSet<string> hiddenZoneNames = GetHiddenResourceZoneSet();
@@ -601,6 +602,8 @@ namespace dvmconsole
             }
 
             UpdateResourceTabWidths();
+            ApplyFitTabToWindow();
+            tabManagerWindow?.Reload();
         }
 
         private TabItem CreateHiddenZonesOverflowTab(List<Codeplug.Zone> hiddenZones)
@@ -634,6 +637,9 @@ namespace dvmconsole
 
             tab.Header = headerPanel;
             ApplyCompactResourceTabChrome(tab, headerPanel);
+            headerPanel.Background = Brushes.Transparent;
+            headerPanel.ContextMenu = BuildTabContextMenu(null);
+            headerPanel.ToolTip = "Hidden tabs: " + string.Join(", ", hiddenZones.Select(zone => zone.Name));
             tabHeaders[tab] = headerPanel;
             tabTextColors[tab] = null;
 
@@ -698,7 +704,7 @@ namespace dvmconsole
 
             System.Windows.Controls.Button managerButton = new System.Windows.Controls.Button
             {
-                Content = "Open Tab Manager",
+                Content = "Manage Tabs",
                 Width = 180,
                 Height = 38,
                 HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
@@ -832,6 +838,8 @@ namespace dvmconsole
             
             tab.Header = headerPanel;
             ApplyCompactResourceTabChrome(tab, headerPanel);
+            headerPanel.Background = Brushes.Transparent;
+            headerPanel.ContextMenu = BuildTabContextMenu(tabName);
             tabHeaders[tab] = headerPanel;
             tabTextColors[tab] = tabTextColor;
 
@@ -896,13 +904,13 @@ namespace dvmconsole
             if (tabCanvas == null)
                 return;
             
-            // Check if any channel in this tab is receiving audio
+            // Check if any channel in this tab is receiving or transmitting
             bool hasAudio = false;
             foreach (UIElement element in tabCanvas.Children)
             {
                 if (element is ChannelBox channelBox)
                 {
-                    if (channelBox.IsReceiving || channelBox.IsReceivingEncrypted)
+                    if (channelBox.IsReceiving || channelBox.IsReceivingEncrypted || channelBox.IsTransmitting)
                     {
                         hasAudio = true;
                         break;
@@ -1051,7 +1059,9 @@ namespace dvmconsole
             btnToneboard.IsEnabled = true;
             menuReloadCodeplug.IsEnabled = !string.IsNullOrEmpty(Codeplug?.SourcePath);
             menuCloseCodeplug.IsEnabled = Codeplug != null;
-            menuSelectAll.IsEnabled = true;
+            menuSelectAll.IsEnabled = menuDeselectAll.IsEnabled = true;
+            menuGoToTab.IsEnabled = true;
+            menuSyncAliases.IsEnabled = Codeplug != null;
             menuKeyStatus.IsEnabled = true;
             menuCallHistory.IsEnabled = true;
             btnPageSub.IsEnabled = true;
@@ -1097,7 +1107,9 @@ namespace dvmconsole
             btnToneboard.IsEnabled = false;
             menuReloadCodeplug.IsEnabled = false;
             menuCloseCodeplug.IsEnabled = false;
-            menuSelectAll.IsEnabled = false;
+            menuSelectAll.IsEnabled = menuDeselectAll.IsEnabled = false;
+            menuGoToTab.IsEnabled = false;
+            menuSyncAliases.IsEnabled = false;
             menuKeyStatus.IsEnabled = false;
             menuCallHistory.IsEnabled = false;
             btnPageSub.IsEnabled = false;
@@ -1129,15 +1141,15 @@ namespace dvmconsole
                 bool keepsCurrent = Codeplug != null;
                 if (!keepsCurrent)
                     DisableControls();
-                MessageBox.Show($"{Path.GetFileName(filePath)} was not loaded.\n\n{ex.Message}" +
-                    (keepsCurrent ? "\n\nThe codeplug you already had open is still in use." : string.Empty),
-                    "Open Codeplug", MessageBoxButton.OK, MessageBoxImage.Error);
+                loadErrorBanner.Message = $"{Path.GetFileName(filePath)} was not loaded. {ex.Message}" +
+                    (keepsCurrent ? "\nThe codeplug you already had open is still in use." : string.Empty);
                 return false;
             }
 
             await ReloadResourcesAsync((_, _) => LoadCodeplugCore(loaded));
             if (!ReferenceEquals(Codeplug, loaded))
                 return false;
+            loadErrorBanner.Message = null;
 
             if (problems.Count > 0 && !isShuttingDown)
             {
@@ -1229,6 +1241,7 @@ namespace dvmconsole
                 settingsManager.BeginResourceReload();
                 // Publish the tracked reload before selection callbacks can reenter it.
                 await Task.Yield();
+                await zoneTabTask;
                 List<string> channels = CaptureActiveSelectedChannelKeys();
                 List<string> streams = CaptureActiveWebStreamNames();
                 IsEnabled = false;
@@ -1261,6 +1274,7 @@ namespace dvmconsole
                 settingsManager.EndResourceReload(completed);
                 isReloadingResources = false;
                 IsEnabled = !isShuttingDown;
+                UpdateEmptyConsole();
                 Cursor = Cursors.Arrow;
             }
         }
@@ -1284,16 +1298,19 @@ namespace dvmconsole
             foreach (WebStreamChip stream in GetAllWebStreamChips().ToList())
                 TryResourceCleanup(stream.Dispose);
             foreach (ChannelBox channel in GetAllCanvases().SelectMany(canvas => canvas.Children.OfType<ChannelBox>()).Distinct())
-            {
-                TryResourceCleanup(() => channel.Encoder?.Dispose());
-                TryResourceCleanup(() => channel.Decoder?.Dispose());
-                TryResourceCleanup(() => channel.ExtFullRateVocoder?.Dispose());
-                TryResourceCleanup(() => channel.ExtHalfRateVocoder?.Dispose());
-                channel.Encoder = null;
-                channel.Decoder = null;
-                channel.ExtFullRateVocoder = null;
-                channel.ExtHalfRateVocoder = null;
-            }
+                DisposeCardCodecs(channel);
+        }
+
+        private static void DisposeCardCodecs(ChannelBox channel)
+        {
+            TryResourceCleanup(() => channel.Encoder?.Dispose());
+            TryResourceCleanup(() => channel.Decoder?.Dispose());
+            TryResourceCleanup(() => channel.ExtFullRateVocoder?.Dispose());
+            TryResourceCleanup(() => channel.ExtHalfRateVocoder?.Dispose());
+            channel.Encoder = null;
+            channel.Decoder = null;
+            channel.ExtFullRateVocoder = null;
+            channel.ExtHalfRateVocoder = null;
         }
 
         /// <summary>Joins tone and voice workers while their cards and peers still exist.</summary>
@@ -1318,27 +1335,36 @@ namespace dvmconsole
             TryResourceCleanup(ClearRuntimeSelectedResourcesForWidgetRebuild);
             await Task.WhenAll(tones.Concat(webStreams));
             foreach (ChannelBox channel in channels)
-            {
-                Codeplug.Channel config = channel.ConfiguredChannel;
-                Codeplug.System system = Codeplug?.GetSystemForChannel(config);
-                TryResourceCleanup(() => EndReceiveCall(channel, system, config, FindActiveReceiveStatus(channel, config), DateTime.Now, discardAudio: true));
-                if (system != null && config != null)
-                    TryResourceCleanup(() => EndTarTxRecording(channel, system, config));
-                TryResourceCleanup(() => EndAnalogTransmission(channel, discardPending: true));
-                TryResourceCleanup(() => EndDmrTransmission(channel, discardPending: true));
-                TryResourceCleanup(() => EndNxdnTransmission(channel, discardPending: true));
-                channel.PttState = false;
-                channel.PageState = false;
-                channel.HoldState = false;
-                channel.PatchForwardingTxState = false;
-                TryResourceCleanup(() => ResetChannel(channel));
-            }
+                StopCard(channel);
             try
             {
-                await Task.WhenAll(channels.SelectMany(channel => new[]
-                    { channel.AnalogEndTask, channel.DmrEndTask, channel.NxdnEndTask }).Where(task => task != null));
+                await WaitForCardsToEndAsync(channels);
             }
             finally { TryResourceCleanup(tarManager.StopAllSessions); }
+        }
+
+        /// <summary>Ends whatever a card is receiving or sending.</summary>
+        private void StopCard(ChannelBox channel)
+        {
+            Codeplug.Channel config = channel.ConfiguredChannel;
+            Codeplug.System system = Codeplug?.GetSystemForChannel(config);
+            TryResourceCleanup(() => EndReceiveCall(channel, system, config, FindActiveReceiveStatus(channel, config), DateTime.Now, discardAudio: true));
+            if (system != null && config != null)
+                TryResourceCleanup(() => EndTarTxRecording(channel, system, config));
+            TryResourceCleanup(() => EndAnalogTransmission(channel, discardPending: true));
+            TryResourceCleanup(() => EndDmrTransmission(channel, discardPending: true));
+            TryResourceCleanup(() => EndNxdnTransmission(channel, discardPending: true));
+            channel.PttState = false;
+            channel.PageState = false;
+            channel.HoldState = false;
+            channel.PatchForwardingTxState = false;
+            TryResourceCleanup(() => ResetChannel(channel));
+        }
+
+        private static Task WaitForCardsToEndAsync(IEnumerable<ChannelBox> channels)
+        {
+            return Task.WhenAll(channels.SelectMany(channel => new[]
+                { channel.AnalogEndTask, channel.DmrEndTask, channel.NxdnEndTask }).Where(task => task != null));
         }
 
         /// <summary>One failed cleanup step must not strand unrelated resources or workers.</summary>
@@ -1462,6 +1488,8 @@ namespace dvmconsole
                 ? tabCanvases[defaultTab] 
                 : channelsCanvas;
 
+            // Without saved positions, the system boxes come first and the playback card stands beside them.
+            double playbackLeft = 20;
             if (Codeplug != null)
             {
                 // Track offset for system status boxes (add to default tab)
@@ -1492,11 +1520,13 @@ namespace dvmconsole
                     if (defaultTab != null)
                         elementToTabMap[systemStatusBox] = defaultTab;
 
-                    systemOffsetX += 225;
-                    if (systemOffsetX + 220 > defaultCanvas.ActualWidth)
+                    systemOffsetX += systemStatusBox.Width + 10;
+                    if (settingsManager.ShowSystemStatus)
+                        playbackLeft = Math.Max(playbackLeft, systemOffsetX);
+                    if (systemOffsetX + systemStatusBox.Width > resourceTabs.ActualWidth)
                     {
                         systemOffsetX = 20;
-                        systemOffsetY += 106;
+                        systemOffsetY += systemStatusBox.Height + 10;
                     }
 
                     // do we have aliases for this system?
@@ -1529,196 +1559,7 @@ namespace dvmconsole
                         targetTab = zoneTab;
                     }
                     
-                    // iterate through zone channels
-                    foreach (var channel in zone.Channels ?? new List<Codeplug.Channel>())
-                    {
-                        // Get or create offset for this tab
-                        if (!tabOffsets.ContainsKey(targetTab))
-                        {
-                            tabOffsets[targetTab] = new Point(20, 140);
-                            tabRowHeights[targetTab] = 0;
-                        }
-                        Point tabOffset = tabOffsets[targetTab];
-                        double tabRowHeight = tabRowHeights.TryGetValue(targetTab, out double currentRowHeight) ? currentRowHeight : 0;
-                        
-                        // Get the canvas for this tab
-                        Canvas targetCanvas = targetTab != null && tabCanvases.ContainsKey(targetTab) 
-                            ? tabCanvases[targetTab] 
-                            : channelsCanvas;
-
-                        ChannelBox channelBox = new ChannelBox(selectedChannelsManager, audioManager, channel, settingsManager.TogglePTTMode);
-                        channelBox.CardSize = ChannelBox.ParseCardSize(channel.CardSize);
-                        channelBox.ChannelMode = channel.Mode.ToUpperInvariant();
-                        channelBox.IsRxOnly = channel.RxOnly;
-                        ApplyP25TransmitKey(channelBox, channel);
-                        channelBox.CanStartPtt = CanStartChannelPtt;
-                        channelBox.ShowTransmitError = (cardText, message) => RefuseTransmit(cardText, message, channelBox);
-                        channelBox.HasTransmitKey = () => channel.GetChannelMode() switch
-                        {
-                            Codeplug.ChannelMode.NXDN => HasNxdnKey(channel),
-                            Codeplug.ChannelMode.DMR => false,
-                            Codeplug.ChannelMode.Analog => true,
-                            _ => channelBox.Crypter.HasKey()
-                        };
-
-                        bool hasSelectableTxProtection = channel.HasSelectableTxProtection();
-                        channelBox.IsEncryptionSelectable = channel.SelectableEncryption && hasSelectableTxProtection;
-                        channelBox.IsTxEncrypted = hasSelectableTxProtection &&
-                            (!channelBox.IsEncryptionSelectable ||
-                             settingsManager.GetSelectableEncryptionState(
-                                 BuildSelectableEncryptionStateKey(channel.System, channel.Tgid),
-                                 defaultValue: true));
-
-                        if (!string.IsNullOrWhiteSpace(channel.ResourceColor))
-                        {
-                            try
-                            {
-                                channelBox.ConfiguredIdleBackground =
-                                    (Brush)new BrushConverter().ConvertFrom(channel.ResourceColor);
-                            }
-                            catch
-                            {
-                                Log.WriteLine($"Invalid resourceColor '{channel.ResourceColor}' for channel {channel.Name}, using default color.");
-                            }
-                        }
-
-                        string statusKey = ResourceIdentity.Build(channel.System, channel.Tgid);
-                        if (!systemStatuses.ContainsKey(statusKey))
-                            systemStatuses.Add(statusKey, new SlotStatus());
-
-                        string channelPositionKey = ResourceIdentity.BuildPositionKey(channel, GetConfiguredChannels());
-                        if (settingsManager.TryGetChannelPosition(channelPositionKey, channel.Name, out var position))
-                        {
-                            Canvas.SetLeft(channelBox, position.X);
-                            Canvas.SetTop(channelBox, position.Y);
-                        }
-                        else
-                        {
-                            double safeLeft = Math.Max(20, tabOffset.X);
-                            double safeTop = Math.Max(20, tabOffset.Y);
-
-                            Canvas.SetLeft(channelBox, safeLeft);
-                            Canvas.SetTop(channelBox, safeTop);
-                        }
-
-                        channelBox.PTTButtonClicked += ChannelBox_PTTButtonClicked;
-                        channelBox.PageButtonClicked += ChannelBox_PageButtonClicked;
-                        channelBox.HoldChannelButtonClicked += ChannelBox_HoldChannelButtonClicked;
-                        channelBox.SelectableEncryptionClicked += ChannelBox_SelectableEncryptionClicked;
-
-                        // widget placement
-                        channelBox.MouseRightButtonDown += ChannelBox_MouseRightButtonDown;
-                        channelBox.MouseRightButtonUp += ChannelBox_MouseRightButtonUp;
-                        channelBox.MouseMove += ChannelBox_MouseMove;
-                        channelBox.PreviewMouseLeftButtonDown += ChannelBox_PreviewMouseLeftButtonDown;
-                        channelBox.PreviewMouseMove += ChannelBox_PreviewMouseMove;
-                        channelBox.PreviewMouseLeftButtonUp += ChannelBox_PreviewMouseLeftButtonUp;
-
-                        targetCanvas.Children.Add(channelBox);
-                        if (targetTab != null)
-                            elementToTabMap[channelBox] = targetTab;
-
-                        // Update offset for next channel in this tab
-                        double layoutWidth = 0;
-
-                        if (targetTab != null && tabScrollViewers.TryGetValue(targetTab, out ScrollViewer sv))
-                            layoutWidth = sv.ViewportWidth;
-
-                        if (layoutWidth < 200)
-                            layoutWidth = ActualWidth;
-
-                        if (layoutWidth < 200)
-                            layoutWidth = settingsManager.WindowWidth;
-
-                        if (layoutWidth < 200)
-                            layoutWidth = settingsManager.CanvasWidth;
-
-                        if (layoutWidth < 200)
-                            layoutWidth = 1200; // final fallback
-
-                        double channelWidth = channelBox.Width > 0 ? channelBox.Width : ChannelBox.NORMAL_CARD_WIDTH;
-                        double channelHeight = channelBox.Height > 0 ? channelBox.Height : ChannelBox.NORMAL_CARD_HEIGHT;
-                        tabRowHeight = Math.Max(tabRowHeight, channelHeight);
-
-                        tabOffset.X += channelWidth + 5;
-                        if (tabOffset.X + channelWidth > layoutWidth - 20)
-                        {
-                            tabOffset.X = 20;
-                            tabOffset.Y += tabRowHeight + 10;
-                            tabRowHeight = 0;
-                        }
-                        tabOffsets[targetTab] = tabOffset;
-                        tabRowHeights[targetTab] = tabRowHeight;
-                    }
-
-                    foreach (var stream in zone.WebStreams ?? new List<Codeplug.WebStream>())
-                    {
-                        if (string.IsNullOrWhiteSpace(stream.Name) || string.IsNullOrWhiteSpace(stream.Url))
-                            continue;
-
-                        if (!tabOffsets.ContainsKey(targetTab))
-                        {
-                            tabOffsets[targetTab] = new Point(20, 140);
-                            tabRowHeights[targetTab] = 0;
-                        }
-                        Point tabOffset = tabOffsets[targetTab];
-                        double tabRowHeight = tabRowHeights.TryGetValue(targetTab, out double currentRowHeight) ? currentRowHeight : 0;
-
-                        Canvas targetCanvas = targetTab != null && tabCanvases.ContainsKey(targetTab)
-                            ? tabCanvases[targetTab]
-                            : channelsCanvas;
-
-                        WebStreamChip streamChip = CreateWebStreamChip(stream);
-                        if (settingsManager.WebStreamPositions.TryGetValue(stream.Name, out var streamPosition))
-                        {
-                            Canvas.SetLeft(streamChip, streamPosition.X);
-                            Canvas.SetTop(streamChip, streamPosition.Y);
-                        }
-                        else
-                        {
-                            double safeLeft = Math.Max(20, tabOffset.X);
-                            double safeTop = Math.Max(20, tabOffset.Y);
-
-                            Canvas.SetLeft(streamChip, safeLeft);
-                            Canvas.SetTop(streamChip, safeTop);
-                        }
-
-                        streamChip.MouseRightButtonDown += ChannelBox_MouseRightButtonDown;
-                        streamChip.MouseRightButtonUp += ChannelBox_MouseRightButtonUp;
-                        streamChip.MouseMove += ChannelBox_MouseMove;
-                        streamChip.VolumeChanged += WebStreamChip_VolumeChanged;
-
-                        targetCanvas.Children.Add(streamChip);
-                        if (targetTab != null)
-                            elementToTabMap[streamChip] = targetTab;
-
-                        double layoutWidth = 0;
-                        if (targetTab != null && tabScrollViewers.TryGetValue(targetTab, out ScrollViewer sv))
-                            layoutWidth = sv.ViewportWidth;
-
-                        if (layoutWidth < 200)
-                            layoutWidth = ActualWidth;
-
-                        if (layoutWidth < 200)
-                            layoutWidth = settingsManager.WindowWidth;
-
-                        if (layoutWidth < 200)
-                            layoutWidth = settingsManager.CanvasWidth;
-
-                        if (layoutWidth < 200)
-                            layoutWidth = 1200;
-
-                        tabOffset.X += 188;
-                        tabRowHeight = Math.Max(tabRowHeight, 90);
-                        if (tabOffset.X + 178 > layoutWidth - 20)
-                        {
-                            tabOffset.X = 20;
-                            tabOffset.Y += tabRowHeight + 10;
-                            tabRowHeight = 0;
-                        }
-                        tabOffsets[targetTab] = tabOffset;
-                        tabRowHeights[targetTab] = tabRowHeight;
-                    }
+                    AddZoneWidgets(zone, targetTab, tabOffsets, tabRowHeights);
                 }
             }
 
@@ -1740,7 +1581,7 @@ namespace dvmconsole
             }
             else
             {
-                Canvas.SetLeft(playbackChannelBox, 20);
+                Canvas.SetLeft(playbackChannelBox, playbackLeft);
                 Canvas.SetTop(playbackChannelBox, 20);
             }
 
@@ -1756,13 +1597,7 @@ namespace dvmconsole
             if (defaultTab != null)
                 elementToTabMap[playbackChannelBox] = defaultTab;
 
-            // Hiding or showing a tab changes which patch members, and which one-way sources, are usable.
-            patchManager.ApplyMemberships(FilterPatchMemberships(currentPatchMemberships, patchGroupEnabledStates), patchGroupModes);
-            PublishActiveGroups(publishImmediately: false, reason: "resource tabs rebuilt");
-            patchGroupsWindow.RefreshTheme();
-            UpdatePatchMemberIndicators(FilterPatchMemberships(currentPatchMemberships), patchGroupEnabledStates);
-            UpdateMultiSelectIndicators(FilterMultiSelectMemberships(currentPatchMemberships));
-            UpdateTarIndicators();
+            ApplyVisibleGroupMembers();
             RefreshAllChannelConnectionVisuals();
 
             RestoreSelectedChannels();
@@ -1770,6 +1605,209 @@ namespace dvmconsole
             RestoreSelectedWebStreams();
             RestoreRuntimeSelectedResourceSnapshot(activeChannelKeys, activeWebStreamNames, hiddenZoneNames);
             Cursor = Cursors.Arrow;
+        }
+
+        /// <summary>
+        /// Builds one zone's cards and web streams on its tab.
+        /// </summary>
+        /// <param name="tabOffsets">Next free spot on each tab, for cards without a saved position</param>
+        /// <param name="tabRowHeights">Height of the row in progress on each tab</param>
+        private void AddZoneWidgets(Codeplug.Zone zone, TabItem targetTab, Dictionary<TabItem, Point> tabOffsets, Dictionary<TabItem, double> tabRowHeights)
+        {
+            // iterate through zone channels
+            foreach (var channel in zone.Channels ?? new List<Codeplug.Channel>())
+            {
+                // Get or create offset for this tab
+                if (!tabOffsets.ContainsKey(targetTab))
+                {
+                    tabOffsets[targetTab] = new Point(20, 140);
+                    tabRowHeights[targetTab] = 0;
+                }
+                Point tabOffset = tabOffsets[targetTab];
+                double tabRowHeight = tabRowHeights.TryGetValue(targetTab, out double currentRowHeight) ? currentRowHeight : 0;
+
+                // Get the canvas for this tab
+                Canvas targetCanvas = targetTab != null && tabCanvases.ContainsKey(targetTab)
+                    ? tabCanvases[targetTab]
+                    : channelsCanvas;
+
+                ChannelBox channelBox = new ChannelBox(selectedChannelsManager, audioManager, channel, settingsManager.TogglePTTMode);
+                channelBox.CardSize = ChannelBox.ParseCardSize(channel.CardSize);
+                channelBox.ChannelMode = channel.Mode.ToUpperInvariant();
+                channelBox.IsRxOnly = channel.RxOnly;
+                ApplyP25TransmitKey(channelBox, channel);
+                channelBox.CanStartPtt = CanStartChannelPtt;
+                channelBox.ShowTransmitError = (cardText, message) => RefuseTransmit(cardText, message, channelBox);
+                channelBox.ShowCallHistory = () => ShowCallHistory(channel.Name);
+                channelBox.TransmitStateChanged = () => UpdateTabAudioIndicatorForChannel(channelBox);
+                channelBox.IsReceiveKeyMissing = () => IsReceiveKeyMissing(channelBox, channel);
+                channelBox.DescribeReceiveAlgorithm = () => DescribeReceiveAlgorithm(channelBox, channel);
+                channelBox.HasTransmitKey = () => channel.GetChannelMode() switch
+                {
+                    Codeplug.ChannelMode.NXDN => HasNxdnKey(channel),
+                    Codeplug.ChannelMode.DMR => false,
+                    Codeplug.ChannelMode.Analog => true,
+                    _ => channelBox.Crypter.HasKey()
+                };
+
+                bool hasSelectableTxProtection = channel.HasSelectableTxProtection();
+                channelBox.IsEncryptionSelectable = channel.SelectableEncryption && hasSelectableTxProtection;
+                channelBox.IsTxEncrypted = hasSelectableTxProtection &&
+                    (!channelBox.IsEncryptionSelectable ||
+                     settingsManager.GetSelectableEncryptionState(
+                         BuildSelectableEncryptionStateKey(channel.System, channel.Tgid),
+                         defaultValue: true));
+
+                if (!string.IsNullOrWhiteSpace(channel.ResourceColor))
+                {
+                    try
+                    {
+                        channelBox.ConfiguredIdleBackground =
+                            (Brush)new BrushConverter().ConvertFrom(channel.ResourceColor);
+                    }
+                    catch
+                    {
+                        Log.WriteLine($"Invalid resourceColor '{channel.ResourceColor}' for channel {channel.Name}, using default color.");
+                    }
+                }
+
+                string statusKey = ResourceIdentity.Build(channel.System, channel.Tgid);
+                if (!systemStatuses.ContainsKey(statusKey))
+                    systemStatuses.Add(statusKey, new SlotStatus());
+
+                string channelPositionKey = ResourceIdentity.BuildPositionKey(channel, GetConfiguredChannels());
+                if (settingsManager.TryGetChannelPosition(channelPositionKey, channel.Name, out var position))
+                {
+                    Canvas.SetLeft(channelBox, position.X);
+                    Canvas.SetTop(channelBox, position.Y);
+                }
+                else
+                {
+                    double safeLeft = Math.Max(20, tabOffset.X);
+                    double safeTop = Math.Max(20, tabOffset.Y);
+
+                    Canvas.SetLeft(channelBox, safeLeft);
+                    Canvas.SetTop(channelBox, safeTop);
+                }
+
+                channelBox.PTTButtonClicked += ChannelBox_PTTButtonClicked;
+                channelBox.PageButtonClicked += ChannelBox_PageButtonClicked;
+                channelBox.HoldChannelButtonClicked += ChannelBox_HoldChannelButtonClicked;
+                channelBox.SelectableEncryptionClicked += ChannelBox_SelectableEncryptionClicked;
+
+                // widget placement
+                channelBox.MouseRightButtonDown += ChannelBox_MouseRightButtonDown;
+                channelBox.MouseRightButtonUp += ChannelBox_MouseRightButtonUp;
+                channelBox.MouseMove += ChannelBox_MouseMove;
+                channelBox.PreviewMouseLeftButtonDown += ChannelBox_PreviewMouseLeftButtonDown;
+                channelBox.PreviewMouseMove += ChannelBox_PreviewMouseMove;
+                channelBox.PreviewMouseLeftButtonUp += ChannelBox_PreviewMouseLeftButtonUp;
+
+                targetCanvas.Children.Add(channelBox);
+                if (targetTab != null)
+                    elementToTabMap[channelBox] = targetTab;
+
+                // Update offset for next channel in this tab
+                double layoutWidth = 0;
+
+                if (targetTab != null && tabScrollViewers.TryGetValue(targetTab, out ScrollViewer sv))
+                    layoutWidth = sv.ViewportWidth;
+
+                if (layoutWidth < 200)
+                    layoutWidth = ActualWidth;
+
+                if (layoutWidth < 200)
+                    layoutWidth = settingsManager.WindowWidth;
+
+                if (layoutWidth < 200)
+                    layoutWidth = settingsManager.CanvasWidth;
+
+                if (layoutWidth < 200)
+                    layoutWidth = 1200; // final fallback
+
+                double channelWidth = channelBox.Width > 0 ? channelBox.Width : ChannelBox.NORMAL_CARD_WIDTH;
+                double channelHeight = channelBox.Height > 0 ? channelBox.Height : ChannelBox.NORMAL_CARD_HEIGHT;
+                tabRowHeight = Math.Max(tabRowHeight, channelHeight);
+
+                tabOffset.X += channelWidth + 5;
+                if (tabOffset.X + channelWidth > layoutWidth - 20)
+                {
+                    tabOffset.X = 20;
+                    tabOffset.Y += tabRowHeight + 10;
+                    tabRowHeight = 0;
+                }
+                tabOffsets[targetTab] = tabOffset;
+                tabRowHeights[targetTab] = tabRowHeight;
+            }
+
+            foreach (var stream in zone.WebStreams ?? new List<Codeplug.WebStream>())
+            {
+                if (string.IsNullOrWhiteSpace(stream.Name) || string.IsNullOrWhiteSpace(stream.Url))
+                    continue;
+
+                if (!tabOffsets.ContainsKey(targetTab))
+                {
+                    tabOffsets[targetTab] = new Point(20, 140);
+                    tabRowHeights[targetTab] = 0;
+                }
+                Point tabOffset = tabOffsets[targetTab];
+                double tabRowHeight = tabRowHeights.TryGetValue(targetTab, out double currentRowHeight) ? currentRowHeight : 0;
+
+                Canvas targetCanvas = targetTab != null && tabCanvases.ContainsKey(targetTab)
+                    ? tabCanvases[targetTab]
+                    : channelsCanvas;
+
+                WebStreamChip streamChip = CreateWebStreamChip(stream);
+                if (settingsManager.WebStreamPositions.TryGetValue(stream.Name, out var streamPosition))
+                {
+                    Canvas.SetLeft(streamChip, streamPosition.X);
+                    Canvas.SetTop(streamChip, streamPosition.Y);
+                }
+                else
+                {
+                    double safeLeft = Math.Max(20, tabOffset.X);
+                    double safeTop = Math.Max(20, tabOffset.Y);
+
+                    Canvas.SetLeft(streamChip, safeLeft);
+                    Canvas.SetTop(streamChip, safeTop);
+                }
+
+                streamChip.MouseRightButtonDown += ChannelBox_MouseRightButtonDown;
+                streamChip.MouseRightButtonUp += ChannelBox_MouseRightButtonUp;
+                streamChip.MouseMove += ChannelBox_MouseMove;
+                streamChip.VolumeChanged += WebStreamChip_VolumeChanged;
+
+                targetCanvas.Children.Add(streamChip);
+                if (targetTab != null)
+                    elementToTabMap[streamChip] = targetTab;
+
+                double layoutWidth = 0;
+                if (targetTab != null && tabScrollViewers.TryGetValue(targetTab, out ScrollViewer sv))
+                    layoutWidth = sv.ViewportWidth;
+
+                if (layoutWidth < 200)
+                    layoutWidth = ActualWidth;
+
+                if (layoutWidth < 200)
+                    layoutWidth = settingsManager.WindowWidth;
+
+                if (layoutWidth < 200)
+                    layoutWidth = settingsManager.CanvasWidth;
+
+                if (layoutWidth < 200)
+                    layoutWidth = 1200;
+
+                tabOffset.X += 188;
+                tabRowHeight = Math.Max(tabRowHeight, 90);
+                if (tabOffset.X + 178 > layoutWidth - 20)
+                {
+                    tabOffset.X = 20;
+                    tabOffset.Y += tabRowHeight + 10;
+                    tabRowHeight = 0;
+                }
+                tabOffsets[targetTab] = tabOffset;
+                tabRowHeights[targetTab] = tabRowHeight;
+            }
         }
 
         private WebStreamChip CreateWebStreamChip(Codeplug.WebStream stream)
@@ -3223,7 +3261,13 @@ namespace dvmconsole
             return new GeneratedTonePayload { PcmData = pcmData, GpioTrigger = ConsoleGpioTrigger.AlertToneTx, P25ImbeFramesByFrame = imbeFrames };
         }
 
-        private static byte[] LoadCustomAlertTonePcm(string filePath)
+        private static byte[] LoadCustomAlertTonePcm(string filePath) =>
+            PadPcmToFrameBoundary(AddAlertToneTransmitPadding(ReadAlertToneWav(filePath)));
+
+        /// <summary>
+        /// Reads a WAV tone, normalized but without the padding a transmission needs.
+        /// </summary>
+        private static byte[] ReadAlertToneWav(string filePath)
         {
             byte[] pcmData;
 
@@ -3244,9 +3288,7 @@ namespace dvmconsole
                 }
             }
 
-            pcmData = NormalizeAlertTonePcm(pcmData);
-            pcmData = AddAlertToneTransmitPadding(pcmData);
-            return PadPcmToFrameBoundary(pcmData);
+            return NormalizeAlertTonePcm(pcmData);
         }
 
         private List<ChannelBox> GetAlertToneRequestedChannels(bool forHold, ChannelBox targetChannel = null)
@@ -4319,6 +4361,7 @@ namespace dvmconsole
                 if (maintainenceTask != null)
                     await maintainenceTask;
                 await resourceReloadTask;
+                await zoneTabTask;
                 await StopResourceActivityAsync();
             }
             catch (Exception ex) { Log.StackTrace(ex, false); }
@@ -4333,9 +4376,8 @@ namespace dvmconsole
                         if (WindowState == WindowState.Maximized)
                         {
                             settingsManager.Maximized = true;
-                            if (settingsManager.SnapCallHistoryToWindow)
-                                menuSnapCallHistory.IsChecked = false;
                         }
+                        dockedCallHistory?.SaveColumns();
                         settingsManager.SaveSettings();
                     }
                 }
@@ -4748,36 +4790,12 @@ namespace dvmconsole
         /// <param name="sender"></param>
         /// <param name="e"></param>
         /// <exception cref="NotImplementedException"></exception>
-        private void MainWindow_LocationChanged(object sender, EventArgs e)
-        {
-            if (settingsManager.SnapCallHistoryToWindow && callHistoryWindow.Visibility == Visibility.Visible && 
-                WindowState != WindowState.Maximized)
-            {
-                callHistoryWindow.Left = Left + ActualWidth + 5;
-                callHistoryWindow.Top = Top;
-            }
-        }
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
-        /// <exception cref="NotImplementedException"></exception>
         private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e)
         {
             if (!windowLoaded)
                 return;
 
             settingsManager.Maximized = WindowState == WindowState.Maximized;
-
-            if (settingsManager.SnapCallHistoryToWindow && callHistoryWindow.Visibility == Visibility.Visible && 
-                WindowState != WindowState.Maximized)
-            {
-                callHistoryWindow.Height = ActualHeight;
-                callHistoryWindow.Left = Left + ActualWidth + 5;
-                callHistoryWindow.Top = Top;
-            }
 
             settingsManager.CanvasWidth = channelsCanvas.ActualWidth;
             settingsManager.CanvasHeight = channelsCanvas.ActualHeight;
@@ -4798,21 +4816,21 @@ namespace dvmconsole
             // set PTT toggle mode (this must be done before channel widgets are defined)
             menuToggleLockWidgets.IsChecked = settingsManager.LockWidgets;
             menuSnapCallHistory.IsChecked = settingsManager.SnapCallHistoryToWindow;
+            ApplyDockedCallHistory();
             menuTogglePTTMode.IsChecked = settingsManager.TogglePTTMode;
-            menuTalkPermitTone.IsChecked = settingsManager.TalkPermitTone;
             menuMuteRxAudioWhileTransmitting.IsChecked = settingsManager.MuteRxAudioWhileTransmitting;
-            menuRetainPatchStateOnStartup.IsChecked = settingsManager.RetainPatchStateOnStartup;
-            menuRestoreSelectedChannels.IsChecked = settingsManager.RestoreSelectedChannelsOnStartup;
+            menuFitToWindow.IsChecked = settingsManager.FitTabToWindow;
             menuKeepWindowOnTop.IsChecked = settingsManager.KeepWindowOnTop;
 
-            bool loaded = !string.IsNullOrEmpty(settingsManager.LastCodeplugPath) && File.Exists(settingsManager.LastCodeplugPath) &&
-                await LoadCodeplug(settingsManager.LastCodeplugPath);
+            string startupCodeplug = FindStartupCodeplug();
+            bool loaded = startupCodeplug != null && await LoadCodeplug(startupCodeplug);
             if (!loaded && Codeplug == null && !isShuttingDown)
                 await GenerateChannelWidgets();
 
             if (isShuttingDown)
                 return;
 
+            UpdateEmptyConsole();
             StartStatusBar();
             RefreshToolbarAlertTones();
             audioManager.SetReceiveBoost(settingsManager.ReceiveBoostDb);
@@ -4902,12 +4920,15 @@ namespace dvmconsole
 
         private void DebugLogs_Click(object sender, RoutedEventArgs e)
         {
-            DebugLogWindow debugLogWindow = new DebugLogWindow
+            if (debugLogWindow == null)
             {
-                Owner = this
-            };
+                debugLogWindow = new DebugLogWindow { Owner = this };
+                debugLogWindow.Closed += (_, _) => debugLogWindow = null;
+                debugLogWindow.Show();
+            }
 
-            debugLogWindow.Show();
+            if (debugLogWindow.WindowState == WindowState.Minimized)
+                debugLogWindow.WindowState = WindowState.Normal;
             debugLogWindow.Activate();
         }
 
@@ -4917,212 +4938,6 @@ namespace dvmconsole
             documentationWindow.Owner = this;
             documentationWindow.Show();
         }
-        /// <summary>
-        /// Revalidates modal paging input against the current codeplug and connection.
-        /// </summary>
-        private bool TryResolvePagingTarget(DigitalPageWindow window, out PeerSystem fne, out uint sourceId, out uint destinationId)
-        {
-            fne = null;
-            sourceId = destinationId = 0;
-            if (isShuttingDown || isReloadingResources)
-                return false;
-            if (Codeplug?.Systems?.Contains(window?.RadioSystem) != true)
-            {
-                MessageBox.Show("Select a system from the current codeplug.", "Paging", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return false;
-            }
-            if (!DigitalPageWindow.TryValidateRequest(window.RadioSystem, window.DstId, out sourceId, out destinationId, out string error))
-            {
-                MessageBox.Show(error, "Paging", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return false;
-            }
-            fne = fneSystemManager.GetFneSystem(window.RadioSystem.Name);
-            return ValidateFneConnectionAvailable(window.RadioSystem.Name) && fne != null;
-        }
-
-        /// <summary>
-        /// Contains a disconnect during a subscriber command without crashing the UI event handler.
-        /// </summary>
-        private void SendPagingCommand(PeerSystem fne, RemoteCallData callData, byte[] tsbk)
-        {
-            try
-            {
-                fne.SendP25TSBK(callData, tsbk);
-            }
-            catch (Exception ex)
-            {
-                Log.WriteWarning($"Subscriber command failed for RID {callData.DstId}: {ex.Message}");
-                MessageBox.Show("The subscriber command could not be sent. Check the system connection.", "Paging", MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
-        }
-
-        private void PageRID_Click(object sender, RoutedEventArgs e)
-        {
-            DigitalPageWindow pageWindow = new DigitalPageWindow(Codeplug?.Systems, allowAllSystems: true);
-            pageWindow.Owner = this;
-            pageWindow.Title = "Page Subscriber";
-
-            if (pageWindow.ShowDialog() == true)
-            {
-                List<string> failures = SendPages(pageWindow.SelectedSystems, pageWindow.DstId);
-                if (failures.Count > 0)
-                    MessageBox.Show("Pages were not sent on these systems:\n" + string.Join("\n", failures),
-                        "Paging", MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
-        }
-
-        /// <summary>
-        /// Sends once per explicit system target using that system's RID and connection.
-        /// A disconnected target does not prevent delivery attempts to the other selected systems.
-        /// </summary>
-        private List<string> SendPages(IReadOnlyList<Codeplug.System> systems, string destination)
-        {
-            var failures = new List<string>();
-            if (systems == null || systems.Count == 0)
-                return new List<string> { "No systems selected." };
-
-            foreach (Codeplug.System system in systems.Distinct())
-            {
-                string error = null;
-                if (isShuttingDown || isReloadingResources || Codeplug?.Systems?.Contains(system) != true)
-                    error = "The system is no longer available in the current codeplug.";
-                else if (DigitalPageWindow.TryValidateRequest(system, destination, out uint sourceId, out uint destinationId, out error))
-                {
-                    FneConnectionEntry entry = GetFneConnectionEntry(system.Name);
-                    if (!IsCurrentFneConnectionEntry(entry) || !ReferenceEquals(entry.SystemConfig, system) ||
-                        !entry.DesiredStarted || !IsFneSystemConnected(system.Name))
-                        error = "FNE disconnected. Connect it before paging.";
-                    else
-                    {
-                        try
-                        {
-                            byte[] tsbk = new byte[P25Defines.P25_TSBK_LENGTH_BYTES];
-                            new IOSP_CALL_ALRT(destinationId, sourceId).Encode(ref tsbk);
-                            entry.Peer.SendP25TSBK(new RemoteCallData
-                            {
-                                SrcId = sourceId,
-                                DstId = destinationId,
-                                LCO = P25Defines.TSBK_IOSP_CALL_ALRT
-                            }, tsbk);
-                            Log.WriteLine($"({system.Name}) Page sent from Console RID {sourceId} to RID {destinationId} via configured peer {system.PeerId}.");
-                            TrackSentPage(system, sourceId, destinationId);
-                        }
-                        catch (Exception ex)
-                        {
-                            Log.WriteWarning($"({system.Name}) Page send failed for RID {destinationId}: {ex.Message}");
-                            error = "Send failed. Check the system connection.";
-                        }
-                    }
-                }
-                if (error != null)
-                {
-                    failures.Add($"{system?.Name ?? "Unknown system"}: {error}");
-                    Log.WriteWarning($"({system?.Name}) Page not sent: {error}");
-                }
-            }
-            return failures;
-        }
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
-        private void RadioCheckRID_Click(object sender, RoutedEventArgs e)
-        {
-            DigitalPageWindow pageWindow = new DigitalPageWindow(Codeplug?.Systems);
-            pageWindow.Owner = this;
-            pageWindow.Title = "Radio Check Subscriber";
-
-            if (pageWindow.ShowDialog() == true)
-            {
-                if (!TryResolvePagingTarget(pageWindow, out PeerSystem fne, out uint sourceId, out uint destinationId))
-                    return;
-
-                IOSP_EXT_FNCT extFunc = new IOSP_EXT_FNCT((ushort)ExtendedFunction.CHECK, sourceId, destinationId);
-
-                RemoteCallData callData = new RemoteCallData
-                {
-                    SrcId = sourceId,
-                    DstId = destinationId,
-                    LCO = P25Defines.TSBK_IOSP_EXT_FNCT
-                };
-
-                byte[] tsbk = new byte[P25Defines.P25_TSBK_LENGTH_BYTES];
-
-                extFunc.Encode(ref tsbk);
-
-                SendPagingCommand(fne, callData, tsbk);
-            }
-        }
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
-        private void InhibitRID_Click(object sender, RoutedEventArgs e)
-        {
-            DigitalPageWindow pageWindow = new DigitalPageWindow(Codeplug?.Systems);
-            pageWindow.Owner = this;
-            pageWindow.Title = "Inhibit Subscriber";
-
-            if (pageWindow.ShowDialog() == true)
-            {
-                if (!TryResolvePagingTarget(pageWindow, out PeerSystem fne, out uint sourceId, out uint destinationId))
-                    return;
-
-                IOSP_EXT_FNCT extFunc = new IOSP_EXT_FNCT((ushort)ExtendedFunction.INHIBIT, P25Defines.WUID_FNE, destinationId);
-
-                RemoteCallData callData = new RemoteCallData
-                {
-                    SrcId = sourceId,
-                    DstId = destinationId,
-                    LCO = P25Defines.TSBK_IOSP_EXT_FNCT
-                };
-
-                byte[] tsbk = new byte[P25Defines.P25_TSBK_LENGTH_BYTES];
-
-                extFunc.Encode(ref tsbk);
-
-                SendPagingCommand(fne, callData, tsbk);
-            }
-        }
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
-        private void UninhibitRID_Click(object sender, RoutedEventArgs e)
-        {
-            DigitalPageWindow pageWindow = new DigitalPageWindow(Codeplug?.Systems);
-            pageWindow.Owner = this;
-            pageWindow.Title = "Uninhibit Subscriber";
-
-            if (pageWindow.ShowDialog() == true)
-            {
-                if (!TryResolvePagingTarget(pageWindow, out PeerSystem fne, out uint sourceId, out uint destinationId))
-                    return;
-
-                IOSP_EXT_FNCT extFunc = new IOSP_EXT_FNCT((ushort)ExtendedFunction.UNINHIBIT, P25Defines.WUID_FNE, destinationId);
-
-                RemoteCallData callData = new RemoteCallData
-                {
-                    SrcId = sourceId,
-                    DstId = destinationId,
-                    LCO = P25Defines.TSBK_IOSP_EXT_FNCT
-                };
-
-                byte[] tsbk = new byte[P25Defines.P25_TSBK_LENGTH_BYTES];
-
-                extFunc.Encode(ref tsbk);
-
-                SendPagingCommand(fne, callData, tsbk);
-            }
-        }
-
-
         /// <summary>
         /// 
         /// </summary>
@@ -5193,20 +5008,6 @@ namespace dvmconsole
             audioSettingsWindow.Activate();
         }
 
-        private void SettingsTransfer_Click(object sender, RoutedEventArgs e)
-        {
-            SettingsTransferWindow settingsTransferWindow = new SettingsTransferWindow(
-                settingsManager,
-                ApplyImportedSettingsToRuntime,
-                GetConfiguredZoneNames(),
-                BuildSettingsTransferScope)
-            {
-                Owner = this
-            };
-
-            settingsTransferWindow.ShowDialog();
-        }
-
         private IEnumerable<string> GetConfiguredZoneNames()
         {
             return (Codeplug?.Zones ?? new List<Codeplug.Zone>())
@@ -5257,58 +5058,54 @@ namespace dvmconsole
             return scope;
         }
 
-        private async void TabManager_Click(object sender, RoutedEventArgs e)
+        private void TabManager_Click(object sender, RoutedEventArgs e)
         {
-            if (Codeplug?.Zones?.Any(zone => !string.IsNullOrWhiteSpace(zone?.Name)) != true)
+            if (tabManagerWindow == null)
             {
-                MessageBox.Show("Load a codeplug before managing tabs.", "Tab Manager", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
+                tabManagerWindow = new TabManagerWindow(this);
+                tabManagerWindow.Closed += (_, _) => tabManagerWindow = null;
+                tabManagerWindow.Show();
             }
-
-            TabManagerWindow tabManagerWindow = new TabManagerWindow(BuildTabManagerZoneItems())
-            {
-                Owner = this
-            };
-
-            if (tabManagerWindow.ShowDialog() != true)
-                return;
-
-            settingsManager.SaveHiddenResourceZones(tabManagerWindow.HiddenZoneNames);
-            await GenerateChannelWidgets();
+            tabManagerWindow.Activate();
         }
 
-        private List<TabManagerWindow.ZoneVisibilityItem> BuildTabManagerZoneItems()
+        /// <summary>
+        /// Lists the codeplug's zones in the operator's order, with whether each has a tab.
+        /// </summary>
+        internal List<(string Name, bool Visible)> GetZoneVisibility()
         {
-            HashSet<string> hiddenZoneNames = GetHiddenResourceZoneSet();
-
-            return (Codeplug?.Zones ?? new List<Codeplug.Zone>())
-                .Where(zone => !string.IsNullOrWhiteSpace(zone?.Name))
+            HashSet<string> hidden = GetHiddenResourceZoneSet();
+            return settingsManager.OrderZones((Codeplug?.Zones ?? new List<Codeplug.Zone>()).Where(zone => !string.IsNullOrWhiteSpace(zone?.Name)))
                 .GroupBy(zone => NormalizeZoneName(zone.Name), StringComparer.OrdinalIgnoreCase)
-                .Select(group => new TabManagerWindow.ZoneVisibilityItem
-                {
-                    ZoneName = group.First().Name,
-                    IsVisible = !hiddenZoneNames.Contains(NormalizeZoneName(group.Key)),
-                    ChannelCount = group.Sum(zone => zone.Channels?.Count ?? 0),
-                    WebStreamCount = group.Sum(zone => zone.WebStreams?.Count ?? 0)
-                })
-                .ToList();
+                .Select(group => (group.First().Name, !hidden.Contains(group.Key))).ToList();
+        }
+
+        /// <summary>
+        /// Builds a tab's right-click menu.
+        /// </summary>
+        private System.Windows.Controls.ContextMenu BuildTabContextMenu(string zoneName)
+        {
+            System.Windows.Controls.ContextMenu menu = new System.Windows.Controls.ContextMenu();
+            System.Windows.Controls.MenuItem hide = new System.Windows.Controls.MenuItem { Header = "Hide Zone" };
+            hide.Click += async (_, _) => await SetZoneHiddenAsync(zoneName, true);
+            System.Windows.Controls.MenuItem showAll = new System.Windows.Controls.MenuItem { Header = "Show All Zones" };
+            showAll.Click += async (_, _) => await ShowAllZonesAsync();
+            if (zoneName != null)
+                menu.Items.Add(hide);
+            menu.Items.Add(showAll);
+            menu.Opened += (_, _) =>
+            {
+                List<(string Name, bool Visible)> zones = GetZoneVisibility();
+                hide.IsEnabled = zones.Count(zone => zone.Visible) > 1;
+                showAll.Visibility = zones.Any(zone => !zone.Visible) ? Visibility.Visible : Visibility.Collapsed;
+            };
+            return menu;
         }
 
         private async void ShowHiddenZone_Click(object sender, RoutedEventArgs e)
         {
-            if ((sender as FrameworkElement)?.Tag is not string zoneName || string.IsNullOrWhiteSpace(zoneName))
-                return;
-
-            List<string> hiddenZoneNames = settingsManager.GetHiddenResourceZones();
-            int removed = hiddenZoneNames.RemoveAll(hiddenZone =>
-                string.Equals(NormalizeZoneName(hiddenZone), NormalizeZoneName(zoneName), StringComparison.OrdinalIgnoreCase));
-
-            if (removed == 0)
-                return;
-
-            settingsManager.SaveHiddenResourceZones(hiddenZoneNames);
-            await GenerateChannelWidgets();
-            SelectResourceTabByName(zoneName);
+            if ((sender as FrameworkElement)?.Tag is string zoneName && !string.IsNullOrWhiteSpace(zoneName))
+                await SetZoneHiddenAsync(zoneName, false);
         }
 
         private void SelectResourceTabByName(string tabName)
@@ -5350,11 +5147,10 @@ namespace dvmconsole
             {
                 menuToggleLockWidgets.IsChecked = settingsManager.LockWidgets;
                 menuSnapCallHistory.IsChecked = settingsManager.SnapCallHistoryToWindow;
+                ApplyDockedCallHistory();
                 menuTogglePTTMode.IsChecked = settingsManager.TogglePTTMode;
-                menuTalkPermitTone.IsChecked = settingsManager.TalkPermitTone;
                 menuMuteRxAudioWhileTransmitting.IsChecked = settingsManager.MuteRxAudioWhileTransmitting;
-                menuRetainPatchStateOnStartup.IsChecked = settingsManager.RetainPatchStateOnStartup;
-                menuRestoreSelectedChannels.IsChecked = settingsManager.RestoreSelectedChannelsOnStartup;
+                menuFitToWindow.IsChecked = settingsManager.FitTabToWindow;
                 menuKeepWindowOnTop.IsChecked = settingsManager.KeepWindowOnTop;
                 menuDarkMode.IsChecked = settingsManager.DarkMode;
                 RefreshToolbarAlertTones();
@@ -5378,9 +5174,10 @@ namespace dvmconsole
         /// </summary>
         /// <param name="sender"></param>
         /// <param name="e"></param>
-        private void ResetSettings_Click(object sender, RoutedEventArgs e)
+        internal void ResetSettings()
         {
-            var confirmResult = MessageBox.Show("Are you sure to wish to reset console settings?", "Reset Settings", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            var confirmResult = MessageBox.Show("Reset all console settings?\n\nVolumes, selections, layout, keybinds, presets and devices return to defaults. " +
+                "The codeplug is not changed.", "Reset Settings", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (confirmResult == MessageBoxResult.Yes)
             {
                 try
@@ -5394,28 +5191,6 @@ namespace dvmconsole
                     Log.StackTrace(ex, false);
                     MessageBox.Show("Unable to reset settings. Your saved profile has not been cleared.", "Reset Settings", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
-            }
-        }
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
-        private async void SelectWidgets_Click(object sender, RoutedEventArgs e)
-        {
-            WidgetSelectionWindow widgetSelectionWindow = new WidgetSelectionWindow(
-                settingsManager.ShowSystemStatus, settingsManager.ShowChannels, settingsManager.ShowAlertTones);
-            widgetSelectionWindow.Owner = this;
-            if (widgetSelectionWindow.ShowDialog() == true)
-            {
-                settingsManager.ShowSystemStatus = widgetSelectionWindow.ShowSystemStatus;
-                settingsManager.ShowChannels = widgetSelectionWindow.ShowChannels;
-                settingsManager.ShowAlertTones = widgetSelectionWindow.ShowAlertTones;
-
-                await GenerateChannelWidgets();
-                if (!noSaveSettingsOnClose)
-                    settingsManager.SaveSettings();
             }
         }
 
@@ -5544,12 +5319,28 @@ namespace dvmconsole
                 originalSchedules = settingsManager.GetAlertToneScheduleConfigs()
                     .ToDictionary(schedule => schedule.Id, StringComparer.OrdinalIgnoreCase);
                 RefreshAlertToneWidgets();
-            })
+            },
+                PreviewAlertToneAsync)
             {
                 Owner = this
             };
 
             managerWindow.ShowDialog();
+        }
+
+        /// <summary>
+        /// Plays a tone file on this computer only. It is never transmitted, patched or recorded.
+        /// </summary>
+        private async Task PreviewAlertToneAsync(string filePath, CancellationToken cancellationToken)
+        {
+            if (App.NoAudio)
+                throw new InvalidOperationException(App.NO_AUDIO_MESSAGE);
+
+            // A long P25 capture takes seconds to decode.
+            byte[] pcm = await Task.Run(() => P25CapturedTone.IsCaptureFile(filePath)
+                ? NormalizeAlertTonePcm(P25CapturedTone.Load(filePath, cancellationToken).Pcm)
+                : ReadAlertToneWav(filePath), cancellationToken);
+            await audioManager.PlayOneShotAsync("alert_tone_preview", pcm, cancellationToken);
         }
 
         private List<AlertToneManagerWindow.AlertToneTargetItem> BuildAlertToneScheduleTargetOptions()
@@ -5885,7 +5676,9 @@ namespace dvmconsole
             if (!windowLoaded)
                 return;
 
-            settingsManager.SnapCallHistoryToWindow = !settingsManager.SnapCallHistoryToWindow;
+            settingsManager.SnapCallHistoryToWindow = menuSnapCallHistory.IsChecked;
+            settingsManager.SaveSettings();
+            ApplyDockedCallHistory();
         }
 
         /// <summary>
@@ -5901,31 +5694,6 @@ namespace dvmconsole
                 return;
 
             settingsManager.KeepWindowOnTop = !settingsManager.KeepWindowOnTop;
-        }
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
-        private void ResizeCanvasToWindow_Click(object sender, RoutedEventArgs e)
-        {
-            const double widthOffset = 16;
-            const double heightOffset = 115 + STATUS_BAR_HEIGHT;
-            
-            Canvas activeCanvas = GetActiveCanvas();
-
-            foreach (UIElement child in activeCanvas.Children)
-            {
-                if (child is RegionFrameView || child == regionDrawingLayer)
-                    continue;
-                double childLeft = Canvas.GetLeft(child) + child.RenderSize.Width;
-                if (childLeft > ActualWidth)
-                    Canvas.SetLeft(child, ActualWidth - (child.RenderSize.Width + widthOffset));
-                double childBottom = Canvas.GetTop(child) + child.RenderSize.Height;
-                if (childBottom > ActualHeight)
-                    Canvas.SetTop(child, ActualHeight - (child.RenderSize.Height + heightOffset));
-            }
         }
 
         private void SnapCardsToGrid_Click(object sender, RoutedEventArgs e)
@@ -8066,7 +7834,17 @@ namespace dvmconsole
         /// </summary>
         /// <param name="sender"></param>
         /// <param name="e"></param>
-        private void SelectAll_Click(object sender, RoutedEventArgs e)
+        private void SelectAll_Click(object sender, RoutedEventArgs e) => SetAllSelectedOnTab(null);
+
+        private void SelectAllOnTab_Click(object sender, RoutedEventArgs e) => SetAllSelectedOnTab(true);
+
+        private void DeselectAllOnTab_Click(object sender, RoutedEventArgs e) => SetAllSelectedOnTab(false);
+
+        /// <summary>
+        /// Selects or deselects every channel on the current tab.
+        /// </summary>
+        /// <param name="selected">Null selects them all unless they already are.</param>
+        private void SetAllSelectedOnTab(bool? selected)
         {
             Canvas activeCanvas = GetActiveCanvas();
             if (activeCanvas == null)
@@ -8080,7 +7858,7 @@ namespace dvmconsole
             if (tabChannels.Count == 0)
                 return;
 
-            selectAll = tabChannels.Any(channel => !channel.IsSelected);
+            selectAll = selected ?? tabChannels.Any(channel => !channel.IsSelected);
 
             // Scope bulk selection to the currently selected resource tab only.
             suppressSelectedResourcePersistence = true;
@@ -8131,7 +7909,7 @@ namespace dvmconsole
         {
             if (keyStatusWindow == null || !keyStatusWindow.IsLoaded)
             {
-                keyStatusWindow = new KeyStatusWindow(Codeplug, this)
+                keyStatusWindow = new KeyStatusWindow(this)
                 {
                     Owner = this
                 };
@@ -8146,14 +7924,6 @@ namespace dvmconsole
 
             keyStatusWindow.Activate();
         }
-        private void ToggleTalkPermitTone_Click(object sender, RoutedEventArgs e)
-        {
-            if (!windowLoaded)
-                return;
-
-            settingsManager.TalkPermitTone = menuTalkPermitTone.IsChecked;
-            settingsManager.SaveSettings();
-        }
         private void ToggleMuteRxAudioWhileTransmitting_Click(object sender, RoutedEventArgs e)
         {
             if (!windowLoaded)
@@ -8165,22 +7935,6 @@ namespace dvmconsole
             if (ShouldMuteRxPlayback())
                 audioManager.ClearAllTalkgroupBuffers();
         }
-        private void ToggleRestoreSelectedChannels_Click(object sender, RoutedEventArgs e)
-        {
-            if (!windowLoaded)
-                return;
-
-            settingsManager.RestoreSelectedChannelsOnStartup = menuRestoreSelectedChannels.IsChecked;
-            PersistSelectedResourceState();
-        }
-        private void ToggleRetainPatchStateOnStartup_Click(object sender, RoutedEventArgs e)
-        {
-            if (!windowLoaded)
-                return;
-
-            settingsManager.RetainPatchStateOnStartup = menuRetainPatchStateOnStartup.IsChecked;
-            settingsManager.SaveSettings();
-        }
         /// <summary>
         /// 
         /// </summary>
@@ -8188,22 +7942,42 @@ namespace dvmconsole
         /// <param name="e"></param>
         private void CallHist_Click(object sender, RoutedEventArgs e)
         {
+            ShowCallHistory(null);
+        }
+
+        /// <summary>
+        /// Opens the call history.
+        /// </summary>
+        /// <param name="channelName">Channel to show alone, or null for every call.</param>
+        private void ShowCallHistory(string channelName)
+        {
             callHistoryWindow.Owner = this;
-            if (callHistoryWindow.Visibility == Visibility.Visible)
-                callHistoryWindow.Hide();
-            else
+            callHistoryWindow.ViewModel.ChannelFilter = channelName;
+            callHistoryWindow.Show();
+            if (callHistoryWindow.WindowState == WindowState.Minimized)
+                callHistoryWindow.WindowState = WindowState.Normal;
+            callHistoryWindow.Activate();
+        }
+
+        /// <summary>
+        /// Shows or removes the call history at the bottom of the main window.
+        /// </summary>
+        private void ApplyDockedCallHistory()
+        {
+            bool dock = settingsManager.SnapCallHistoryToWindow;
+            if (dock && dockedCallHistory == null)
             {
-                callHistoryWindow.Show();
-
-                if (settingsManager.SnapCallHistoryToWindow && WindowState != WindowState.Maximized)
-                {
-                    if (ActualHeight > callHistoryWindow.Height)
-                        callHistoryWindow.Height = ActualHeight;
-
-                    callHistoryWindow.Left = Left + ActualWidth + 5;
-                    callHistoryWindow.Top = Top;
-                }
+                dockedCallHistory = new CallHistoryView();
+                dockedCallHistory.Attach(callHistoryWindow, settingsManager);
+                callHistoryDock.Child = dockedCallHistory;
             }
+            else if (!dock && dockedCallHistory != null)
+            {
+                dockedCallHistory.Close();
+                callHistoryDock.Child = null;
+                dockedCallHistory = null;
+            }
+            callHistoryDock.Visibility = dock ? Visibility.Visible : Visibility.Collapsed;
         }
 
         /// <summary>

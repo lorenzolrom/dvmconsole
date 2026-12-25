@@ -134,7 +134,7 @@ namespace dvmconsole
                 fne.DescribeTalkgroupAvailability(cpgChannel));
 
             if (showWarning)
-                RefuseTransmit("TG UNAVAILABLE", TG_UNAVAILABLE_MESSAGE, channel);
+                RefuseTransmit("TG NOT ACTIVE ON FNE", TG_UNAVAILABLE_MESSAGE, channel);
             return false;
         }
 
@@ -151,6 +151,21 @@ namespace dvmconsole
                 Dispatcher.Invoke(() => rollback(channel));
 
             return false;
+        }
+
+        /// <summary>
+        /// Marks the cards whose talkgroup the FNE does not list as active, before the operator tries to transmit.
+        /// </summary>
+        private void RefreshTalkgroupAvailability()
+        {
+            foreach (ChannelBox channel in GetPttResourceCards())
+            {
+                if (channel.IsLocalPlayback)
+                    continue;
+                bool inactive = TryResolveChannelEndpoint(channel, out Codeplug.Channel cpgChannel, out Codeplug.System system, out PeerSystem fne, out _) &&
+                    IsFneSystemConnected(system.Name) && !fne.IsTalkgroupAvailable(cpgChannel);
+                channel.SetTalkgroupInactive(inactive);
+            }
         }
 
         private bool ValidateFneConnectionAvailable(string systemName, ChannelBox channel = null, Action<ChannelBox> rollback = null, bool showWarning = true)
@@ -173,7 +188,7 @@ namespace dvmconsole
 
             Log.WriteWarning($"TX blocked because FNE system '{normalizedSystemName}' is disconnected.");
             if (showWarning)
-                RefuseTransmit("FNE DISCONNECTED", FNE_DISCONNECTED_MESSAGE, channel);
+                RefuseTransmit("NOT CONNECTED", FNE_DISCONNECTED_MESSAGE, channel);
 
             return false;
         }

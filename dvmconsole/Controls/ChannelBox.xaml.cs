@@ -53,13 +53,14 @@ namespace dvmconsole.Controls
         /// <summary>
         /// How long a card shows why something did not happen, in milliseconds.
         /// </summary>
-        internal const int STATUS_MESSAGE_MS = 3000;
+        internal const int STATUS_MESSAGE_MS = 2500;
         private const double DEFAULT_VOLUME = 1.0;
         private const double VOLUME_MARKER_TRACK_PADDING = 4.0;
         private const double VOLUME_METER_VISIBLE_THRESHOLD = 0.01;
         private static readonly Brush KEY_LOADED_BRUSH = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#5CF08A"));
         private static readonly Brush KEY_MISSING_BRUSH = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FF5A5A"));
-        private static readonly Brush KEY_IDLE_BRUSH = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#B0B0B0"));
+        private static readonly Brush KEY_IDLE_BRUSH = Brushes.White;
+        private static readonly Brush SMALL_ENCRYPTED_ID_BRUSH = new SolidColorBrush(Color.FromArgb(204, 0, 0, 0));
 
         public readonly static Border BORDER_DEFAULT;
         public readonly static Border BORDER_GREEN;
@@ -86,6 +87,15 @@ namespace dvmconsole.Controls
         private double volume = DEFAULT_VOLUME;
         private System.Windows.Threading.DispatcherTimer statusMessageTimer;
         private bool emergencyLit;
+        private bool hasEmergency;
+        private bool talkgroupInactive;
+        private string channelMode = "P25";
+        private string cardToolTip = string.Empty;
+        private double keyIndicatorOpacity = 1.0;
+        private Visibility lockIndicatorVisibility = Visibility.Collapsed;
+        private Visibility lockIndicatorStrokeVisibility = Visibility.Collapsed;
+        private Brush lockIndicatorBrush = Brushes.Yellow;
+        private string lockIndicatorToolTip = string.Empty;
         private bool isRxOnly;
         private bool isEncryptionSelectable;
         private bool isSelected;
@@ -180,7 +190,6 @@ namespace dvmconsole.Controls
 
         private bool isPrimary = false;
 
-        private CallHistoryWindow callHistoryWindow;
 
         private static int ChannelIdx = 0;
 
@@ -222,6 +231,26 @@ namespace dvmconsole.Controls
         /// Reports a refused transmission: short text for the card, then the full reason.
         /// </summary>
         internal Action<string, string> ShowTransmitError { get; set; }
+        /// <summary>
+        /// Opens the call history for this card's channel.
+        /// </summary>
+        internal Action ShowCallHistory { get; set; }
+        /// <summary>
+        /// Called when this card starts or stops transmitting, for a microphone, tone or patch.
+        /// </summary>
+        internal Action TransmitStateChanged { get; set; }
+        /// <summary>
+        /// Flag indicating whether this card is transmitting anything.
+        /// </summary>
+        internal bool IsTransmitting => IsOperatorTransmitting || PatchForwardingTxState || !IsLocalPlayback && TxStreamId != 0;
+        /// <summary>
+        /// Returns whether the key of the encrypted call being received is missing, so the call is muted.
+        /// </summary>
+        internal Func<bool> IsReceiveKeyMissing { get; set; }
+        /// <summary>
+        /// Returns the name of the encryption algorithm of the call being received.
+        /// </summary>
+        internal Func<string> DescribeReceiveAlgorithm { get; set; }
 
         /// <summary>
         /// Optional protocol-specific key lookup; standalone cards retain the P25 key check.
@@ -271,7 +300,15 @@ namespace dvmconsole.Controls
         /// <summary>
         /// Textual mode of the channel.
         /// </summary>
-        public string ChannelMode { get; set; }
+        public string ChannelMode
+        {
+            get => channelMode;
+            set
+            {
+                channelMode = value;
+                UpdateCardText();
+            }
+        }
         /// <summary>
         /// Textual name of system channel belongs to.
         /// </summary>
@@ -339,7 +376,12 @@ namespace dvmconsole.Controls
             set
             {
                 isReceivingEncrypted = value;
-                Dispatcher.Invoke(() => UpdateBackground());
+                Dispatcher.Invoke(() =>
+                {
+                    UpdateBackground();
+                    UpdateLockIndicator();
+                    UpdateCardText();
+                });
             }
         }
 
@@ -392,6 +434,7 @@ namespace dvmconsole.Controls
                 {
                     lastSrcId = value;
                     OnPropertyChanged(nameof(LastSrcId));
+                    UpdateCardText();
                 }
             }
         }
@@ -625,6 +668,7 @@ namespace dvmconsole.Controls
                 {
                     indicatorIconVisibility = value;
                     OnPropertyChanged(nameof(IndicatorIconVisibility));
+                    UpdateCardText();
                 }
             }
         }
@@ -657,6 +701,7 @@ namespace dvmconsole.Controls
                 {
                     tarIndicatorVisibility = value;
                     OnPropertyChanged(nameof(TarIndicatorVisibility));
+                    UpdateCardText();
                 }
             }
         }
@@ -758,6 +803,68 @@ namespace dvmconsole.Controls
         }
 
         /// <summary>
+        /// Tooltip for the card's name and last ID.
+        /// </summary>
+        public string CardToolTip
+        {
+            get => cardToolTip;
+            private set => SetCardProperty(ref cardToolTip, value);
+        }
+
+        /// <summary>
+        /// Opacity of the encryption key icon, which is dim while the card transmits clear.
+        /// </summary>
+        public double KeyIndicatorOpacity
+        {
+            get => keyIndicatorOpacity;
+            private set => SetCardProperty(ref keyIndicatorOpacity, value);
+        }
+
+        /// <summary>
+        /// Visibility for the encrypted call icon.
+        /// </summary>
+        public Visibility LockIndicatorVisibility
+        {
+            get => lockIndicatorVisibility;
+            private set => SetCardProperty(ref lockIndicatorVisibility, value);
+        }
+
+        /// <summary>
+        /// Visibility for the line through the encrypted call icon.
+        /// </summary>
+        public Visibility LockIndicatorStrokeVisibility
+        {
+            get => lockIndicatorStrokeVisibility;
+            private set => SetCardProperty(ref lockIndicatorStrokeVisibility, value);
+        }
+
+        /// <summary>
+        /// Color of the encrypted call icon.
+        /// </summary>
+        public Brush LockIndicatorBrush
+        {
+            get => lockIndicatorBrush;
+            private set => SetCardProperty(ref lockIndicatorBrush, value);
+        }
+
+        /// <summary>
+        /// Tooltip for the encrypted call icon.
+        /// </summary>
+        public string LockIndicatorToolTip
+        {
+            get => lockIndicatorToolTip;
+            private set => SetCardProperty(ref lockIndicatorToolTip, value);
+        }
+
+        private void SetCardProperty<T>(ref T field, T value, [System.Runtime.CompilerServices.CallerMemberName] string name = null)
+        {
+            if (EqualityComparer<T>.Default.Equals(field, value))
+                return;
+            field = value;
+            OnPropertyChanged(name);
+        }
+
+        /// <summary>
         /// Tooltip for the encryption key icon.
         /// </summary>
         public string KeyIndicatorToolTip
@@ -801,6 +908,7 @@ namespace dvmconsole.Controls
                 {
                     fneConnectionWarningVisibility = value;
                     OnPropertyChanged(nameof(FneConnectionWarningVisibility));
+                    UpdateCardText();
                 }
             }
         }
@@ -1040,15 +1148,14 @@ namespace dvmconsole.Controls
 
             flashingBackgroundManager = new FlashingBackgroundManager(this);
 
-            callHistoryWindow = new CallHistoryWindow(SettingsManager.Instance, CallHistoryWindow.MAX_CALL_HISTORY);
-            callHistoryWindow.Title = $"Call History - Channel: {channelName}";
-
             ChannelName = channelName;
             ChannelMode = "P25";
             DstId = dstId;
             AudioOutputKey = ResourceIdentity.Build(systemName, dstId);
             SystemName = $"System: {systemName}";
             LastSrcId = $"Last ID: {LastSrcId}";
+            // Text widths are only final once the card has the window's fonts.
+            Loaded += (_, _) => UpdateCardText();
 
             algId = P25Defines.P25_ALGO_UNENCRYPT;
             kId = 0;
@@ -1208,7 +1315,6 @@ namespace dvmconsole.Controls
             InfoPanel.Width = 147;
             InfoPanel.Margin = new Thickness(4, 5, 0, 4);
             SetInfoFontSizes(12, 10);
-            SystemTextBlock.Visibility = Visibility.Visible;
 
             PatchMemberIcon.Width = 28;
             PatchMemberIcon.Height = 28;
@@ -1257,12 +1363,11 @@ namespace dvmconsole.Controls
             Grid.SetColumnSpan(InfoPanel, 3);
             InfoPanel.Width = 142;
             InfoPanel.Margin = new Thickness(4, 1, 0, 0);
-            SetInfoFontSizes(11, 9);
-            SystemTextBlock.Visibility = Visibility.Collapsed;
+            SetInfoFontSizes(12, 11);
 
-            PatchMemberIcon.Width = 18;
-            PatchMemberIcon.Height = 18;
-            PatchMemberIcon.Margin = new Thickness(0, 26, 3, 0);
+            PatchMemberIcon.Width = 17;
+            PatchMemberIcon.Height = 17;
+            PatchMemberIcon.Margin = new Thickness(0, 2, 5, 0);
 
             PttButton.Width = 34;
             PttButton.Height = 40;
@@ -1279,8 +1384,6 @@ namespace dvmconsole.Controls
             Grid.SetColumn(VolumeSlider, 0);
             Grid.SetColumnSpan(VolumeSlider, 3);
             VolumeSlider.Height = 16;
-            SetButtonSize(SelectableEncryptionButton, 22, 20, 17, 17);
-            SelectableEncryptionButton.Margin = new Thickness(0);
         }
 
         private void ApplyLargeCardLayout()
@@ -1301,7 +1404,6 @@ namespace dvmconsole.Controls
             InfoPanel.Width = 210;
             InfoPanel.Margin = new Thickness(8, 8, 0, 6);
             SetInfoFontSizes(16, 12);
-            SystemTextBlock.Visibility = Visibility.Visible;
 
             PatchMemberIcon.Width = 38;
             PatchMemberIcon.Height = 38;
@@ -1336,11 +1438,13 @@ namespace dvmconsole.Controls
             LastSrcIdTextBlock.FontSize = metadataFontSize;
             SystemTextBlock.FontSize = metadataFontSize;
             TarTextBlock.FontSize = metadataFontSize;
-            StatusMessageTextBlock.FontSize = metadataFontSize;
+            InactiveTextBlock.FontSize = metadataFontSize;
             EmergencyTextBlock.FontSize = metadataFontSize;
             FneConnectionWarningTextBlock.FontSize = metadataFontSize;
-            KeyIndicator.Width = metadataFontSize * 1.6;
-            KeyIndicator.Height = metadataFontSize * 1.3;
+            KeyIndicator.Width = channelFontSize * 0.7;
+            KeyIndicator.Height = channelFontSize * 1.05;
+            LockIndicator.Width = channelFontSize;
+            LockIndicator.Height = channelFontSize * 1.1;
         }
 
         private static void SetButtonSize(Button button, double width, double height, double imageWidth, double imageHeight)
@@ -1382,11 +1486,8 @@ namespace dvmconsole.Controls
             {
                 // A receive-only card has no PTT button to leave room for.
                 double indent = IsRxOnly || forceHidePttButton ? 0 : 38;
-                LastSrcIdPanel.Margin = new Thickness(indent, 1, 20, 0);
-                BadgePanel.Margin = new Thickness(indent, 1, 20, 0);
-                VolumeSlider.Margin = new Thickness(indent + 2, -2, IsEncryptionSelectable ? 32 : 6, 0);
-                BottomButtonsPanel.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
-                BottomButtonsPanel.Margin = new Thickness(0, -4, 5, 0);
+                IdLine.Margin = new Thickness(indent, 4, 0, 0);
+                VolumeSlider.Margin = new Thickness(indent + 2, -2, 6, 0);
             }
             else
             {
@@ -1395,7 +1496,7 @@ namespace dvmconsole.Controls
                 double taken = !IsEncryptionSelectable || IsRxOnly ? 0 : large ? 64 : 43;
                 VolumeSliderBackground.Width = (large ? 166 : 116) - taken;
                 VolumeSlider.Margin = new Thickness(large ? 20 : 12, 0, (large ? 158 : 112) + taken, 0);
-                BottomButtonsPanel.HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch;
+                IdLine.Margin = new Thickness(0);
                 BottomButtonsPanel.Margin = new Thickness((large ? 104 : 70) - taken, large ? -10 : -8, -2, 0);
             }
             Visibility pttVisibility = (IsRxOnly || forceHidePttButton) ? Visibility.Collapsed : Visibility.Visible;
@@ -1406,9 +1507,10 @@ namespace dvmconsole.Controls
             PageSelectButton.Visibility = txControlVisibility;
             ChannelMarkerBtn.Visibility = txControlVisibility;
             ChannelCallHistoryBtn.Visibility = secondaryButtonVisibility;
-            BottomButtonsPanel.Visibility = smallCard && !IsEncryptionSelectable ? Visibility.Collapsed : Visibility.Visible;
+            BottomButtonsPanel.Visibility = secondaryButtonVisibility;
             VolumeSliderBackground.Visibility = smallCard ? Visibility.Collapsed : Visibility.Visible;
             VolumeSlider.Visibility = Visibility.Visible;
+            UpdateCardText();
 
             if (IsRxOnly)
             {
@@ -1437,6 +1539,7 @@ namespace dvmconsole.Controls
         /// </summary>
         private void UpdatePTTColor()
         {
+            TransmitStateChanged?.Invoke();
             if (IsOperatorTransmitting || PatchForwardingTxState)
             {
                 if (IsTxEncrypted)
@@ -1492,8 +1595,8 @@ namespace dvmconsole.Controls
         }
 
         /// <summary>
-        /// Updates the key icon: green when the transmit key is loaded, red when a selected card lacks it, and gray
-        /// when it would not be used right now.
+        /// Updates the key icon: green when the transmit key is loaded, red when it is missing, and dim while the card
+        /// transmits clear.
         /// </summary>
         public void RefreshEncryptionState()
         {
@@ -1506,20 +1609,120 @@ namespace dvmconsole.Controls
             if (ConfiguredChannel?.HasEncryptionConfig() != true)
             {
                 KeyIndicatorVisibility = Visibility.Collapsed;
+                UpdateLockIndicator();
                 return;
             }
 
+            UpdateLockIndicator();
             bool loaded = HasLoadedTransmitKey();
             string key = $"{ConfiguredChannel.Algo?.Trim().ToUpperInvariant()} key {ConfiguredChannel.GetKeyId():X}";
             KeyIndicatorVisibility = Visibility.Visible;
-            KeyIndicatorBrush = !IsTxEncrypted || !loaded && !IsSelected ? KEY_IDLE_BRUSH :
-                loaded ? KEY_LOADED_BRUSH : KEY_MISSING_BRUSH;
+            KeyIndicatorBrush = !IsTxEncrypted ? KEY_IDLE_BRUSH : loaded ? KEY_LOADED_BRUSH : KEY_MISSING_BRUSH;
+            KeyIndicatorOpacity = IsTxEncrypted ? 1.0 : 0.4;
             KeyIndicatorToolTip = $"{key} is {(loaded ? "loaded" : "not loaded")}." +
-                (!IsTxEncrypted ? " Transmitting clear." : loaded ? string.Empty : " Encrypted transmit is blocked until it is.");
+                (!IsTxEncrypted ? " Transmitting clear; the key is only used for encrypted receive." :
+                 loaded ? string.Empty : " Encrypted transmit is blocked until it is.");
         }
 
         /// <summary>
-        /// Shows a short message in place of the last ID for a few seconds.
+        /// Shows whether the FNE lists this card's talkgroup as active.
+        /// </summary>
+        internal void SetTalkgroupInactive(bool inactive)
+        {
+            if (talkgroupInactive == inactive)
+                return;
+            talkgroupInactive = inactive;
+            UpdateCardText();
+        }
+
+        /// <summary>
+        /// Updates the lock shown beside the name while an encrypted call comes in.
+        /// </summary>
+        private void UpdateLockIndicator()
+        {
+            bool locked = IsReceivingEncrypted && !IsLocalPlayback;
+            bool muted = locked && IsReceiveKeyMissing?.Invoke() == true;
+            string algorithm = locked ? DescribeReceiveAlgorithm?.Invoke() : null;
+            LockIndicatorVisibility = locked ? Visibility.Visible : Visibility.Collapsed;
+            LockIndicatorStrokeVisibility = muted ? Visibility.Visible : Visibility.Collapsed;
+            LockIndicatorBrush = muted ? KEY_MISSING_BRUSH : Brushes.Yellow;
+            LockIndicatorToolTip = "Encrypted call" + (string.IsNullOrWhiteSpace(algorithm) ? string.Empty : $" ({algorithm})") +
+                (muted ? " \u2014 no key, muted" : string.Empty);
+        }
+
+        /// <summary>
+        /// Updates the card's name, last ID and tags, which are arranged differently on small cards.
+        /// </summary>
+        private void UpdateCardText()
+        {
+            if (SmallTagPanel == null)
+                return;
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(new Action(UpdateCardText));
+                return;
+            }
+
+            bool small = CardSize == ResourceCardSize.Small;
+            string last = LastSrcId ?? string.Empty;
+            ChannelTextBlock.Text = small ? ChannelName : $"{ChannelName} ({ChannelMode})";
+            CardToolTip = small ? $"{ChannelName} ({ChannelMode}) \u00B7 {SystemName}\n{last}" : ChannelName;
+            // The icons follow the name, or on small cards sit at the end of the line, before the patch icon.
+            NameLine.HorizontalAlignment = small ? System.Windows.HorizontalAlignment.Stretch : System.Windows.HorizontalAlignment.Left;
+            int slot = ConfiguredChannel?.Slot ?? 0;
+            SystemTextBlock.Text = string.Equals(ChannelMode, "DMR", StringComparison.OrdinalIgnoreCase) && slot > 0
+                ? $"{SystemName} \u00B7 TS{slot}" : SystemName;
+            NameLine.Margin = small && IndicatorIconVisibility == Visibility.Visible ? new Thickness(0, 0, 19, 0) : new Thickness(0);
+            SystemLine.Visibility = small ? Visibility.Collapsed : Visibility.Visible;
+            InactiveTextBlock.Visibility = talkgroupInactive && !small && !hasEmergency ? Visibility.Visible : Visibility.Collapsed;
+
+            if (!small)
+            {
+                SmallTagPanel.Visibility = Visibility.Collapsed;
+                LastSrcIdTextBlock.Text = last;
+                LastSrcIdTextBlock.Foreground = Brushes.Gold;
+                return;
+            }
+
+            foreach (string prefix in new[] { "Last ID: ", "Last: " })
+            {
+                if (last.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    last = last[prefix.Length..];
+                    break;
+                }
+            }
+            LastSrcIdTextBlock.Text = talkgroupInactive ? "TG inactive" : last;
+            // Gold is lost on the orange of an encrypted call.
+            LastSrcIdTextBlock.Foreground = IsReceivingEncrypted ? SMALL_ENCRYPTED_ID_BRUSH : talkgroupInactive ? Brushes.Orange : Brushes.Gold;
+            LayoutSmallTags();
+        }
+
+        /// <summary>
+        /// Fits a small card's ID line. The ID comes first: the mode, then the TAR tag, give way when it needs the room.
+        /// </summary>
+        private void LayoutSmallTags()
+        {
+            SmallTagPanel.Visibility = hasEmergency ? Visibility.Collapsed : Visibility.Visible;
+            if (hasEmergency)
+                return;
+
+            System.Windows.Size unlimited = new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity);
+            LastSrcIdTextBlock.Measure(unlimited);
+            double room = InfoPanel.Width - IdLine.Margin.Left - LastSrcIdTextBlock.DesiredSize.Width;
+            bool recording = TarIndicatorVisibility == Visibility.Visible;
+            foreach ((bool tar, bool mode) in new[] { (recording, true), (recording, false), (false, false) })
+            {
+                SmallTarTextBlock.Visibility = tar ? Visibility.Visible : Visibility.Collapsed;
+                SmallModeTextBlock.Visibility = mode ? Visibility.Visible : Visibility.Collapsed;
+                SmallTagPanel.Measure(unlimited);
+                if (SmallTagPanel.DesiredSize.Width <= room)
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Shows a short message over the card for a few seconds.
         /// </summary>
         /// <param name="text">Text that fits on the card.</param>
         /// <param name="detail">Full explanation, shown on hover.</param>
@@ -1534,8 +1737,8 @@ namespace dvmconsole.Controls
             }
 
             StatusMessageTextBlock.Text = text;
-            StatusMessageTextBlock.ToolTip = detail ?? text;
-            StatusMessageTextBlock.Visibility = Visibility.Visible;
+            StatusMessageBubble.ToolTip = detail ?? text;
+            StatusMessageBubble.Visibility = Visibility.Visible;
             if (statusMessageTimer == null)
             {
                 statusMessageTimer = new System.Windows.Threading.DispatcherTimer
@@ -1545,7 +1748,7 @@ namespace dvmconsole.Controls
                 statusMessageTimer.Tick += (_, _) =>
                 {
                     statusMessageTimer.Stop();
-                    StatusMessageTextBlock.Visibility = Visibility.Collapsed;
+                    StatusMessageBubble.Visibility = Visibility.Collapsed;
                 };
             }
             statusMessageTimer.Stop();
@@ -1567,6 +1770,8 @@ namespace dvmconsole.Controls
             EmergencyTextBlock.Visibility = active && !small ? Visibility.Visible : Visibility.Collapsed;
             SmallEmergencyBox.Visibility = active && small ? Visibility.Visible : Visibility.Collapsed;
             LastSrcIdTextBlock.Visibility = active && small ? Visibility.Hidden : Visibility.Visible;
+            hasEmergency = active;
+            UpdateCardText();
 
             bool isLit = active && lit;
             if (emergencyLit == isLit)
@@ -1645,25 +1850,6 @@ namespace dvmconsole.Controls
         protected virtual void OnPropertyChanged(string propertyName)
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
-        }
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="channel"></param>
-        /// <param name="srcId"></param>
-        /// <param name="dstId"></param>
-        public CallEntry AddCall(string channel, int srcId, int dstId, string ridAlias, string timestamp, Task<TarRecordingMetadata> recording = null)
-        {
-            return callHistoryWindow.AddCall(channel, srcId, dstId, ridAlias, timestamp, recording);
-        }
-
-        /// <summary>
-        /// Clears active highlighting from this channel's local call history.
-        /// </summary>
-        public void ClearCallHistoryActivity()
-        {
-            callHistoryWindow.ClearChannelActivity(ChannelName);
         }
 
         /** WPF Events */
@@ -2047,7 +2233,7 @@ namespace dvmconsole.Controls
             if (!IsSelected)
                 return;
 
-            callHistoryWindow.Show();
+            ShowCallHistory?.Invoke();
         }
     } // public partial class ChannelBox : UserControl, INotifyPropertyChanged
 } // namespace dvmconsole.Controls

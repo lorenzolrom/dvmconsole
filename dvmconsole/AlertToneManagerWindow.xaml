@@ -1,8 +1,9 @@
 <Window x:Class="dvmconsole.AlertToneManagerWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:dvmconsole"
         xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
-        Title="Alert Tone Manager"
+        Title="Custom Tones &amp; Announcements"
         Width="1220"
         Height="650"
         MinWidth="980"
@@ -14,28 +15,20 @@
         TextElement.Foreground="{DynamicResource MaterialDesignBody}"
         Icon="/dvmconsole;component/Assets/AppIcon.ico">
 
+    <Window.Resources>
+        <Style x:Key="CenteredCellText" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+    </Window.Resources>
     <Grid Margin="20">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="12" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="8" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="16" />
+            <RowDefinition Height="14" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0">
-            <TextBlock FontSize="18"
-                       FontWeight="SemiBold"
-                       Text="Manage Custom Alert Tones" />
-            <TextBlock Margin="0,6,0,0"
-                       Opacity="0.8"
-                       TextWrapping="Wrap"
-                       Text="Check one or more tabs per tone. Right-click a selector to fill up or down. Clear Main tabs for a Toneboard-only tone. Pick a Toolbar number to put a tone on that Alert Tone button; numbers without a tone have no button." />
-        </StackPanel>
-
-        <TabControl Grid.Row="2">
+        <TabControl Grid.Row="0" HorizontalContentAlignment="Left">
             <TabItem Header="Alert Tones" x:Name="TonesTab">
                 <Border Padding="1"
                         CornerRadius="8"
@@ -43,11 +36,16 @@
                         BorderThickness="1"
                         Background="{DynamicResource MaterialDesignCardBackground}">
                     <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Margin="12,10,12,0" Opacity="0.8" TextWrapping="Wrap"
+                                   Text="Check one or more tabs per tone. Right-click a selector to fill up or down. Clear Main tabs for a Toneboard-only tone. Pick a Toolbar number to put a tone on that Alert Tone button; numbers without a tone have no button. Raw P25 captures (.imbe) are sent to P25 talkgroups unchanged and show as blue tiles." />
                         <DockPanel DockPanel.Dock="Top" Margin="12,6,12,8">
-                            <Button Content="Add to selected tone" Margin="12,0,0,0" Height="32" DockPanel.Dock="Right"
+                            <Button x:Name="ManageBoardTabsButton" Content="Toneboard Tabs…" Margin="12,0,0,0" Height="32" DockPanel.Dock="Right"
+                                    Click="ManageBoardTabs_Click" ToolTip="Create, rename or delete Toneboard tabs." Style="{StaticResource MaterialDesignOutlinedButton}" />
+                            <Button x:Name="AddBoardTabButton" Content="Add to selected tone" Margin="12,0,0,0" Height="32" DockPanel.Dock="Right" IsEnabled="False"
                                     Click="AddBoardTab_Click" Style="{StaticResource MaterialDesignOutlinedButton}" />
-                            <TextBox x:Name="NewTabName" Width="180" MaxLength="40" VerticalAlignment="Center"
-                                     DockPanel.Dock="Right" materialDesign:HintAssist.Hint="New toneboard tab" />
+                            <TextBox x:Name="NewTabName" Width="180" MaxLength="{x:Static local:AlertToneManagerWindow.MAX_TAB_NAME_LENGTH}" VerticalAlignment="Center"
+                                     materialDesign:TextFieldAssist.CharacterCounterVisibility="Collapsed"
+                                     DockPanel.Dock="Right" materialDesign:HintAssist.Hint="New Toneboard tab" TextChanged="NewTabName_TextChanged" />
                             <TextBlock Text="Select a tone to create a custom Toneboard tab." VerticalAlignment="Center" Opacity="0.8" />
                         </DockPanel>
                         <DataGrid x:Name="AlertToneGrid"
@@ -60,10 +58,12 @@
                                   Margin="0"
                                   GridLinesVisibility="Horizontal"
                                   SelectionMode="Single"
-                                  SelectionUnit="FullRow">
+                                  SelectionUnit="FullRow"
+                                  SelectionChanged="Selection_Changed">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Name"
                                                     Binding="{Binding DisplayName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                    ElementStyle="{StaticResource CenteredCellText}"
                                                     Width="180"
                                                     IsReadOnly="False" />
                                 <DataGridTemplateColumn Header="File"
@@ -75,11 +75,12 @@
                                                         Width="72"
                                                         Padding="6,0"
                                                         Height="28"
-                                                        Margin="0,0,10,0"
-                                                        DockPanel.Dock="Left"
+                                                        Margin="10,0,0,0"
+                                                        DockPanel.Dock="Right"
                                                         Click="Browse_Click"
                                                         Style="{StaticResource MaterialDesignOutlinedButton}" />
-                                                <TextBlock Text="{Binding FilePath}"
+                                                <TextBlock Text="{Binding FileName}"
+                                                           ToolTip="{Binding FilePath}"
                                                            VerticalAlignment="Center"
                                                            TextTrimming="CharacterEllipsis" />
                                             </DockPanel>
@@ -156,18 +157,20 @@
                         <TextBlock DockPanel.Dock="Left"
                                    VerticalAlignment="Center"
                                    Opacity="0.8"
-                                   Text="Next Run: yyyy-MM-dd HH:mm (24-hour, PC local time). Double-click to edit." />
+                                   Text="Next Run is local time (24-hour). One-time announcements switch off after they play." />
 
                         <StackPanel Orientation="Horizontal"
                                     DockPanel.Dock="Right">
                             <Button Content="Add Announcement"
-                                    Width="150"
+                                    Padding="14,0"
                                     Height="32"
                                     Margin="0,0,10,0"
                                     Click="AddSchedule_Click"
                                     Style="{StaticResource MaterialDesignRaisedButton}" />
-                            <Button Content="Delete Announcement"
-                                    Width="165"
+                            <Button x:Name="DeleteScheduleButton"
+                                    Content="Delete Announcement"
+                                    IsEnabled="False"
+                                    Padding="14,0"
                                     Height="32"
                                     Click="DeleteSchedule_Click"
                                     Style="{StaticResource MaterialDesignOutlinedButton}" />
@@ -189,13 +192,15 @@
                                   IsReadOnly="False"
                                   GridLinesVisibility="Horizontal"
                                   SelectionMode="Single"
-                                  SelectionUnit="FullRow">
+                                  SelectionUnit="FullRow"
+                                  SelectionChanged="Selection_Changed">
                             <DataGrid.Columns>
                                 <DataGridCheckBoxColumn Header="On"
                                                         Binding="{Binding Enabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                         Width="54" />
                                 <DataGridTextColumn Header="Name"
                                                     Binding="{Binding DisplayName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                    ElementStyle="{StaticResource CenteredCellText}"
                                                     Width="170" />
                                 <DataGridTemplateColumn Header="Alert Tone"
                                                         Width="200">
@@ -228,12 +233,32 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Next Run"
-                                                    Binding="{Binding NextRunDisplay, Mode=TwoWay, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}"
-                                                    Width="150" />
+                                <DataGridTemplateColumn Header="Next Run" Width="230" SortMemberPath="NextRunLocal">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <DatePicker Width="125" SelectedDate="{Binding NextRunDate, Mode=TwoWay}" />
+                                                <materialDesign:TimePicker Width="85" Margin="8,0,0,0" Is24Hours="True"
+                                                                           SelectedTime="{Binding NextRunTime, Mode=TwoWay}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="Repeat Min"
                                                     Binding="{Binding RepeatMinutes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, StringFormat=F0}"
-                                                    Width="100" />
+                                                    ElementStyle="{StaticResource CenteredCellText}"
+                                                    Width="100">
+                                    <DataGridTextColumn.CellStyle>
+                                        <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ModeDisplay}" Value="Once">
+                                                    <Setter Property="IsEnabled" Value="False" />
+                                                    <Setter Property="Opacity" Value="0.4" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </DataGridTextColumn.CellStyle>
+                                </DataGridTextColumn>
                             </DataGrid.Columns>
                         </DataGrid>
                     </Border>
@@ -241,43 +266,22 @@
             </TabItem>
         </TabControl>
 
-        <TextBlock Grid.Row="4"
-                   x:Name="StatusTextBlock"
-                   Foreground="#FF2E7D32"
-                   Visibility="Collapsed" />
-
-        <DockPanel Grid.Row="6"
-                   LastChildFill="False">
-            <StackPanel Orientation="Horizontal"
-                        DockPanel.Dock="Left">
-                <Button Content="Add Tone"
-                        Width="90"
-                        Height="34"
-                        Margin="0,0,10,0"
-                        Click="Add_Click"
-                        Style="{StaticResource MaterialDesignRaisedButton}" />
-                <Button Content="Delete Tone"
-                        Width="115"
-                        Height="34"
-                        Margin="0,0,10,0"
-                        Click="Delete_Click"
+        <DockPanel Grid.Row="2">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                <Button Content="Add Tones…" Height="34" Padding="14,0" Margin="0,0,10,0" Click="Add_Click"
                         Style="{StaticResource MaterialDesignOutlinedButton}" />
-                <Button Content="Close"
-                        Width="90"
-                        Height="34"
-                        Click="Cancel_Click"
+                <Button x:Name="DeleteToneButton" Content="Delete Tone" Height="34" Padding="14,0" Margin="0,0,10,0" IsEnabled="False" Click="Delete_Click"
                         Style="{StaticResource MaterialDesignOutlinedButton}" />
-
+                <Button x:Name="PreviewButton" Content="Preview" Height="34" Padding="14,0" IsEnabled="False" Click="Preview_Click"
+                        ToolTip="Play the selected tone on this computer only" Style="{StaticResource MaterialDesignOutlinedButton}" />
             </StackPanel>
-
-            <StackPanel Orientation="Horizontal"
-                        DockPanel.Dock="Right">
-                <Button Content="Save"
-                        Width="90"
-                        Height="34"
-                        Click="Save_Click"
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button Content="Close" Width="90" Height="34" Margin="0,0,10,0" IsCancel="True" Click="Cancel_Click"
+                        Style="{StaticResource MaterialDesignOutlinedButton}" />
+                <Button Content="Save" Width="90" Height="34" Click="Save_Click"
                         Style="{StaticResource MaterialDesignRaisedButton}" />
             </StackPanel>
+            <TextBlock x:Name="StatusTextBlock" Margin="14,0" VerticalAlignment="Center" TextWrapping="Wrap" Visibility="Collapsed" />
         </DockPanel>
     </Grid>
 </Window>

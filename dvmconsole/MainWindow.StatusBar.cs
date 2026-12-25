@@ -26,6 +26,7 @@ namespace dvmconsole
         private DispatcherTimer statusBarTimer;
         private DispatcherTimer statusNoticeTimer;
         private bool isCheckingAudioDevices;
+        private string audioWarning;
         private int statusBarTicks;
 
         private void StartStatusBar()
@@ -36,6 +37,10 @@ namespace dvmconsole
             {
                 CheckLostFneLogins();
                 UpdateStatusBar();
+                RefreshTalkgroupAvailability();
+                // Generated tones start and stop without a PTT change.
+                foreach (System.Windows.Controls.TabItem tab in tabHeaders.Keys.ToList())
+                    UpdateTabAudioIndicator(tab);
                 // Enumerating devices is slower than everything else here.
                 if (++statusBarTicks % 5 == 0)
                     CheckAudioDevices();
@@ -178,8 +183,9 @@ namespace dvmconsole
                 string warning = await Task.Run(() => AudioDeviceResolver.DescribeMissingDevices(input, output, cardOutputs));
                 if (isShuttingDown)
                     return;
-                statusAudioWarning.Content = warning ?? string.Empty;
-                statusAudioWarning.Visibility = warning == null ? Visibility.Collapsed : Visibility.Visible;
+                // Otherwise a warning the operator dismissed stays dismissed.
+                if (warning != audioWarning)
+                    audioWarningBanner.Message = audioWarning = warning;
             }
             catch (Exception ex)
             {

@@ -36,12 +36,17 @@ namespace dvmconsole
         internal int? RequestedResourceSlot => pickingResource?.Slot;
         public Keys PrimaryKey { get; private set; }
         public List<PttKeyBinding> FixedBindings { get; private set; } = new();
+        public bool WorkInBackground => BackgroundKeys.IsChecked == true;
 
-        public PttKeybindWindow(Keys primaryKey, IEnumerable<PttKeyBinding> bindings, IEnumerable<Codeplug.Channel> channels)
+        public PttKeybindWindow(Keys primaryKey, IEnumerable<PttKeyBinding> bindings, IEnumerable<Codeplug.Channel> channels, bool workInBackground)
         {
             InitializeComponent();
             var resources = channels.ToList();
+            BackgroundKeys.IsChecked = workInBackground;
+            CaptureStatus.Text = resources.Count == 0 ? "Load a codeplug to assign fixed resources." : string.Empty;
 
+            var plain = (Style)FindResource("MaterialDesignOutlinedButton");
+            var text = (System.Windows.Media.Brush)FindResource("MaterialDesignBody");
             for (int slot = 1; slot <= PttBindingPalette.SlotCount; slot++)
             {
                 PttKeyBinding saved = bindings.FirstOrDefault(binding => binding.Slot == slot);
@@ -53,22 +58,22 @@ namespace dvmconsole
                 label.Children.Add(new Rectangle { Width = 14, Height = 14, Fill = PttBindingPalette.BrushFor(slot), Margin = new Thickness(0, 0, 8, 0) });
                 label.Children.Add(new TextBlock { Text = $"{slot}. {PttBindingPalette.Names[slot - 1]}" });
                 grid.Children.Add(label);
-                row.KeyButton = new Button { Content = KeyText(row.Key), Margin = new Thickness(0, 0, 8, 0), ToolTip = "Set Key" };
+                row.KeyButton = new Button { Style = plain, Foreground = text, Content = KeyText(row.Key), Margin = new Thickness(0, 0, 8, 0), ToolTip = "Set Key" };
                 row.KeyButton.Click += (_, _) => BeginCapture(row);
                 Grid.SetColumn(row.KeyButton, 1); grid.Children.Add(row.KeyButton);
-                var clear = new Button { Content = "Clear", Margin = new Thickness(0, 0, 8, 0) };
+                var clear = new Button { Style = plain, Foreground = text, Content = "Clear", Margin = new Thickness(0, 0, 8, 0) };
                 clear.Click += (_, _) => { CancelCapture(); row.Key = Keys.None; row.KeyButton.Content = KeyText(row.Key); };
                 Grid.SetColumn(clear, 2); grid.Children.Add(clear);
                 if (slot == 1)
                 {
-                    var target = new TextBlock { Text = "Ctrl + click selection", VerticalAlignment = VerticalAlignment.Center };
+                    var target = new TextBlock { Text = "Ctrl + click selection", VerticalAlignment = VerticalAlignment.Center, Opacity = 0.75 };
                     Grid.SetColumn(target, 3); grid.Children.Add(target);
                 }
                 else
                 {
                     row.Target = saved?.Copy();
-                    row.ResourcePicker = new Button { HorizontalContentAlignment = HorizontalAlignment.Left,
-                        ToolTip = "Click to edit, then click a resource on the console" };
+                    row.ResourcePicker = new Button { Style = plain, Foreground = text, HorizontalContentAlignment = HorizontalAlignment.Left,
+                        ToolTip = "Click to edit, then click a resource on the console", IsEnabled = resources.Count > 0 };
                     UpdateResourceButton(row, saved == null ? null : resources.FirstOrDefault(saved.Matches));
                     row.ResourcePicker.Click += (_, _) =>
                     {

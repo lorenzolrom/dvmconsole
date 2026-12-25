@@ -36,7 +36,7 @@ namespace dvmconsole
             public TarRecordingMetadata Metadata { get; init; }
             public DateTime UtcStartSortKey => Metadata.UtcStartTime;
             public DateTime LocalStartTime => Metadata.UtcStartTime.ToLocalTime();
-            public string LocalStartDisplay => LocalStartTime.ToString("g");
+            public string LocalStartDisplay => LocalStartTime.ToString("yyyy-MM-dd HH:mm:ss");
             public string Direction => Metadata.Direction.ToString();
             public string Protocol => Metadata.Protocol ?? string.Empty;
             public string SystemName => Metadata.SystemName;
@@ -44,7 +44,7 @@ namespace dvmconsole
             public string TalkgroupId => Metadata.TalkgroupId?.ToString() ?? string.Empty;
             public string SubscriberId => Metadata.SubscriberId?.ToString() ?? string.Empty;
             public string SubscriberAlias => Metadata.SubscriberAlias;
-            public string DurationDisplay => TimeSpan.FromMilliseconds(Math.Max(0, Metadata.DurationMs)).ToString(@"hh\:mm\:ss");
+            public string DurationDisplay => $"{Math.Max(0, Metadata.DurationMs) / 1000.0:F1}s";
             public string EncryptionSummary => !Metadata.IsEncrypted
                 ? "Clear"
                 : string.IsNullOrWhiteSpace(Metadata.EncryptionAlgorithm)
@@ -76,6 +76,7 @@ namespace dvmconsole
         private WaveOut playbackOutput;
         private AudioFileReader playbackReader;
         private string currentPlaybackPath = string.Empty;
+        private int recordingCount;
         private CancellationTokenSource refreshCancellationTokenSource;
 
         private string searchText = string.Empty;
@@ -184,6 +185,14 @@ namespace dvmconsole
             RefreshRecordings(rebuildIndex: true);
         }
 
+        private void PlayOrStop_Click(object sender, RoutedEventArgs e)
+        {
+            if (playbackOutput != null)
+                StopPlayback();
+            else
+                Play_Click(sender, e);
+        }
+
         private void Play_Click(object sender, RoutedEventArgs e)
         {
             if (App.NoAudio)
@@ -191,70 +200,84 @@ namespace dvmconsole
                 SetStatus(App.NO_AUDIO_MESSAGE);
                 return;
             }
-            if (RecordingsGrid.SelectedItem is not TarRecordingListItem item)
+            if (!TryGetSelectedFile(out TarRecordingListItem item))
                 return;
-
-            if (item.Metadata == null || string.IsNullOrWhiteSpace(item.Metadata.FilePath) || !File.Exists(item.Metadata.FilePath))
-            {
-                System.Windows.MessageBox.Show("The selected TAR recording file is missing.", "TAR Viewer", MessageBoxButton.OK, MessageBoxImage.Error);
-                RefreshRecordings();
-                return;
-            }
 
             try
             {
                 StopPlayback();
                 playbackReader = new AudioFileReader(item.Metadata.FilePath);
-                playbackOutput = new WaveOut();
-                playbackOutput.Init(playbackReader);
+                WaveOut output = playbackOutput = new WaveOut();
+                output.PlaybackStopped += (_, _) =>
+                {
+                    if (playbackOutput == output)
+                        StopPlayback();
+                };
+                output.Init(playbackReader);
                 currentPlaybackPath = item.Metadata.FilePath;
-                playbackOutput.Play();
-
-                SetStatus($"Playing {item.Metadata.FileName}");
+                output.Play();
+                PlayButton.Content = "Stop";
+                PlayButton.IsEnabled = true;
+                SetStatus(null);
             }
             catch (Exception ex)
             {
                 StopPlayback();
-                System.Windows.MessageBox.Show($"Unable to play TAR recording. {ex.Message}", "TAR Viewer", MessageBoxButton.OK, MessageBoxImage.Error);
+                SetStatus($"Cannot play {item.Metadata.FileName}: {ex.Message}");
             }
         }
 
-        private void Stop_Click(object sender, RoutedEventArgs e)
+        /// <summary>
+        /// Gets the selected recording, or says that its file is gone.
+        /// </summary>
+        private bool TryGetSelectedFile(out TarRecordingListItem item)
         {
-            StopPlayback();
+            item = RecordingsGrid.SelectedItem as TarRecordingListItem;
+            if (item == null)
+                return false;
+            if (File.Exists(item.Metadata?.FilePath))
+                return true;
+
+            RefreshRecordings();
+            SetStatus("The selected recording's file is missing.");
+            return false;
         }
 
-        private void OpenFolder_Click(object sender, RoutedEventArgs e)
+        private void RecordingsGrid_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
-            if (RecordingsGrid.SelectedItem is not TarRecordingListItem item || string.IsNullOrWhiteSpace(item.Metadata?.FilePath))
-                return;
+            if (ItemsControl.ContainerFromElement(RecordingsGrid, e.OriginalSource as DependencyObject) is DataGridRow)
+                Play_Click(sender, e);
+        }
 
-            string targetPath = item.Metadata.FilePath;
-            if (!File.Exists(targetPath))
-            {
-                System.Windows.MessageBox.Show("The selected TAR recording file is missing.", "TAR Viewer", MessageBoxButton.OK, MessageBoxImage.Error);
-                RefreshRecordings();
-                return;
-            }
+        private void RecordingsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+            PlayButton.IsEnabled = RecordingsGrid.SelectedItem != null || playbackOutput != null;
 
-            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{targetPath}\"")
-            {
-                UseShellExecute = true
-            });
+        private void RecordingMenu_Opened(object sender, RoutedEventArgs e)
+        {
+            foreach (MenuItem item in ((ContextMenu)sender).Items.OfType<MenuItem>())
+                item.IsEnabled = RecordingsGrid.SelectedItem != null;
+        }
+
+        private void AdvancedFilters_Changed(object sender, RoutedEventArgs e) => UpdateSummary();
+
+        private void ShowInFolder_Click(object sender, RoutedEventArgs e)
+        {
+            if (TryGetSelectedFile(out TarRecordingListItem item))
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{item.Metadata.FilePath}\"") { UseShellExecute = true });
+        }
+
+        private void ShowFolder_Click(object sender, RoutedEventArgs e)
+        {
+            if (TarManager.TryEnsureRecordingRoot(tarManager.GetConfiguredRecordingRoot(), out string rootPath, out string errorMessage))
+                Process.Start(new ProcessStartInfo(rootPath) { UseShellExecute = true });
+            else
+                SetStatus($"Recording folder unavailable: {errorMessage}");
         }
 
         private void Delete_Click(object sender, RoutedEventArgs e)
         {
-            if (RecordingsGrid.SelectedItem is not TarRecordingListItem item)
-                return;
-
-            MessageBoxResult result = System.Windows.MessageBox.Show(
-                $"Delete TAR recording '{item.Metadata.FileName}'?",
-                "Delete TAR Recording",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Question);
-
-            if (result != MessageBoxResult.Yes)
+            if (RecordingsGrid.SelectedItem is not TarRecordingListItem item ||
+                !ConfirmWindow.Ask(this, $"Delete recording '{item.Metadata.FileName}'?", "The file is deleted from this computer.", "Delete"))
                 return;
 
             if (string.Equals(currentPlaybackPath, item.Metadata.FilePath, StringComparison.OrdinalIgnoreCase))
@@ -262,12 +285,8 @@ namespace dvmconsole
 
             bool deleted = tarManager.DeleteRecording(item.Metadata, out string errorMessage);
             RefreshRecordings();
-            SetStatus(deleted ? "Recording deleted." : errorMessage);
             if (!deleted)
-            {
-                System.Windows.MessageBox.Show(errorMessage, "Delete TAR Recording",
-                    MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
+                SetStatus(errorMessage);
         }
 
         private void ClearFilters_Click(object sender, RoutedEventArgs e)
@@ -283,11 +302,6 @@ namespace dvmconsole
             AliasFilter = string.Empty;
             StartDateFilter = null;
             EndDateFilter = null;
-        }
-
-        private void Close_Click(object sender, RoutedEventArgs e)
-        {
-            Close();
         }
 
         private void ColumnsButton_Click(object sender, RoutedEventArgs e)
@@ -318,20 +332,14 @@ namespace dvmconsole
 
         private async Task RefreshRecordingsAsync(bool rebuildIndex)
         {
-            FolderPathTextBlock.Text = TarManager.TryEnsureRecordingRoot(
-                tarManager.GetConfiguredRecordingRoot(),
-                out string rootPath,
-                out string errorMessage)
-                ? $"Recording Folder: {rootPath}"
-                : $"Recording Folder Unavailable: {errorMessage}";
-
             refreshCancellationTokenSource?.Cancel();
             refreshCancellationTokenSource?.Dispose();
             refreshCancellationTokenSource = new CancellationTokenSource();
             CancellationToken cancellationToken = refreshCancellationTokenSource.Token;
 
             RefreshButton.IsEnabled = false;
-            SetStatus(rebuildIndex ? "Rebuilding TAR recording index..." : "Loading TAR recording index...");
+            SetStatus(null);
+            CountTextBlock.Text = "Loading recordings…";
 
             try
             {
@@ -345,16 +353,6 @@ namespace dvmconsole
 
                 ApplyRecordings(items);
 
-                if (HasVisibleRecordings())
-                {
-                    HideStatus();
-                    if (RecordingsGrid.SelectedItem == null)
-                        RecordingsGrid.SelectedIndex = 0;
-                }
-                else
-                {
-                    SetStatus("No TAR recordings match the current view.");
-                }
             }
             catch (OperationCanceledException)
             {
@@ -362,12 +360,15 @@ namespace dvmconsole
             }
             catch (Exception ex)
             {
-                SetStatus($"Unable to index TAR recordings: {ex.Message}");
+                SetStatus($"Unable to read the recordings: {ex.Message}");
             }
             finally
             {
                 if (!cancellationToken.IsCancellationRequested)
+                {
                     RefreshButton.IsEnabled = true;
+                    UpdateSummary();
+                }
             }
         }
 
@@ -378,12 +379,21 @@ namespace dvmconsole
             view.Filter = FilterRecording;
             view.SortDescriptions.Add(new SortDescription(nameof(TarRecordingListItem.UtcStartSortKey), ListSortDirection.Descending));
             RecordingsView = view;
+            recordingCount = recordingItems.Count;
+            UpdateSummary();
         }
 
-        private bool HasVisibleRecordings()
+        /// <summary>
+        /// Shows how many recordings pass the filters, and whether any filter is set.
+        /// </summary>
+        private void UpdateSummary()
         {
-            ICollectionView view = RecordingsView;
-            return view != null && view.Cast<object>().Any();
+            CountTextBlock.Text = $"{RecordingsView?.Cast<object>().Count() ?? 0} of {recordingCount} recordings";
+            bool advanced = new[] { SystemFilter, ChannelFilter, TalkgroupFilter, SourceIdFilter, AliasFilter }.Any(text => !string.IsNullOrWhiteSpace(text)) ||
+                StartDateFilter.HasValue || EndDateFilter.HasValue;
+            AdvancedFilters.Header = advanced && !AdvancedFilters.IsExpanded ? "Advanced Filters (in use)" : "Advanced Filters";
+            ClearFiltersButton.IsEnabled = advanced || !string.IsNullOrWhiteSpace(SearchText) ||
+                SelectedDirectionFilter != "All" || SelectedProtocolFilter != "All" || SelectedEncryptionFilter != "All";
         }
 
         private void InitializeColumnVisibilityMenu()
@@ -490,11 +500,7 @@ namespace dvmconsole
             field = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
             RecordingsView?.Refresh();
-
-            if (!HasVisibleRecordings())
-                SetStatus("No TAR recordings match the current view.");
-            else
-                HideStatus();
+            UpdateSummary();
         }
 
         private void StopPlayback()
@@ -517,19 +523,11 @@ namespace dvmconsole
             playbackReader?.Dispose();
             playbackReader = null;
             currentPlaybackPath = string.Empty;
+            PlayButton.Content = "Play";
+            PlayButton.IsEnabled = RecordingsGrid.SelectedItem != null;
         }
 
-        private void SetStatus(string message)
-        {
-            StatusTextBlock.Text = message;
-            StatusTextBlock.Visibility = Visibility.Visible;
-        }
-
-        private void HideStatus()
-        {
-            StatusTextBlock.Text = string.Empty;
-            StatusTextBlock.Visibility = Visibility.Collapsed;
-        }
+        private void SetStatus(string message) => StatusTextBlock.Text = message ?? string.Empty;
 
         public event PropertyChangedEventHandler PropertyChanged;
     }

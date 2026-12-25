@@ -16,22 +16,20 @@ using System.Windows.Media;
 namespace dvmconsole
 {
     /// <summary>
-    /// Tracks the exact global and channel history rows for one received stream.
+    /// Tracks the exact call history row for one received stream.
     /// </summary>
     internal sealed class ReceivedCallHistory
     {
         private readonly uint streamId;
         private readonly CallEntry globalEntry;
-        private readonly CallEntry channelEntry;
         private bool ended;
         internal CallEntry GlobalEntry => globalEntry;
 
-        public ReceivedCallHistory(uint streamId, CallEntry globalEntry, CallEntry channelEntry)
+        public ReceivedCallHistory(uint streamId, CallEntry globalEntry)
         {
             this.streamId = streamId;
             this.globalEntry = globalEntry;
-            this.channelEntry = channelEntry;
-            globalEntry.StreamId = channelEntry.StreamId = streamId;
+            globalEntry.StreamId = streamId;
         }
 
         /// <summary>
@@ -44,7 +42,6 @@ namespace dvmconsole
                 return;
 
             UpdateEntry(globalEntry, sourceId, alias);
-            UpdateEntry(channelEntry, sourceId, alias);
         }
 
         public void UpdateEncryption(uint receivedStreamId, bool encrypted, ushort? keyId)
@@ -53,7 +50,7 @@ namespace dvmconsole
                 return;
 
             globalEntry.EncryptionKeyId = encrypted ? keyId : null;
-            channelEntry.EncryptionKeyId = encrypted ? keyId : null;
+            globalEntry.IsEncrypted |= encrypted;
         }
 
         /// <summary>Links a recording enabled after this call's initial history entry.</summary>
@@ -62,25 +59,26 @@ namespace dvmconsole
             if (ended || receivedStreamId != streamId || recording == null)
                 return;
 
-            globalEntry.Recording = channelEntry.Recording = recording;
+            globalEntry.Recording = recording;
         }
 
         public void SetActive(bool encrypted)
         {
             if (ended)
                 return;
-            globalEntry.ForegroundColor = channelEntry.ForegroundColor = Brushes.Black;
-            globalEntry.BackgroundColor = channelEntry.BackgroundColor = encrypted ? Brushes.Orange : Brushes.LightGreen;
+            globalEntry.ForegroundColor = Brushes.Black;
+            globalEntry.IsLive = true;
+            globalEntry.IsEncrypted |= encrypted;
+            globalEntry.BackgroundColor = encrypted ? Brushes.Orange : Brushes.LightGreen;
         }
 
         public void End(bool darkMode, bool endGlobal = true)
         {
             ended = true;
-            channelEntry.ForegroundColor = darkMode ? Brushes.White : Brushes.Black;
-            channelEntry.BackgroundColor = Brushes.Transparent;
             if (endGlobal)
             {
-                globalEntry.ForegroundColor = channelEntry.ForegroundColor;
+                globalEntry.IsLive = false;
+                globalEntry.ForegroundColor = darkMode ? Brushes.White : Brushes.Black;
                 globalEntry.BackgroundColor = Brushes.Transparent;
             }
         }

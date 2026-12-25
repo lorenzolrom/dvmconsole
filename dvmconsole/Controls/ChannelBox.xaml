@@ -26,70 +26,103 @@
             <!-- Volume Meter -->
             <local:VuMeterControl x:Name="VolumeMeter" HorizontalAlignment="Center" Width="260" Height="10" Grid.RowSpan="2" Grid.ColumnSpan="3" Margin="0,-56,0,0" Visibility="Collapsed" />
 
-            <!-- TAR Recording Indicator -->
             <!-- Main Info Section -->
             <StackPanel x:Name="InfoPanel" Grid.Column="1" HorizontalAlignment="Left" Width="147" Margin="22,5,0,4" Grid.ColumnSpan="2" Grid.Row="1">
-                <TextBlock x:Name="ChannelTextBlock" FontWeight="Bold" Foreground="White" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding ChannelName}">
-                    <TextBlock.Text>
-                        <MultiBinding StringFormat="{}{0} ({1})">
-                            <Binding Path="ChannelName" />
-                            <Binding Path="ChannelMode" />
-                        </MultiBinding>
-                    </TextBlock.Text>
-                </TextBlock>
-                <Grid x:Name="LastSrcIdPanel">
-                    <TextBlock x:Name="LastSrcIdTextBlock"
-                               Text="{Binding LastSrcId}"
-                               Foreground="Gold"
-                               FontSize="10"
-                               TextTrimming="CharacterEllipsis"
-                               ToolTip="{Binding LastSrcId}" />
-                    <!-- Takes the place of the last ID on small cards, which have no room for another line. -->
-                    <Viewbox x:Name="SmallEmergencyBox" StretchDirection="DownOnly" HorizontalAlignment="Left" Visibility="Collapsed">
-                        <TextBlock x:Name="SmallEmergencyTextBlock" FontSize="9" FontWeight="Bold" Foreground="White" />
-                    </Viewbox>
-                    <!-- Briefly covers the last ID to say why something did not happen. -->
-                    <TextBlock x:Name="StatusMessageTextBlock"
-                               FontSize="10"
-                               FontWeight="SemiBold"
-                               Foreground="White"
-                               Background="#FFB71C1C"
-                               Padding="3,0"
-                               TextTrimming="CharacterEllipsis"
-                               Visibility="Collapsed" />
-                </Grid>
-                <TextBlock x:Name="SystemTextBlock" Text="{Binding SystemName}" FontStyle="Italic" Foreground="Gold" FontSize="10" TextTrimming="CharacterEllipsis"/>
-                <!-- May reach under the patch icon, which only covers the lines above. -->
-                <StackPanel x:Name="BadgePanel" Orientation="Horizontal" Margin="0,0,-48,0">
-                    <TextBlock x:Name="EmergencyTextBlock" FontSize="10" FontWeight="Bold" Foreground="White" Margin="0,0,6,0" Visibility="Collapsed" />
-                    <TextBlock x:Name="TarTextBlock"
-                               Text="TAR"
-                               FontSize="10"
-                               FontWeight="SemiBold"
-                               Foreground="#D7B2FF"
-                               TextTrimming="CharacterEllipsis"
-                               Margin="0,0,6,0"
-                               Visibility="{Binding TarIndicatorVisibility}"
-                               ToolTip="{Binding TarIndicatorToolTip}" />
+                <DockPanel x:Name="NameLine" HorizontalAlignment="Left">
                     <Viewbox x:Name="KeyIndicator"
-                             Width="16"
+                             DockPanel.Dock="Right"
+                             Width="8"
                              Height="13"
-                             Margin="0,0,5,0"
+                             Margin="4,0,0,0"
+                             VerticalAlignment="Center"
                              Visibility="{Binding KeyIndicatorVisibility}">
-                        <Grid Width="32" Height="24" Background="Transparent" ToolTip="{Binding KeyIndicatorToolTip}">
-                            <Path Stroke="{Binding KeyIndicatorBrush}" StrokeThickness="3.6" StrokeLineJoin="Round"
-                                  Data="M13,10 A5.5,5.5 0 1 0 13,14 M13,10 H28 V14 H30 V19 H25 V15 H22 V19 H17 V14 H13 Z" />
-                        </Grid>
+                        <Canvas Width="12" Height="22" Background="Transparent" ToolTip="{Binding KeyIndicatorToolTip}">
+                            <Path Fill="{Binding KeyIndicatorBrush}" Opacity="{Binding KeyIndicatorOpacity}"
+                                  Data="F0 M6,0 A5.6,5.6 0 0 1 8,10.8 V12.5 L9.6,14 L8,15.5 L9.6,17 L8,18.5 V20 L6,22 L4.2,20.2 V10.8 A5.6,5.6 0 0 1 6,0 Z M6,2 A1.6,1.6 0 1 0 6,5.2 A1.6,1.6 0 1 0 6,2 Z" />
+                        </Canvas>
                     </Viewbox>
-                    <TextBlock x:Name="FneConnectionWarningTextBlock"
-                               Text="FNE"
-                               FontSize="10"
-                               FontWeight="SemiBold"
-                               Foreground="#FFFF5A5A"
-                               TextTrimming="CharacterEllipsis"
-                               Visibility="{Binding FneConnectionWarningVisibility}"
-                               ToolTip="{Binding FneConnectionWarningToolTip}" />
-                </StackPanel>
+                    <!-- An encrypted call is coming in: struck through when its key is missing and it is muted. -->
+                    <Viewbox x:Name="LockIndicator"
+                             DockPanel.Dock="Right"
+                             Width="12"
+                             Height="14"
+                             Margin="4,0,0,0"
+                             VerticalAlignment="Center"
+                             Visibility="{Binding LockIndicatorVisibility}">
+                        <Canvas Width="18" Height="21" Background="Transparent" ToolTip="{Binding LockIndicatorToolTip}">
+                            <Path Data="M4.5,10 V6.5 A4.5,4.5 0 0 1 13.5,6.5 V10" Stroke="{Binding LockIndicatorBrush}" StrokeThickness="2.4" />
+                            <Rectangle Canvas.Left="1.5" Canvas.Top="9.5" Width="15" Height="11" RadiusX="2" RadiusY="2" Fill="{Binding LockIndicatorBrush}" />
+                            <Line X1="1" Y1="2" X2="17.5" Y2="19.5" Stroke="Black" StrokeThickness="4" Visibility="{Binding LockIndicatorStrokeVisibility}" />
+                            <Line X1="1" Y1="2" X2="17.5" Y2="19.5" Stroke="{Binding LockIndicatorBrush}" StrokeThickness="2"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="{Binding LockIndicatorStrokeVisibility}" />
+                        </Canvas>
+                    </Viewbox>
+                    <TextBlock x:Name="ChannelTextBlock" FontWeight="Bold" Foreground="White" FontSize="12" TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding CardToolTip}" />
+                </DockPanel>
+                <DockPanel x:Name="IdLine">
+                    <!-- Tags share the ID line on small cards and the system line on the others. -->
+                    <StackPanel x:Name="SmallTagPanel" DockPanel.Dock="Right" Orientation="Horizontal" Margin="4,0,0,0" Visibility="Collapsed">
+                        <TextBlock x:Name="SmallTarTextBlock" Text="TAR" FontSize="9" FontWeight="SemiBold" Foreground="#D7B2FF" Margin="4,0,0,0"
+                                   VerticalAlignment="Center" ToolTip="{Binding TarIndicatorToolTip}" />
+                        <Button x:Name="SmallEncryptionButton" Click="SelectableEncryptionButton_Click" Margin="4,0,0,0" Focusable="False" Cursor="Hand"
+                                VerticalAlignment="Center" Visibility="{Binding SelectableEncryptionVisibility}" ToolTip="{Binding SelectableEncryptionToolTip}"
+                                AutomationProperties.AutomationId="SmallEncryptionButton" AutomationProperties.Name="{Binding SelectableEncryptionToolTip}">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="Pill" Width="17" Height="12" CornerRadius="6" BorderThickness="1"
+                                            Background="#24FFFFFF" BorderBrush="#B3FFFFFF">
+                                        <Canvas Width="8" Height="8">
+                                            <Ellipse x:Name="Ring" Canvas.Left="0.75" Canvas.Top="0.75" Width="6.5" Height="6.5" Stroke="White" StrokeThickness="1.4" />
+                                            <Line x:Name="Stroke" X1="0.5" Y1="7.5" X2="7.5" Y2="0.5" Stroke="#D9000000" StrokeThickness="1.2"
+                                                  Visibility="{Binding SelectableEncryptionStrokeVisibility}" />
+                                        </Canvas>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding SelectableEncryptionStrokeVisibility}" Value="Visible">
+                                            <Setter TargetName="Pill" Property="Background" Value="#FFC107" />
+                                            <Setter TargetName="Pill" Property="BorderBrush" Value="#40000000" />
+                                            <Setter TargetName="Ring" Property="Stroke" Value="#D9000000" />
+                                        </DataTrigger>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Pill" Property="BorderBrush" Value="White" />
+                                        </Trigger>
+                                        <Trigger Property="IsPressed" Value="True">
+                                            <Setter TargetName="Pill" Property="Opacity" Value="0.6" />
+                                        </Trigger>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter TargetName="Pill" Property="Opacity" Value="0.5" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                        <TextBlock Text="FNE" FontSize="9" FontWeight="SemiBold" Foreground="#FFFF5A5A" Margin="4,0,0,0" VerticalAlignment="Center"
+                                   Visibility="{Binding FneConnectionWarningVisibility}" ToolTip="{Binding FneConnectionWarningToolTip}" />
+                        <TextBlock x:Name="SmallModeTextBlock" Text="{Binding ChannelMode}" FontSize="9" FontWeight="SemiBold" Foreground="#D9FFFFFF"
+                                   Margin="4,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <Grid x:Name="LastSrcIdPanel">
+                        <TextBlock x:Name="LastSrcIdTextBlock" Foreground="Gold" FontSize="10" TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" ToolTip="{Binding CardToolTip}" />
+                        <!-- An emergency takes the whole line on small cards. -->
+                        <Viewbox x:Name="SmallEmergencyBox" StretchDirection="DownOnly" HorizontalAlignment="Left" Visibility="Collapsed">
+                            <TextBlock x:Name="SmallEmergencyTextBlock" FontSize="10" FontWeight="Heavy" Foreground="White" />
+                        </Viewbox>
+                    </Grid>
+                </DockPanel>
+                <DockPanel x:Name="SystemLine" HorizontalAlignment="Left">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <TextBlock x:Name="TarTextBlock" Text="TAR" FontSize="10" FontWeight="SemiBold" Foreground="#D7B2FF" Margin="6,0,0,0"
+                                   Visibility="{Binding TarIndicatorVisibility}" ToolTip="{Binding TarIndicatorToolTip}" />
+                        <TextBlock x:Name="FneConnectionWarningTextBlock" Text="FNE" FontSize="10" FontWeight="SemiBold" Foreground="#FFFF5A5A" Margin="6,0,0,0"
+                                   Visibility="{Binding FneConnectionWarningVisibility}" ToolTip="{Binding FneConnectionWarningToolTip}" />
+                    </StackPanel>
+                    <TextBlock x:Name="SystemTextBlock" FontStyle="Italic" Foreground="Gold" FontSize="10" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+                <TextBlock x:Name="EmergencyTextBlock" FontSize="10" FontWeight="Bold" Foreground="White" Visibility="Collapsed" />
+                <TextBlock x:Name="InactiveTextBlock" Text="TG not active on FNE" FontSize="10" FontWeight="SemiBold" Foreground="Orange" Visibility="Collapsed"
+                           ToolTip="The FNE does not list this talkgroup as active, so transmit is refused." />
             </StackPanel>
 
             <!-- Patch Membership Indicator -->
@@ -215,6 +248,14 @@
                     <Image Source="/dvmconsole;component/Assets/history_card.png" Width="32" Height="32" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" SnapsToDevicePixels="True" Margin="0"/>
                 </Button>
             </StackPanel>
+
+            <!-- Says for a moment why something did not happen, over the middle of the card. -->
+            <Border x:Name="StatusMessageBubble" Grid.RowSpan="4" Grid.ColumnSpan="3" Background="#CC000000" CornerRadius="12" Padding="10,4"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" Margin="4" Panel.ZIndex="10" Visibility="Collapsed">
+                <Viewbox StretchDirection="DownOnly" MaxHeight="18">
+                    <TextBlock x:Name="StatusMessageTextBlock" FontSize="12" FontWeight="Heavy" Foreground="White" />
+                </Viewbox>
+            </Border>
         </Grid>
     </Border>
 </UserControl>

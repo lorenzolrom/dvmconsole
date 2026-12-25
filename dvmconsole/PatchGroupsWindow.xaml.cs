@@ -91,7 +91,6 @@ namespace dvmconsole
             public Image PttIcon { get; set; }
             public Button PttButton { get; set; }
             public TextBlock PttText { get; set; }
-            public Image AlertToneIcon { get; set; }
             public Button AlertToneButton { get; set; }
             public TextBlock AlertToneText { get; set; }
             public Button EditButton { get; set; }
@@ -100,6 +99,8 @@ namespace dvmconsole
             public CheckBox OneWayToggle { get; set; }
             public CheckBox PatchEnabledToggle { get; set; }
             public TextBlock MemberOrderHint { get; set; }
+            public TextBlock SourceWarning { get; set; }
+            public Button MakeSourceButton { get; set; }
             public Border StatusBorder { get; set; }
             public TextBlock StatusText { get; set; }
             public ListBox TalkgroupListBox { get; set; }
@@ -130,7 +131,7 @@ namespace dvmconsole
         private static readonly BitmapImage TRANSMIT_IN_MSEL_ICON = new BitmapImage(new Uri("pack://application:,,,/dvmconsole;component/Assets/transmit_in_msel.png"));
         private static readonly BitmapImage MSEL_EDIT_OFF_ICON = new BitmapImage(new Uri("pack://application:,,,/dvmconsole;component/Assets/msel_inactive.png"));
         private static readonly BitmapImage MSEL_EDIT_ON_ICON = new BitmapImage(new Uri("pack://application:,,,/dvmconsole;component/Assets/msel_active.png"));
-        private static readonly BitmapImage ALERT_TONE_TARGET_ICON = new BitmapImage(new Uri("pack://application:,,,/dvmconsole;component/Assets/pageselect.png"));
+        private static readonly Geometry ALERT_TONE_ICON = Geometry.Parse("M9,2 L20,0 V15.5 A3.6,3 0 1 1 17.6,12.7 V4.6 L11.4,5.8 V18.5 A3.6,3 0 1 1 9,15.7 Z");
         private static readonly BitmapImage STATUS_RECEIVING_ICON = new BitmapImage(new Uri("pack://application:,,,/dvmconsole;component/Assets/ind_transmit_busy.png"));
         private static readonly BitmapImage STATUS_TRANSMITTING_ICON = new BitmapImage(new Uri("pack://application:,,,/dvmconsole;component/Assets/ind_transmit_select.png"));
         private static readonly BitmapImage STATUS_IDLE_ICON = new BitmapImage(new Uri("pack://application:,,,/dvmconsole;component/Assets/ind_transmit_callback_select.png"));
@@ -316,11 +317,12 @@ namespace dvmconsole
                 context.PttIcon = pttIcon;
                 context.PttText = pttText;
 
-                Image alertToneIcon = new Image
+                System.Windows.Shapes.Path alertToneIcon = new System.Windows.Shapes.Path
                 {
-                    Source = ALERT_TONE_TARGET_ICON,
-                    Width = 24,
-                    Height = 24,
+                    Data = ALERT_TONE_ICON,
+                    Width = 14,
+                    Height = 18,
+                    Stretch = Stretch.Uniform,
                     Margin = new Thickness(0, 0, 8, 0)
                 };
                 TextBlock alertToneText = new TextBlock
@@ -329,6 +331,7 @@ namespace dvmconsole
                     FontWeight = FontWeights.SemiBold,
                     Text = "Alert Tone"
                 };
+                alertToneIcon.SetBinding(System.Windows.Shapes.Shape.FillProperty, new System.Windows.Data.Binding(nameof(TextBlock.Foreground)) { Source = alertToneText });
                 Button alertToneButton = new Button
                 {
                     Content = new StackPanel
@@ -352,7 +355,6 @@ namespace dvmconsole
                 };
                 alertToneButton.Click += AlertToneTargetButton_Click;
                 context.AlertToneButton = alertToneButton;
-                context.AlertToneIcon = alertToneIcon;
                 context.AlertToneText = alertToneText;
 
                 Image editIcon = new Image
@@ -472,6 +474,30 @@ namespace dvmconsole
                 oneWayPanel.Children.Add(patchEnabledToggle);
                 oneWayPanel.Children.Add(oneWayToggle);
                 oneWayPanel.Children.Add(memberOrderHint);
+
+                context.SourceWarning = new TextBlock
+                {
+                    Margin = new Thickness(26, 0, 6, 6),
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = SOURCE_PROBLEM_BRUSH,
+                    Visibility = Visibility.Collapsed
+                };
+                oneWayPanel.Children.Add(context.SourceWarning);
+
+                context.MakeSourceButton = new Button
+                {
+                    Margin = new Thickness(26, 0, 6, 8),
+                    Padding = new Thickness(12, 0, 12, 0),
+                    Height = 28,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Background = ButtonIdleBackground,
+                    Foreground = InfoTextBrush,
+                    BorderBrush = GetAccentBrush(context),
+                    BorderThickness = new Thickness(1),
+                    Visibility = Visibility.Collapsed
+                };
+                context.MakeSourceButton.Click += (_, _) => UseNextMemberAsSource(context);
+                oneWayPanel.Children.Add(context.MakeSourceButton);
 
                 ListBox talkgroupListBox = new ListBox
                 {
@@ -958,8 +984,7 @@ namespace dvmconsole
             if (!context.IsOneWay)
                 return null;
             if (context.MissingSource != null)
-                return $"Nothing is being forwarded: member 1 (TG {context.MissingSource.Tgid} on {context.MissingSource.SystemName}) is not in this codeplug. " +
-                    "Remove it with Edit Members to use the next member as the source.";
+                return "Member 1, the source, is not in this codeplug, so nothing is forwarded.";
 
             ChannelIdentity source = context.Members.FirstOrDefault();
             if (source == null || MemberVisibleResolver == null || MemberVisibleResolver(new SettingsManager.PatchTalkgroupMember
@@ -968,7 +993,25 @@ namespace dvmconsole
                     Tgid = source.Tgid
                 }))
                 return null;
-            return $"Nothing is being forwarded: member 1 ({source.ChannelName}) is on a hidden tab. Show its tab to use it as the source.";
+            return "Member 1, the source, is on a hidden tab, so nothing is forwarded. Show its tab to use this patch.";
+        }
+
+        /// <summary>
+        /// Drops a missing member 1, so the next member becomes the source of the one-way patch.
+        /// </summary>
+        private void UseNextMemberAsSource(PatchTabContext context)
+        {
+            ChannelIdentity next = context.Members.FirstOrDefault();
+            if (context.MissingSource == null || next == null)
+                return;
+
+            Log.WriteLine($"Patch '{context.GroupName}': member 1 is not in this codeplug; the source is now {next.ChannelName}.");
+            context.MissingSource = null;
+            RebuildTalkgroupList(context);
+
+            // While members are being edited, Stop Editing saves this with the other changes.
+            if (!IsAnyGroupEditing)
+                PersistAllMemberships();
         }
 
         /// <summary>
@@ -1333,8 +1376,17 @@ namespace dvmconsole
             {
                 string sourceProblem = GetOneWaySourceProblem(context);
                 context.MemberOrderHint.Visibility = context.IsOneWay ? Visibility.Visible : Visibility.Collapsed;
-                context.MemberOrderHint.Text = sourceProblem ?? "Member Order: 1 = Source, 2+ = Destinations";
-                context.MemberOrderHint.Foreground = sourceProblem == null ? MutedTextBrush : SOURCE_PROBLEM_BRUSH;
+                context.MemberOrderHint.Foreground = MutedTextBrush;
+
+                context.SourceWarning.Text = sourceProblem == null ? string.Empty : "⚠ " + sourceProblem;
+                context.SourceWarning.Visibility = sourceProblem == null ? Visibility.Collapsed : Visibility.Visible;
+
+                ChannelIdentity next = context.IsOneWay && context.MissingSource != null ? context.Members.FirstOrDefault() : null;
+                context.MakeSourceButton.Visibility = next == null ? Visibility.Collapsed : Visibility.Visible;
+                context.MakeSourceButton.Content = $"Make {next?.ChannelName} the Source";
+                context.MakeSourceButton.ToolTip = $"Removes the missing member and forwards from {next?.ChannelName} to the others.";
+                context.MakeSourceButton.Background = ButtonIdleBackground;
+                context.MakeSourceButton.Foreground = InfoTextBrush;
             }
 
             if (context.OneWayToggle != null)

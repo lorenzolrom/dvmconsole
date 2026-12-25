@@ -17,18 +17,22 @@ Click a resource card to select or deselect it.
 Selected resources are monitored locally. If a receiving resource is deselected while active, local monitoring for that resource stops and the card RX state is cleared.
 
 When the same system/TG is placed on multiple tabs, every selected copy shows RX
-activity and has its own local call history. Matching copies share one audio
-stream, TAR recording, and Event History entry. Deselecting one copy does not
+activity. Matching copies share one audio stream, recording, and call history
+entry. Deselecting one copy does not
 interrupt another selected copy. Different modes and DMR timeslots are not copies
 of the same receive resource.
 
 Use **Select All/Unselect All** from the toolbar to quickly toggle selected resources.
 
+With no codeplug open, the window explains how to open one. You can drop the file anywhere on it.
+
 ---
 
 # Status Bar
 
-The bar at the bottom shows the open codeplug, encryption keys loaded, active patches, connected systems, and the PTT key. Amber means something is missing. Messages that need attention, such as a missing microphone, appear on the left and stay until you click them.
+The bar at the bottom shows the open codeplug, encryption keys loaded, active patches, connected systems, and the PTT key. Amber means something is missing.
+
+A red banner above it warns about a missing microphone or speaker, or a codeplug that could not be loaded. It stays until you dismiss it or the problem is fixed.
 
 ---
 
@@ -38,18 +42,21 @@ The bar at the bottom shows the open codeplug, encryption keys loaded, active pa
 | --- | --- |
 | Esc | Release all PTT, including group PTT |
 | Ctrl+1 to Ctrl+9 | Go to a tab |
-| Ctrl+A | Select or unselect all resources on the tab |
-| Ctrl+G | Groups |
-| Ctrl+H | Event History |
-| Ctrl+K | Encryption key information |
-| Ctrl+L | Debug logs |
+| Ctrl+, | Settings |
+| Ctrl+G | Groups & Patches |
+| Ctrl+L | Console log |
 | Ctrl+O | Open a codeplug |
-| Ctrl+P | Page a subscriber |
 | Ctrl+R | Reload the codeplug |
 | Ctrl+T | Toneboard |
-| F1 | Documentation |
+| Ctrl+Y | Call history |
+| Ctrl+Shift+A | Select all resources on the tab |
+| Ctrl+Shift+D | Deselect all resources on the tab |
+| Ctrl+Shift+K | Lock or unlock the layout |
+| Ctrl+Shift+P | Page a radio |
+| Ctrl+Shift+Y | Recordings |
+| F1 | Help |
 
-These work while the console window is in front. The PTT keys work from any application, but not together with Ctrl, Alt or the Windows key, so another program's shortcuts cannot transmit.
+These work while the console window is in front. The PTT keys work from any application unless you turn that off in **DVM Console > PTT Keys**, but not together with Ctrl, Alt or the Windows key, so another program's shortcuts cannot transmit.
 
 ---
 
@@ -59,7 +66,7 @@ Resource card size is defined in the codeplug with `card_size`.
 
 Supported sizes:
 
-- `small`: compact status/PTT card. Alert tone select, channel marker, and call history buttons are hidden.
+- `small`: compact status/PTT card. The name has the top line to itself; small tags show recording, encryption, FNE, and mode. Alert tone select, channel marker, and call history buttons are hidden.
 - `normal`: default card size.
 - `large`: larger card with larger text and controls.
 
@@ -71,17 +78,15 @@ If `card_size` is omitted, the console uses `normal`.
 
 Use a resource card PTT button to transmit on that resource.
 
-The console supports normal press-and-hold PTT and toggle PTT mode.
-
-Toggle PTT mode is controlled by:
+Hold PTT to transmit. To click once to start and again to stop, turn on:
 
 ```
-Radio > Toggle Push To Talk Mode
+Radio > Latch PTT
 ```
 
-Toggle PTT is off by default. If changed, the preference is saved.
+It is off by default, and saved.
 
-If the console cannot transmit, it plays a low tone and shows the reason on the card for three seconds. Hover over it for the full message. If the FNE rejects a call, the console stops transmitting at once and shows it the same way.
+If the console cannot transmit, it plays a low tone and shows the reason in a bubble on the card for a few seconds. Hover over it for the full message. If the FNE rejects a call, the console stops transmitting at once and shows it the same way.
 
 ---
 
@@ -93,7 +98,9 @@ Click it to toggle that resource between protected and clear console transmit. T
 
 If the resource does not show the button, transmit protection is fixed by the codeplug.
 
-A key on the card means the codeplug gives the resource an encryption key: green when the key is loaded, red when a selected resource needs it and it is not loaded, and gray otherwise. Hover over it for the key ID.
+During an encrypted call, a lock appears beside the resource name: yellow when the console has the key, and red with a slash when it does not. Hover over it for the algorithm.
+
+A key beside the name means the codeplug gives the resource an encryption key: green when the key is loaded, red when a selected resource needs it and it is not loaded, and gray otherwise. Hover over it for the key ID.
 
 ---
 
@@ -103,9 +110,9 @@ Global PTT keys the current primary selected channel.
 
 If no green primary channel is selected, global PTT does nothing. This applies to the toolbar, keyboard, and GPIO PTT 1; old all-channel settings are ignored. Use an explicit multi-select or patch group when you need to transmit to multiple resources.
 
-## PTT Keybinds
+## PTT Keys
 
-Open **Radio > PTT Keybinds** to configure five single-key shortcuts:
+Open **DVM Console > PTT Keys** to configure five single-key shortcuts:
 
 - **1 / Green:** the existing Ctrl + left-click primary-resource selection.
 - **2 / Blue, 3 / Amber, 4 / Violet, 5 / Cyan:** one fixed codeplug resource per shortcut.
@@ -116,7 +123,9 @@ Each shortcut needs a unique key, and each resource can have only one fixed bind
 
 Bindings honor the existing hold/toggle PTT setting, resource selection, RX-only restrictions, and transmit timeout. Grey/off resources are not keyed automatically. Releasing one key or mouse input does not end a call still held by another input. Changing the primary selection while a key is held does not change the targets of that press.
 
-Use **Click to edit** beside a fixed slot, then click the desired resource card on the console. The editor returns with that resource assigned; tabs can be switched while picking. The pick does not enable the card, transmit, or change the green selection. **Esc** cancels the pick and keeps the previous assignment.
+Use **Click to edit** beside a fixed slot, then click the desired resource card on the console. The editor returns with that resource assigned; tabs can be switched while picking. The pick does not enable the card, transmit, or change the green selection. A banner shows which key you are choosing for. **Esc** or **Cancel** ends the pick and keeps the previous assignment.
+
+Turn off **PTT keys work while the console is in the background** if the keys should only work while a console window is in front.
 
 Keyboard PTT is suspended throughout editing and resource picking. Use **Set Key** to capture a key, **Esc** to cancel capture, **Clear** to disable a slot, and **Save** to apply. Cancelling the editor discards unsaved changes. Existing global shortcuts remain in slot 1 without a settings migration.
 
@@ -136,7 +145,7 @@ The tail affects the real transmit path, not only the UI.
 
 When a user tries to transmit or use a talkgroup, the console checks the active talkgroup rules received from the connected FNE.
 
-If the talkgroup is unavailable on that FNE, the action is blocked and the card shows why.
+A card shows **TG not active on FNE** when its connected FNE does not list the talkgroup. Transmitting on it is blocked.
 
 This validation is per system and applies to P25, DMR, NXDN, and analog resources. DMR checks the 24-bit RID/TGID and timeslot, and blocks non-clear algorithms while encrypted DMR is unavailable. NXDN checks the 16-bit RID/TGID, RAN, and required encryption key. Analog checks the 24-bit RID/TGID and optional voice-inversion code; it does not request an FNE encryption key.
 
@@ -158,7 +167,19 @@ FNE's own ACL enforcement remains authoritative.
 
 When selected resources receive traffic, the card shows RX activity and source information.
 
-Tabs show an audio activity icon when a resource on that tab is receiving. Long tab names are trimmed so the activity icon remains visible.
+Tabs show a speaker icon when a resource on that tab is receiving or transmitting. Long tab names are trimmed so the activity icon remains visible.
+
+---
+
+# Call History
+
+**View > Call History** lists the last 500 calls, pages, and console events, newest first. A card's history button opens the same list for that channel only; **Show All** returns to every call.
+
+- A green dot marks a call in progress, and a lock marks an encrypted call.
+- A bell marks a page.
+- Double-click a recorded call to play it on this computer.
+
+**View > Dock Call History in Main Window** keeps the list at the bottom of the main window.
 
 ---
 
@@ -170,7 +191,7 @@ When a radio keys up on a P25 talkgroup in emergency mode:
 - The card's tab flashes red with a warning sign. **More** flashes for a hidden zone.
 - An alarm beeps twice a second on this computer. It is never transmitted, patched, or recorded.
 - **Clear Emergency**, the stop sign at the end of the toolbar, flashes red. Its tooltip counts the talkgroups with an emergency.
-- **Event History** records the talkgroup and the caller.
+- **Call History** records the talkgroup and the caller.
 
 This works whether or not the card is selected, but you only hear the call on a selected card. The alarm continues after the call ends, until you click **Clear Emergency** or choose **Radio > Clear All Emergencies**. Clearing only affects this console: it sends nothing to the radio or to other consoles. If the radio keys up again and is still in emergency mode, the alarm starts again.
 
@@ -181,7 +202,7 @@ DMR, NXDN, and analog emergencies are not detected.
 # Receiving Pages
 
 P25 pages addressed to the receiving system's configured Console RID play a local
-alert three times and appear in **Event History**, even when no resources are selected.
+alert three times and appear in **Call History**, even when no resources are selected.
 The row shows the time, system name in the Channel column, and the sender's RID
 and alias. Other fields stay blank. Its solid blue highlight clears after about
 60 seconds; the entry remains in history. Pages arriving while the alert is
@@ -191,10 +212,18 @@ sound and clear that row's highlight; other rows keep their highlights. A page
 received after playback ends starts a new alert, which older rows cannot silence.
 
 This is automatic for each configured system. The alert is not transmitted or
-recorded by TAR. Use **Radio > Page Subscriber** on another Console to send
+recorded by TAR. Use **Radio > Page Radio** on another Console to send
 a page to that system's Console RID.
 
-When you page a radio, Event History and the status bar show whether it answered. The console waits 30 seconds and plays a short sound when the radio acknowledges. No answer can mean the radio is off, out of range, or does not support acknowledgements.
+---
+
+# Radio Commands
+
+**Radio > Page Radio**, **Radio Check**, **Inhibit Radio**, and **Uninhibit Radio** open one window. Choose the command and system, enter the radio's ID, and send. The window stays open and lists recent commands with their results. These commands work on P25 systems.
+
+**Inhibit** disables a radio over the air until it is uninhibited, so the console asks before sending it.
+
+When you page a radio, the window and Call History show whether it answered. The console waits 30 seconds and plays a short sound when the radio acknowledges. No answer can mean the radio is off, out of range, or does not support acknowledgements.
 
 Choose a specific system to send only through that FNE connection. **All Systems**
 explicitly sends the page to the entered RID through every configured system,
@@ -205,13 +234,13 @@ check, inhibit, and uninhibit remain single-system commands.
 Received pages are labeled with the system connection that delivered them, not
 every system sharing the Console RID. Linked FNEs may forward a page onto more
 than one connection, in which case each receiving system can show its own alert.
-The debug log records the system and peer details for sent and received pages.
+The console log records the system and peer details for sent and received pages.
 
 ---
 
 # Hidden Zone Tabs
 
-Use **View > Tab Manager** to choose which codeplug zones appear across the top of the main console.
+Use **View > Manage Tabs** to choose which codeplug zones appear across the top of the main console, and in what order. You can also right-click a tab and choose **Hide Zone**.
 
 Hidden zones are removed from the main tab strip and collected behind a **More** tab. The **More** tab lists hidden zones using their configured tab colors. Click a hidden zone in **More** to show that zone again.
 
@@ -231,7 +260,7 @@ Saved layout, audio routing, TAR configuration, tone presets, and other per-reso
 
 Codeplug-defined web stream chips appear on the zone tab where they are configured.
 
-Click a stream chip to start or stop playback. Streams load in the off state unless **Restore Selected Channels On Startup** is enabled and the stream was active at shutdown.
+Click a stream chip to start or stop playback. Streams load in the off state unless **Restore selected channels** is enabled and the stream was active at shutdown.
 
 Stream chips use a compact volume slider. User volume changes are saved by stream name, and the chip turns green when audio is detected.
 
@@ -252,7 +281,7 @@ The reset tab layout action also moves web stream chips on the active tab and sa
 Controlled by:
 
 ```
-Radio > Restore Selected Channels On Startup
+DVM Console > Settings > General > Restore selected channels
 ```
 
 When enabled:

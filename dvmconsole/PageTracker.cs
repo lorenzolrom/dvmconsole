@@ -24,9 +24,13 @@ namespace dvmconsole
         public string RadioName { get; init; }
         public DateTime SentUtc { get; init; }
         /// <summary>
-        /// Event History row that shows the result.
+        /// Call history row that shows the result.
         /// </summary>
         public CallEntry HistoryEntry { get; set; }
+        /// <summary>
+        /// The page in the list of recent commands.
+        /// </summary>
+        public SubscriberCommandEntry CommandEntry { get; set; }
     }
 
     /// <summary>

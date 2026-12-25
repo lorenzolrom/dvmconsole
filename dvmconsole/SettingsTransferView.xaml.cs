@@ -14,6 +14,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 
 using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
@@ -22,13 +23,15 @@ using SaveFileDialog = Microsoft.Win32.SaveFileDialog;
 namespace dvmconsole
 {
     /// <summary>
-    /// Interaction logic for SettingsTransferWindow.xaml
+    /// Interaction logic for SettingsTransferView.xaml
     /// </summary>
-    public partial class SettingsTransferWindow : Window
+    public partial class SettingsTransferView : UserControl
     {
         public sealed class SettingsTransferCategoryItem : INotifyPropertyChanged
         {
             private bool isSelected = true;
+
+            private bool isAvailable = true;
 
             public string Id { get; init; } = string.Empty;
             public string DisplayName { get; init; } = string.Empty;
@@ -44,6 +47,19 @@ namespace dvmconsole
 
                     isSelected = value;
                     PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
+                }
+            }
+
+            /// <summary>
+            /// False while importing a file that does not hold this category.
+            /// </summary>
+            public bool IsAvailable
+            {
+                get => isAvailable;
+                set
+                {
+                    isAvailable = value;
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsAvailable)));
                 }
             }
 
@@ -79,21 +95,30 @@ namespace dvmconsole
             ? "Leave this unchecked for a full profile transfer. Enable it to export/import only resource-scoped settings for the checked zone tabs."
             : "Load a codeplug before opening this window to limit a transfer to specific zone tabs.";
 
+        /// <summary>
+        /// Raised after settings were imported.
+        /// </summary>
+        public event EventHandler Imported;
+
         private readonly SettingsManager settingsManager;
         private readonly Func<Task> importedCallback;
+        private readonly Action resetAll;
+        private string importFilePath;
         private readonly Func<IEnumerable<string>, SettingsManager.SettingsTransferScope> zoneScopeFactory;
 
-        public SettingsTransferWindow(
+        public SettingsTransferView(
             SettingsManager settingsManager,
             Func<Task> importedCallback,
             IEnumerable<string> zoneNames = null,
-            Func<IEnumerable<string>, SettingsManager.SettingsTransferScope> zoneScopeFactory = null)
+            Func<IEnumerable<string>, SettingsManager.SettingsTransferScope> zoneScopeFactory = null,
+            Action resetAll = null)
         {
             InitializeComponent();
 
             this.settingsManager = settingsManager;
             this.importedCallback = importedCallback;
             this.zoneScopeFactory = zoneScopeFactory;
+            this.resetAll = resetAll;
 
             CategoryItems = new ObservableCollection<SettingsTransferCategoryItem>(
                 SettingsManager.GetSettingsTransferCategories()
@@ -116,6 +141,7 @@ namespace dvmconsole
                 }));
 
             DataContext = this;
+            ShowImportFile(null);
         }
 
         private void SelectAll_Click(object sender, RoutedEventArgs e)
@@ -157,7 +183,7 @@ namespace dvmconsole
                 OverwritePrompt = true
             };
 
-            if (dialog.ShowDialog(this) != true)
+            if (dialog.ShowDialog(Window.GetWindow(this)) != true)
                 return;
 
             try
@@ -185,17 +211,6 @@ namespace dvmconsole
                 return;
             }
 
-            OpenFileDialog dialog = new OpenFileDialog
-            {
-                Title = "Import Settings",
-                Filter = "dvmconsole Settings (*.json)|*.json|All Files (*.*)|*.*",
-                DefaultExt = ".json",
-                CheckFileExists = true
-            };
-
-            if (dialog.ShowDialog(this) != true)
-                return;
-
             MessageBoxResult confirm = MessageBox.Show(
                 "Importing settings will overwrite the selected categories in this console profile. Continue?",
                 "Import Settings",
@@ -208,12 +223,14 @@ namespace dvmconsole
             {
                 IsEnabled = false;
                 SettingsManager.SettingsTransferScope zoneScope = GetSelectedZoneScope();
-                List<string> importedCategories = settingsManager.ImportSettingsTransfer(dialog.FileName, selectedCategories, zoneScope);
+                List<string> importedCategories = settingsManager.ImportSettingsTransfer(importFilePath, selectedCategories, zoneScope);
                 if (importedCallback != null)
                     await importedCallback();
+                Imported?.Invoke(this, EventArgs.Empty);
                 string scopeText = zoneScope?.HasScope == true
                     ? $" scoped to {zoneScope.ZoneNames.Count} zone tab(s)"
                     : string.Empty;
+                ShowImportFile(null);
                 ShowStatus($"Imported{scopeText}: {string.Join(", ", importedCategories)}");
             }
             catch (Exception ex)
@@ -224,12 +241,58 @@ namespace dvmconsole
             finally { IsEnabled = true; }
         }
 
-        private void Close_Click(object sender, RoutedEventArgs e)
+        private void ChooseImportFile_Click(object sender, RoutedEventArgs e)
         {
-            Close();
+            OpenFileDialog dialog = new OpenFileDialog
+            {
+                Title = "Import Settings",
+                Filter = "dvmconsole Settings (*.json)|*.json|All Files (*.*)|*.*",
+                DefaultExt = ".json",
+                CheckFileExists = true
+            };
+            if (dialog.ShowDialog(Window.GetWindow(this)) == true)
+                ShowImportFile(dialog.FileName);
         }
 
-        private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+        private void CancelImport_Click(object sender, RoutedEventArgs e) => ShowImportFile(null);
+
+        private void ResetAll_Click(object sender, RoutedEventArgs e) => resetAll?.Invoke();
+
+        /// <summary>
+        /// Offers the categories a chosen file holds, or every category for export when there is no file.
+        /// </summary>
+        private void ShowImportFile(string filePath)
+        {
+            List<string> held = null;
+            HideStatus();
+            if (filePath != null)
+            {
+                try
+                {
+                    held = SettingsManager.ReadSettingsTransferCategories(filePath);
+                }
+                catch (Exception ex)
+                {
+                    Log.WriteWarning($"Settings file not imported: {ex.Message}");
+                    ShowError("That file was not imported: it contains no console settings. Your current settings are unchanged.");
+                    filePath = null;
+                }
+            }
+
+            importFilePath = filePath;
+            foreach (SettingsTransferCategoryItem item in CategoryItems)
+            {
+                item.IsAvailable = held?.Contains(item.Id, StringComparer.OrdinalIgnoreCase) ?? true;
+                item.IsSelected = item.IsAvailable;
+            }
+            IntroTextBlock.Text = filePath == null
+                ? "Choose what to export, or import a settings file and choose what to take from it. Settings outside the chosen categories are left as they are."
+                : $"Importing {System.IO.Path.GetFileName(filePath)}: choose the categories to replace.";
+            ResetButton.Visibility = ExportButton.Visibility = ImportButton.Visibility = filePath == null ? Visibility.Visible : Visibility.Collapsed;
+            CancelImportButton.Visibility = ImportSelectedButton.Visibility = filePath == null ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private void View_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.A)
             {
@@ -242,7 +305,7 @@ namespace dvmconsole
         private List<string> GetSelectedCategoryIds()
         {
             return CategoryItems
-                .Where(item => item.IsSelected)
+                .Where(item => item.IsSelected && item.IsAvailable)
                 .Select(item => item.Id)
                 .Where(id => !string.IsNullOrWhiteSpace(id))
                 .ToList();
@@ -251,7 +314,7 @@ namespace dvmconsole
         private void SetAllCategoriesSelected(bool selected)
         {
             foreach (SettingsTransferCategoryItem item in CategoryItems)
-                item.IsSelected = selected;
+                item.IsSelected = selected && item.IsAvailable;
 
             HideStatus();
         }

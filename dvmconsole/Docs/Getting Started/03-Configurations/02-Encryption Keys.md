@@ -97,13 +97,13 @@ Analog voice inversion can use the same button, but it is not encryption and doe
 
 P25 and NXDN receive use the incoming algorithm and key ID, not the channel's configured transmit key or button state. A matching key anywhere in the unlocked EKC can be used; downloaded keys are shared between resources on the same FNE system only. Local keys take precedence. Without a usable matching key, encrypted audio is muted rather than played as noise. This does not enable DMR encryption or change analog inversion.
 
-The **ENC KID** column in Event History and channel Call History shows the on-air key ID in hexadecimal, including late-entry updates. Clear calls and non-call events leave it blank. This works without TAR recording enabled.
+The **ENC KID** column in Call History shows the on-air key ID in hexadecimal, including late-entry updates. Clear calls and non-call events leave it blank. This works without TAR recording enabled.
 
 ---
 
 # FNE Key Requests
 
-When **Restore Selected Channels On Startup** is enabled, selected encrypted channels may need to request keys after startup.
+When **Restore selected channels** is enabled, selected encrypted channels may need to request keys after startup.
 
 The console waits for the relevant FNE connection to complete before sending startup key requests. It then waits a short post-connect delay and spaces multiple key requests apart so the FNE is not flooded.
 
@@ -119,9 +119,9 @@ When the FNE enables encrypted key responses (`kmfEncKeyRequest`), configure the
 
 ---
 
-# Key Status
+# Encryption Keys Window
 
-Use the key status toolbar button to inspect loaded or received key state for configured encrypted resources.
+Open **Network > Encryption Keys**, or use the toolbar button, to see each key the codeplug uses, whether it is loaded, and where it came from. **Request** asks the FNE for that key and shows its progress in the row.
 
 If an encrypted channel does not decrypt correctly:
 

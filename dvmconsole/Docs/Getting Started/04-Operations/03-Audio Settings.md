@@ -3,12 +3,12 @@
 Open Audio Settings from:
 
 ```
-Radio > Audio Settings
+DVM Console > Audio Settings
 ```
 
 Audio Settings controls microphone input and local speaker output routing.
 
-The device backend selector changes which Windows audio devices are listed (WASAPI or MME). Device lists load asynchronously; Save remains disabled until loading finishes. Changing the list backend does not apply a new route until you save.
+The device backend selector changes which Windows audio devices are listed (WASAPI or MME). Device lists load asynchronously; Save remains disabled until loading finishes. Changing the list backend does not apply a new route until you save. **Refresh Devices** looks for microphones and speakers again.
 
 ---
 
@@ -96,12 +96,12 @@ Per-resource routing identifies channels by system and talkgroup. Copies of the 
 
 ---
 
-# Mute RX Audio While Transmitting
+# Mute Receive While Transmitting
 
 This setting is in the Radio menu, not the Audio Settings window:
 
 ```
-Radio > Mute RX Audio While Transmitting
+Radio > Mute Receive While Transmitting
 ```
 
 When enabled, local RX speaker playback is suppressed while the console is transmitting.

@@ -96,7 +96,7 @@ namespace dvmconsole
             new(TransmitGroup, ConsoleGpioTrigger.DtmfTx, "DTMF TX", "A transmitted DTMF preset."),
             new(ReceiveGroup, ConsoleGpioTrigger.Rx, "Any RX", "A live incoming channel call."),
             new(ReceiveGroup, ConsoleGpioTrigger.RxSecure, "Secure RX", "A live incoming call using digital encryption."),
-            new(ReceiveGroup, ConsoleGpioTrigger.PageReceived, "Page Received", "An incoming page is still unacknowledged in Event History."),
+            new(ReceiveGroup, ConsoleGpioTrigger.PageReceived, "Page Received", "An incoming page is still unacknowledged in Call History."),
             new(SystemGroup, ConsoleGpioTrigger.TransmitError, "Transmit Error", "On for 3 seconds when the Console refuses to transmit and shows why."),
             new(SystemGroup, ConsoleGpioTrigger.PttDenied, "PTT Denied Without Popup", "A one-second pulse when PTT is blocked without a popup."),
             new(SystemGroup, ConsoleGpioTrigger.FneDisconnected, "FNE Disconnected", "On while any configured FNE is stopped or disconnected."),
@@ -218,7 +218,7 @@ namespace dvmconsole
                 }
                 if (input.Action == ConsoleGpioInputAction.SendPage)
                     foreach (Codeplug.System system in targets)
-                        if (!DigitalPageWindow.TryValidateRequest(system, input.DestinationRid, out _, out _, out string error))
+                        if (!SubscriberCommandLog.TryValidateRequest(system, input.DestinationRid, out _, out _, out string error))
                         {
                             StatusText.Text = $"{input.Label}: {error}";
                             return;

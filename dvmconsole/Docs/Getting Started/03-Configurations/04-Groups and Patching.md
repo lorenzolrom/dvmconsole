@@ -1,11 +1,11 @@
 # Groups and Patching
 
-Patch groups and multi-select groups are managed from the Groups window.
+Patch groups and multi-select groups are managed from the Groups & Patches window.
 
 Open it from:
 
 ```
-Radio > Groups
+Radio > Groups & Patches
 ```
 
 Groups are defined in the codeplug. You assign members in the app.
@@ -47,7 +47,7 @@ Patch members are always sticky across restart.
 Patch active state only restores on startup when:
 
 ```
-Radio > Retain Patch State on Startup
+DVM Console > Settings > General > Restore enabled patches
 ```
 
 is enabled.
@@ -84,7 +84,7 @@ Members 2+ = Destinations
 
 If the wrong member is acting as the source, remove and re-add members in the desired order.
 
-Only member 1 is ever the source. If it is on a hidden tab, or the open codeplug does not have it, the patch forwards nothing until it is back or you remove it. The Groups window says why.
+Only member 1 is ever the source. If it is on a hidden tab, or the open codeplug does not have it, the patch forwards nothing until it is back or you choose another source. The window says why. If the codeplug does not have member 1, the **Make ... the Source** button removes it and makes the next member the source.
 
 ---
 
@@ -104,7 +104,7 @@ Use multi-select when you want to key several resources together from the consol
 
 To edit a group:
 
-1. Open **Radio > Groups**.
+1. Open **Radio > Groups & Patches**.
 2. Select a patch or multi-select group tab.
 3. Click **Edit Members**.
 4. Drag resources from the main console into the group member list.
@@ -153,7 +153,7 @@ If a resource belongs to both a patch and a multi-select group, the multi-select
 | Item | Persists by default | Notes |
 | --- | --- | --- |
 | Patch members | Yes | Always sticky |
-| Patch enabled state | No | Only sticky when Retain Patch State on Startup is enabled |
+| Patch enabled state | No | Only sticky when Restore enabled patches is enabled |
 | Multi-select members | Yes | Managed from the Groups window |
 | Edit mode | No | Clears when editing stops or the Groups window closes |
 

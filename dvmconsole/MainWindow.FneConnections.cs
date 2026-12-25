@@ -26,7 +26,15 @@ namespace dvmconsole
         public bool IsStarted { get; init; }
         public bool CanSyncAliases { get; init; }
         public string AliasStatus { get; init; } = string.Empty;
-        public string StatusText => IsConnected ? "Connected" : "Disconnected";
+        public string Address { get; init; } = string.Empty;
+        public uint PeerId { get; init; }
+        public string Rid { get; init; } = string.Empty;
+        public bool IsEncrypted { get; init; }
+        /// <summary>
+        /// Flag indicating the codeplug asks for this system's radio aliases.
+        /// </summary>
+        public bool SyncsAliases { get; init; }
+        public string StatusText { get; init; } = "Disconnected";
     }
 
     public partial class MainWindow
@@ -162,7 +170,7 @@ namespace dvmconsole
                 Log.StackTrace(ex, false);
                 if (showError && IsCurrentFneConnectionOperation(entry, version))
                 {
-                    MessageBox.Show($"Unable to {operation.ToString().ToLowerInvariant()} FNE system '{entry.SystemName}'. {ex.Message}", "FNE Connection Manager", MessageBoxButton.OK, MessageBoxImage.Error);
+                    MessageBox.Show($"Unable to {operation.ToString().ToLowerInvariant()} FNE system '{entry.SystemName}'. {ex.Message}", "FNE Connections", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
                 else if (!showError && IsCurrentFneConnectionOperation(entry, version))
                 {
@@ -526,7 +534,7 @@ namespace dvmconsole
             }
         }
 
-        private bool IsFneSystemConnected(string systemName)
+        internal bool IsFneSystemConnected(string systemName)
         {
             if (string.IsNullOrWhiteSpace(systemName))
                 return false;
@@ -714,7 +722,28 @@ namespace dvmconsole
                 IsBusy = entry.IsBusy,
                 IsStarted = entry.Peer?.IsStarted == true,
                 CanSyncAliases = entry.SystemConfig.SyncRadioAliases && entry.IsConnected && !entry.IsBusy && entry.AliasSyncCancellation == null,
-                AliasStatus = entry.AliasStatus
+                AliasStatus = !string.IsNullOrEmpty(entry.AliasStatus) ? entry.AliasStatus :
+                    entry.SystemConfig.SyncRadioAliases ? "Not synced" : "Local aliases",
+                Address = $"{entry.SystemConfig.Address}:{entry.SystemConfig.Port}",
+                PeerId = entry.SystemConfig.PeerId,
+                Rid = entry.SystemConfig.Rid,
+                IsEncrypted = entry.SystemConfig.Encrypted,
+                SyncsAliases = entry.SystemConfig.SyncRadioAliases,
+                StatusText = DescribeState(entry)
+            };
+        }
+
+        private static string DescribeState(FneConnectionEntry entry)
+        {
+            if (entry.IsConnected)
+                return "Connected";
+            if (entry.Peer?.IsStarted != true)
+                return "Disconnected";
+            return entry.Peer.peer?.Information?.State switch
+            {
+                ConnectionState.WAITING_AUTHORISATION => "Authenticating...",
+                ConnectionState.WAITING_CONFIG => "Configuring...",
+                _ => "Connecting..."
             };
         }
     }

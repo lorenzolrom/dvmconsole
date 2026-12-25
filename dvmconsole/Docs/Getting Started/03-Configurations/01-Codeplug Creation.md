@@ -196,7 +196,7 @@ Use the final stream URL if an endpoint redirects to a server that requires auth
 
 Web stream chips start disabled after console load. Click the chip to start or stop local playback.
 
-If **Restore Selected Channels On Startup** is enabled, active web streams are saved on shutdown and restarted on the next console launch.
+If **Restore selected channels** is enabled, active web streams are saved on shutdown and restarted on the next console launch.
 
 Basic Auth credentials are stored in the codeplug file. Protect the file if protected stream credentials are configured.
 
@@ -229,7 +229,7 @@ Fields:
 
 Group memberships are assigned in the Groups window, not in the codeplug.
 
-Patch group members persist across restart. Patch active state is separate and only persists when **Radio > Retain Patch State on Startup** is enabled.
+Patch group members persist across restart. Patch active state is separate and only persists when **DVM Console > Settings > General > Restore enabled patches** is enabled.
 
 Legacy `patchGroups` entries are treated as patch groups for compatibility.
 

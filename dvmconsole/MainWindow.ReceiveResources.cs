@@ -81,7 +81,7 @@ namespace dvmconsole
             patchManager.HandleAudio(systemName, channel.DstId, streamId, sourceId, pcm);
         }
 
-        /// <summary>One event-history row per call, with a local history row on every copy.</summary>
+        /// <summary>One call history row per call, shared by every copy of the card.</summary>
         private ReceivedCallHistory CreateReceiveHistory(ChannelBox channel, uint streamId, uint sourceId,
             string alias, DateTime time, Task<TarRecordingMetadata> recording)
         {
@@ -92,11 +92,10 @@ namespace dvmconsole
                 .Select(other => other.RxHistory?.GlobalEntry).FirstOrDefault(entry => entry != null);
             string name = channel.ConfiguredChannel.Name;
             int destination = int.Parse(channel.DstId);
-            string timestamp = time.ToString("HH:mm:ss");
+            string timestamp = time.ToString(CallHistoryWindow.TIMESTAMP_FORMAT);
             global ??= callHistoryWindow.AddCall(name, (int)sourceId, destination, alias, timestamp, recording);
             global.Recording ??= recording;
-            return new ReceivedCallHistory(streamId, global,
-                channel.AddCall(name, (int)sourceId, destination, alias, timestamp, recording));
+            return new ReceivedCallHistory(streamId, global);
         }
     }
 }

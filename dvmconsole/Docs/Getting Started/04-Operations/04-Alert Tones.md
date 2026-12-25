@@ -8,7 +8,7 @@ Alert tones provide paging, alerts, and channel hold tones.
 
 # Sending Alert Tones
 
-The toolbar's **Alert Tone 1** to **6** buttons are yours to set. Open **Tones > Manage Custom Alert Tones**, pick a number in a tone's **Toolbar** column and click **Save**. A number without a tone has no button, and a tone is on one button at most. Point at a button to see the tone's name.
+The toolbar's **Alert Tone 1** to **6** buttons are yours to set. Open **Tones > Custom Tones & Announcements**, pick a number in a tone's **Toolbar** column and click **Save**. A number without a tone has no button, and a tone is on one button at most. Point at a button to see the tone's name.
 
 Toolbar alert tone buttons send configured alert audio to the appropriate selected or primary resource depending on the current workflow.
 
@@ -26,26 +26,26 @@ Busy, receiving, disabled, and RX-only resources are skipped. Turning hold off o
 
 ---
 
-# Alert Tone Manager
+# Custom Tones & Announcements
 
 Open from:
 
 ```
-Tones > Manage Custom Alert Tones
+Tones > Custom Tones & Announcements
 ```
 
-The Alert Tone Manager lets you:
+The window lets you:
 
 - view custom alert tones
-- add a new alert tone
+- add one or more alert tones
+- preview a tone on this computer, without transmitting it
 - rename an alert tone
 - replace the backing audio file
 - place a tone on multiple main and Toneboard tabs
 - schedule one-time or recurring timed announcements
 - delete a custom alert tone
-- save changes without closing the manager
 
-Changes are saved through the normal settings system.
+**Save** keeps the changes and closes the window. **Close** discards them.
 
 ---
 
@@ -62,11 +62,11 @@ Each scheduled announcement stores:
 - next run time using the PC's local time
 - repeat interval in minutes for recurring announcements
 
-If more than one resource uses the target's system and talkgroup, for example on two DMR slots, the announcement is turned off instead of choosing one. Announcements that come due while the PC is asleep are skipped. Both are shown in the status bar and Event History.
+If more than one resource uses the target's system and talkgroup, for example on two DMR slots, the announcement is turned off instead of choosing one. Announcements that come due while the PC is asleep are skipped. Both are shown in the status bar and Call History.
 
 One-time announcements disable themselves after they run. Recurring announcements advance to the next future run time after each send.
 
-Double-click **Next Run** and enter `yyyy-MM-dd HH:mm` using 24-hour local time (for example, `2026-10-01 14:30`). Press Enter or leave the field to finish editing, then click **Save**. Invalid dates or times are highlighted and must be corrected before saving.
+Choose the date and time in **Next Run**. It is local time, using a 24-hour clock. **Repeat Min** applies only to recurring announcements.
 
 ---
 
@@ -125,7 +125,7 @@ Use the confirmation prompt to avoid accidental removal.
 
 Open **Tones > Toneboard**, press **Ctrl+T**, or use the toolbar button. The board stays open while you use Console. Its bell buttons transmit to the same targets as the main window. They are not a local preview.
 
-In **Manage Custom Alert Tones**, check one or more **Main tabs** or **Toneboard tabs** for each tone. For a board-only tone, clear the main tabs. A tone can also be on no tab, for example when only a toolbar button or a timed announcement uses it. To create a group, select a tone, enter a new tab name and click **Add to selected tone**. Only tabs with tones appear on the board. Right-click a tab on the board to rename or remove it. Removing a tab keeps its tones.
+In **Custom Tones & Announcements**, check one or more **Main tabs** or **Toneboard tabs** for each tone. For a board-only tone, clear the main tabs. A tone can also be on no tab, for example when only a toolbar button or a timed announcement uses it. To create a group, select a tone, enter a new tab name and click **Add to selected tone**. Only tabs with tones appear on the board. **Toneboard Tabs** creates, renames, and deletes tabs and shows how many tones each has. Renaming a tab to the name of another merges the two. You can also right-click a tab on the board to rename or remove it. Removing a tab keeps its tones.
 
 Right-click either selector and choose **Fill Up** or **Fill Down** to replace that column's assignments in all rows above or below. Click **Save** to apply your changes.
 

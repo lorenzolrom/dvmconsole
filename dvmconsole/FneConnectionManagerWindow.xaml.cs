@@ -11,9 +11,9 @@
 */
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace dvmconsole
 {
@@ -21,88 +21,44 @@ namespace dvmconsole
     {
         private sealed class FneConnectionRow : INotifyPropertyChanged
         {
-            private bool isConnected;
-            private bool isStarted;
-            private bool isBusy;
-            private bool canSyncAliases;
-            private string aliasStatus;
+            private FneConnectionSnapshot snapshot;
 
-            public bool CanSyncAliases
-            {
-                get => canSyncAliases;
-                set { canSyncAliases = value; NotifyPropertyChanged(); }
-            }
+            public FneConnectionRow(FneConnectionSnapshot snapshot) => this.snapshot = snapshot;
 
-            public string AliasStatus
-            {
-                get => aliasStatus;
-                set { aliasStatus = value; NotifyPropertyChanged(); }
-            }
-
-            public string SystemName { get; init; } = string.Empty;
-
-            public bool IsConnected
-            {
-                get => isConnected;
-                set
-                {
-                    if (isConnected == value)
-                        return;
-
-                    isConnected = value;
-                    NotifyPropertyChanged();
-                    NotifyPropertyChanged(nameof(StatusText));
-                    NotifyPropertyChanged(nameof(StatusBrush));
-                }
-            }
-
-            public bool IsStarted
-            {
-                get => isStarted;
-                set
-                {
-                    if (isStarted == value)
-                        return;
-
-                    isStarted = value;
-                    NotifyPropertyChanged();
-                    NotifyPropertyChanged(nameof(ToggleButtonText));
-                }
-            }
-
-            public bool IsBusy
-            {
-                get => isBusy;
-                set
-                {
-                    if (isBusy == value)
-                        return;
-
-                    isBusy = value;
-                    NotifyPropertyChanged();
-                    NotifyPropertyChanged(nameof(ButtonsEnabled));
-                }
-            }
-
-            public string StatusText => IsConnected ? "Connected" : "Disconnected";
-            public Brush StatusBrush => IsConnected ? Brushes.LightGreen : Brushes.IndianRed;
-            public string ToggleButtonText => IsStarted ? "Stop" : "Start";
-            public bool ButtonsEnabled => !IsBusy;
+            public string SystemName => snapshot.SystemName;
+            public string Address => snapshot.Address;
+            public uint PeerId => snapshot.PeerId;
+            public string Rid => snapshot.Rid;
+            public string EncryptedText => snapshot.IsEncrypted ? "This connection is encrypted." : "This connection is not encrypted.";
+            public bool IsEncrypted => snapshot.IsEncrypted;
+            public bool IsStarted => snapshot.IsStarted;
+            public string StatusText => snapshot.StatusText;
+            public Brush StatusBrush => snapshot.IsConnected ? Brushes.LimeGreen : snapshot.IsStarted ? Brushes.Orange :
+                Application.Current.TryFindResource("MaterialDesignBody") as Brush;
+            public string AliasStatus => snapshot.AliasStatus;
+            public Visibility SyncVisibility => snapshot.SyncsAliases ? Visibility.Visible : Visibility.Collapsed;
+            public bool CanSyncAliases => snapshot.CanSyncAliases;
+            public string ToggleButtonText => IsStarted ? "Disconnect" : "Connect";
+            public bool ButtonsEnabled => !snapshot.IsBusy;
 
             public event PropertyChangedEventHandler PropertyChanged;
 
-            private void NotifyPropertyChanged([CallerMemberName] string propertyName = null)
+            public void Update(FneConnectionSnapshot newSnapshot)
             {
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+                snapshot = newSnapshot;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
             }
         }
 
         private readonly ObservableCollection<FneConnectionRow> rows = new ObservableCollection<FneConnectionRow>();
+        private readonly DispatcherTimer refreshTimer;
 
         public FneConnectionManagerWindow()
         {
             InitializeComponent();
             SystemsListView.ItemsSource = rows;
+            // A login in progress moves through its steps without an event.
+            refreshTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => LoadSnapshots(), Dispatcher);
             Loaded += FneConnectionManagerWindow_Loaded;
             Closed += FneConnectionManagerWindow_Closed;
         }
@@ -112,12 +68,13 @@ namespace dvmconsole
             if (Owner is MainWindow mainWindow)
             {
                 mainWindow.FneConnectionStateChanged += MainWindow_FneConnectionStateChanged;
-                LoadSnapshots(mainWindow.GetFneConnectionSnapshots());
+                LoadSnapshots();
             }
         }
 
         private void FneConnectionManagerWindow_Closed(object sender, EventArgs e)
         {
+            refreshTimer.Stop();
             if (Owner is MainWindow mainWindow)
                 mainWindow.FneConnectionStateChanged -= MainWindow_FneConnectionStateChanged;
 
@@ -150,55 +107,21 @@ namespace dvmconsole
                 await mainWindow.SyncFneAliasesAsync(row.SystemName);
         }
 
-        private void MainWindow_FneConnectionStateChanged(FneConnectionSnapshot snapshot)
+        private void MainWindow_FneConnectionStateChanged(FneConnectionSnapshot snapshot) => Dispatcher.BeginInvoke(new Action(LoadSnapshots));
+
+        private void LoadSnapshots()
         {
-            Dispatcher.BeginInvoke(() =>
+            IReadOnlyList<FneConnectionSnapshot> snapshots = (Owner as MainWindow)?.GetFneConnectionSnapshots() ?? Array.Empty<FneConnectionSnapshot>();
+            if (snapshots.Select(snapshot => snapshot.SystemName).SequenceEqual(rows.Select(row => row.SystemName)))
             {
-                if (string.IsNullOrWhiteSpace(snapshot.SystemName))
-                {
-                    LoadSnapshots((Owner as MainWindow)?.GetFneConnectionSnapshots() ?? Array.Empty<FneConnectionSnapshot>());
-                    return;
-                }
-
-                FneConnectionRow row = rows.FirstOrDefault(existing => string.Equals(existing.SystemName, snapshot.SystemName, StringComparison.OrdinalIgnoreCase));
-                if (row == null)
-                {
-                    row = new FneConnectionRow { SystemName = snapshot.SystemName };
-                    rows.Add(row);
-                    SortRows();
-                }
-
-                row.IsConnected = snapshot.IsConnected;
-                row.IsStarted = snapshot.IsStarted;
-                row.IsBusy = snapshot.IsBusy;
-                row.CanSyncAliases = snapshot.CanSyncAliases;
-                row.AliasStatus = snapshot.AliasStatus;
-            });
-        }
-
-        private void LoadSnapshots(IEnumerable<FneConnectionSnapshot> snapshots)
-        {
-            rows.Clear();
-            foreach (FneConnectionSnapshot snapshot in snapshots.OrderBy(item => item.SystemName, StringComparer.OrdinalIgnoreCase))
-            {
-                rows.Add(new FneConnectionRow
-                {
-                    SystemName = snapshot.SystemName,
-                    IsConnected = snapshot.IsConnected,
-                    IsStarted = snapshot.IsStarted,
-                    IsBusy = snapshot.IsBusy,
-                    CanSyncAliases = snapshot.CanSyncAliases,
-                    AliasStatus = snapshot.AliasStatus
-                });
+                for (int i = 0; i < rows.Count; i++)
+                    rows[i].Update(snapshots[i]);
+                return;
             }
-        }
 
-        private void SortRows()
-        {
-            List<FneConnectionRow> sortedRows = rows.OrderBy(row => row.SystemName, StringComparer.OrdinalIgnoreCase).ToList();
             rows.Clear();
-            foreach (FneConnectionRow row in sortedRows)
-                rows.Add(row);
+            foreach (FneConnectionSnapshot snapshot in snapshots)
+                rows.Add(new FneConnectionRow(snapshot));
         }
     }
 }

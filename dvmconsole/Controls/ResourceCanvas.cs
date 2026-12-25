@@ -14,6 +14,8 @@
 
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace dvmconsole.Controls
 {
@@ -24,14 +26,74 @@ namespace dvmconsole.Controls
     public class ResourceCanvas : Canvas
     {
         private const double EDGE_MARGIN = 16;
+        private const double MIN_FIT_SCALE = 0.3;
 
         private Size contentSize;
+        private ScrollViewer viewer;
+        private bool fitToWindow;
+        private bool isScaleQueued;
+
+        /// <summary>
+        /// Flag indicating the tab is scaled down so everything on it fits the window.
+        /// </summary>
+        public bool FitToWindow
+        {
+            get => fitToWindow;
+            set
+            {
+                fitToWindow = value;
+                UpdateScale();
+            }
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ResourceCanvas"/> class.
+        /// </summary>
+        public ResourceCanvas()
+        {
+            Loaded += (_, _) =>
+            {
+                if (viewer != null)
+                    viewer.SizeChanged -= Viewer_SizeChanged;
+                viewer = Parent as ScrollViewer;
+                if (viewer != null)
+                    viewer.SizeChanged += Viewer_SizeChanged;
+                UpdateScale();
+            };
+            Unloaded += (_, _) =>
+            {
+                if (viewer != null)
+                    viewer.SizeChanged -= Viewer_SizeChanged;
+                viewer = null;
+            };
+        }
+
+        private void Viewer_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateScale();
+
+        private void UpdateScale()
+        {
+            isScaleQueued = false;
+            double scale = 1;
+            if (fitToWindow && viewer?.ActualWidth > 0 && viewer.ActualHeight > 0 && contentSize.Width > 0 && contentSize.Height > 0)
+                scale = Math.Clamp(Math.Min(viewer.ActualWidth / contentSize.Width, viewer.ActualHeight / contentSize.Height), MIN_FIT_SCALE, 1);
+            // Rounded down, so rounding never brings the scroll bars back.
+            scale = Math.Floor(scale * 1000) / 1000;
+            if ((LayoutTransform as ScaleTransform)?.ScaleX is double current ? current != scale : scale != 1)
+                LayoutTransform = scale == 1 ? Transform.Identity : new ScaleTransform(scale, scale);
+        }
 
         /// <inheritdoc />
         protected override Size MeasureOverride(Size constraint)
         {
             base.MeasureOverride(constraint);
-            return contentSize = GetContentSize();
+            Size size = GetContentSize();
+            if (size != contentSize && fitToWindow && !isScaleQueued)
+            {
+                // The scale is a layout property of its own, so change it after this pass.
+                isScaleQueued = true;
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(UpdateScale));
+            }
+            return contentSize = size;
         }
 
         /// <inheritdoc />

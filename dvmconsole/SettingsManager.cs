@@ -36,7 +36,7 @@ namespace dvmconsole
         public const string LEGACY_GLOBAL_INPUT_DEVICE_KEY = "GLOBAL_INPUT";
         public const int MAX_TOOLBAR_CLOCKS = 8;
         public const string DEFAULT_TOOLBAR_CLOCK_COLOR = "#3A3A3A";
-        public const double DEFAULT_CALL_HISTORY_WINDOW_WIDTH = 551;
+        public const double DEFAULT_CALL_HISTORY_WINDOW_WIDTH = 850;
         public const double DEFAULT_CALL_HISTORY_WINDOW_HEIGHT = 450;
         public const string TONE_PRESET_STEP_KIND_TONE = "tone";
         public const string TONE_PRESET_STEP_KIND_HOLD = "hold";
@@ -465,6 +465,14 @@ namespace dvmconsole
         /// Codeplug zones hidden from the main tab strip.
         /// </summary>
         public List<string> HiddenResourceZones { get; set; } = new List<string>();
+        /// <summary>
+        /// Operator's tab order. Zones that are not listed follow in codeplug order.
+        /// </summary>
+        public List<string> ResourceZoneOrder { get; set; } = new List<string>();
+        /// <summary>
+        /// Flag indicating a tab is scaled down so everything on it fits the window.
+        /// </summary>
+        public bool FitTabToWindow { get; set; } = false;
 
         /// <summary>
         /// Flag enabling trace logging.
@@ -479,6 +487,10 @@ namespace dvmconsole
         /// Fixed PTT slots saved separately for each codeplug path.
         /// </summary>
         public Dictionary<string, List<PttKeyBinding>> FixedPttBindingsByCodeplug { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>
+        /// Flag indicating PTT keys also work while another application is in front.
+        /// </summary>
+        public bool PttKeysWorkInBackground { get; set; } = true;
         /// <summary>
         /// 
         /// </summary>
@@ -584,7 +596,7 @@ namespace dvmconsole
             {
                 Id = "layout",
                 DisplayName = "Console Layout",
-                Description = "Resource positions, region frames, system status, alert tones, web streams, tab visibility, window, canvas, and background.",
+                Description = "Resource positions, region frames, system status, alert tones, web streams, tab order and visibility, window, canvas, and background.",
                 PropertyNames = new List<string>
                 {
                     nameof(ChannelPositions),
@@ -598,7 +610,8 @@ namespace dvmconsole
                     nameof(CanvasHeight),
                     nameof(Maximized),
                     nameof(UserBackgroundImage),
-                    nameof(HiddenResourceZones)
+                    nameof(HiddenResourceZones),
+                    nameof(ResourceZoneOrder)
                 }
             },
             new SettingsTransferCategoryDefinition
@@ -706,6 +719,7 @@ namespace dvmconsole
                     nameof(ShowAlertTones),
                     nameof(TogglePTTMode),
                     nameof(LockWidgets),
+                    nameof(FitTabToWindow),
                     nameof(SnapCallHistoryToWindow),
                     nameof(KeepWindowOnTop),
                     nameof(DarkMode),
@@ -716,7 +730,7 @@ namespace dvmconsole
             new SettingsTransferCategoryDefinition
             {
                 Id = "call-history",
-                DisplayName = "Event History Window",
+                DisplayName = "Call History Window",
                 Description = "Event history window size, position, column order, and visible columns.",
                 PropertyNames = new List<string>
                 {
@@ -728,12 +742,13 @@ namespace dvmconsole
             new SettingsTransferCategoryDefinition
             {
                 Id = "keys-security",
-                DisplayName = "Keybinds and Selectable Encryption",
+                DisplayName = "PTT Keys and Selectable Encryption",
                 Description = "PTT keybinds and per-resource selectable encryption state.",
                 PropertyNames = new List<string>
                 {
                     nameof(GlobalPTTShortcut),
                     nameof(FixedPttBindingsByCodeplug),
+                    nameof(PttKeysWorkInBackground),
                     nameof(SelectableEncryptionStates)
                 }
             }
@@ -1015,7 +1030,7 @@ namespace dvmconsole
         {
             return new List<GridColumnConfig>
             {
-                new GridColumnConfig { Key = "Timestamp", DisplayIndex = 0, Width = 120, Visible = true },
+                new GridColumnConfig { Key = "Timestamp", DisplayIndex = 0, Width = 170, Visible = true },
                 new GridColumnConfig { Key = "Channel", DisplayIndex = 1, Width = 150, Visible = true },
                 new GridColumnConfig { Key = "RidAlias", DisplayIndex = 2, Width = 160, Visible = true },
                 new GridColumnConfig { Key = "Rid", DisplayIndex = 3, Width = 90, Visible = true },
@@ -1126,6 +1141,22 @@ namespace dvmconsole
                 Directory.CreateDirectory(directory);
 
             File.WriteAllText(filePath, JsonConvert.SerializeObject(transferFile, Formatting.Indented));
+        }
+
+        /// <summary>
+        /// Gets the settings categories a transfer file holds.
+        /// </summary>
+        /// <param name="filePath">Settings transfer file.</param>
+        public static List<string> ReadSettingsTransferCategories(string filePath)
+        {
+            SettingsTransferFile transferFile = JsonConvert.DeserializeObject<SettingsTransferFile>(File.ReadAllText(filePath));
+            if (transferFile?.Settings == null ||
+                !string.Equals(transferFile.Format, SETTINGS_TRANSFER_FORMAT, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("The selected file is not a dvmconsole settings transfer file.");
+            return SETTINGS_TRANSFER_CATEGORIES.Select(category => category.Id)
+                .Where(id => transferFile.Categories == null || transferFile.Categories.Count == 0 ||
+                    transferFile.Categories.Contains(id, StringComparer.OrdinalIgnoreCase))
+                .ToList();
         }
 
         public List<string> ImportSettingsTransfer(string filePath, IEnumerable<string> categoryIds)
@@ -1979,6 +2010,7 @@ namespace dvmconsole
                 DEFAULT_CALL_HISTORY_WINDOW_HEIGHT);
             CallHistoryColumns = NormalizeCallHistoryColumns(CallHistoryColumns);
             HiddenResourceZones = NormalizeHiddenResourceZones(HiddenResourceZones);
+            ResourceZoneOrder = NormalizeHiddenResourceZones(ResourceZoneOrder);
 
             if (AlertTones.Count == 0)
                 AlertTones = MigrateLegacyAlertTones();
@@ -2004,6 +2036,25 @@ namespace dvmconsole
         {
             HiddenResourceZones = NormalizeHiddenResourceZones(zoneNames);
             SaveSettings();
+        }
+
+        public void SaveResourceZoneOrder(IEnumerable<string> zoneNames)
+        {
+            ResourceZoneOrder = NormalizeHiddenResourceZones(zoneNames);
+            SaveSettings();
+        }
+
+        /// <summary>
+        /// Puts zones in the operator's tab order.
+        /// </summary>
+        internal List<Codeplug.Zone> OrderZones(IEnumerable<Codeplug.Zone> zones)
+        {
+            List<string> order = NormalizeHiddenResourceZones(ResourceZoneOrder);
+            return zones.OrderBy(zone =>
+            {
+                int index = order.FindIndex(name => string.Equals(name, zone.Name?.Trim(), StringComparison.OrdinalIgnoreCase));
+                return index < 0 ? int.MaxValue : index;
+            }).ToList();
         }
 
         public bool IsResourceZoneHidden(string zoneName)

@@ -63,13 +63,13 @@ systems:
     #aliasPath: 'alias.yml'
     # Download and cache RID aliases after connecting to an FNE with alias-sync support.
     # Downloaded aliases take priority; aliasPath is the fallback for missing RIDs.
-    # Set true to enable automatic sync and the Connection Manager's Sync Aliases action.
+    # Set true to enable automatic sync and the FNE Connections window's Sync Aliases action.
     syncRadioAliases: false
     
 # Optional groups (each group becomes a tab in the Groups window)
 # Group memberships are assigned at runtime from the Groups window and persist in user settings.
 # Patch enabled/disabled state is separate from membership and is only restored when
-# "Retain Patch State on Startup" is enabled in the console Settings menu.
+# "Restore enabled patches" is enabled in the console Settings window.
 # For mixed-mode testing, add P25, DMR, NXDN, and analog resources to these groups in Radio > Groups.
 # Enable the patch on only one console at a time to avoid forwarding loops.
 groups:

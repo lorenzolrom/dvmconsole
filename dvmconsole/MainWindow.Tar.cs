@@ -275,7 +275,7 @@ namespace dvmconsole
                 sourceId,
                 destinationId,
                 ResolveConsoleHistoryDisplayName(system),
-                DateTime.Now.ToString("HH:mm:ss"),
+                DateTime.Now.ToString(CallHistoryWindow.TIMESTAMP_FORMAT),
                 streamId,
                 recording,
                 channel.GetChannelMode() != Codeplug.ChannelMode.Analog && channelBox.IsTxEncrypted ? channel.GetKeyId() : null);

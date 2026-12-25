@@ -11,6 +11,7 @@
 *
 */
 
+using System.Collections.Concurrent;
 using System.Text;
 
 using NAudio.CoreAudioApi;
@@ -33,6 +34,8 @@ namespace dvmconsole
         public const string INHERIT_MASTER_OUTPUT_KEY = "inherit-master-output";
         public const string WASAPI_INPUT_DEVICE_KEY_PREFIX = "wasapi|input|";
         public const string WASAPI_OUTPUT_DEVICE_KEY_PREFIX = "wasapi|output|";
+
+        private static readonly ConcurrentDictionary<string, string> seenDeviceNames = new(StringComparer.OrdinalIgnoreCase);
 
         public sealed class AudioDeviceOption
         {
@@ -338,20 +341,25 @@ namespace dvmconsole
         /// <returns>Text for the operator, or null when nothing is missing.</returns>
         public static string DescribeMissingDevices(string inputKey, string outputKey, IEnumerable<string> cardOutputKeys)
         {
-            HashSet<string> inputs = GetInputDeviceOptions().Select(device => device.DeviceKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            HashSet<string> outputs = GetOutputDeviceOptions(includeInheritOption: true).Select(device => device.DeviceKey)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var inputs = GetInputDeviceOptions();
+            var outputs = GetOutputDeviceOptions(includeInheritOption: true);
+            HashSet<string> inputKeys = inputs.Select(device => device.DeviceKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> outputKeys = outputs.Select(device => device.DeviceKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var device in inputs.Concat(outputs))
+                seenDeviceNames[device.DeviceKey ?? string.Empty] = device.DisplayName[(device.DisplayName.IndexOf(": ") is var at and >= 0 ? at + 2 : 0)..];
             bool IsMissing(string key, HashSet<string> present) => !IsWindowsDefault(key) && !present.Contains(key.Trim());
+            // Only a device that was connected since the console started can be named.
+            string Named(string key) => seenDeviceNames.TryGetValue(key.Trim(), out string name) ? $" \"{name}\"" : string.Empty;
 
-            List<string> missing = new List<string>();
-            if (IsMissing(inputKey, inputs))
-                missing.Add("microphone");
-            if (IsMissing(outputKey, outputs))
-                missing.Add("speaker");
-            if ((cardOutputKeys ?? Enumerable.Empty<string>()).Any(key => IsMissing(key, outputs)))
-                missing.Add("resource speaker");
-            return missing.Count == 0 ? null
-                : $"Chosen {string.Join(" and ", missing)} not connected, using Windows default";
+            List<string> warnings = new List<string>();
+            if (IsMissing(inputKey, inputKeys))
+                warnings.Add($"The microphone{Named(inputKey)} chosen in Audio Settings isn't connected. The console is using the Windows default input.");
+            if (IsMissing(outputKey, outputKeys))
+                warnings.Add($"The output device{Named(outputKey)} chosen in Audio Settings isn't connected. The console is using the Windows default output.");
+            foreach (string key in (cardOutputKeys ?? Enumerable.Empty<string>()).Where(key => IsMissing(key, outputKeys))
+                .Distinct(StringComparer.OrdinalIgnoreCase))
+                warnings.Add($"The output device{Named(key)} chosen for some resources isn't connected. They play on the Windows default output.");
+            return warnings.Count == 0 ? null : string.Join(Environment.NewLine, warnings);
         }
 
         public static bool IsWasapiInputDeviceKey(string deviceKey)

@@ -97,6 +97,13 @@ namespace dvmconsole
             }
             if (!down || keyboardPttDown.ContainsKey(key))
                 return;
+            // Hold a key pressed in another program off until release, or its repeats would key up here later.
+            if (!settingsManager.PttKeysWorkInBackground && !IsConsoleInFront())
+            {
+                ignoredHeldPttKeys.Add(key);
+                StartKeyboardPttWatchdog();
+                return;
+            }
             // Ignore label input until key release, including repeats after closing the dialog.
             if (editingRegionLabel)
             {
@@ -208,6 +215,11 @@ namespace dvmconsole
         }
 
         /// <summary>
+        /// Returns whether one of the console's own windows is active.
+        /// </summary>
+        private static bool IsConsoleInFront() => System.Windows.Application.Current.Windows.OfType<Window>().Any(window => window.IsActive);
+
+        /// <summary>
         /// A modifier may itself be the PTT key, in which case it is never held off.
         /// </summary>
         private static bool IsModifierKey(Keys key) => key is
@@ -232,20 +244,34 @@ namespace dvmconsole
             try
             {
                 dialog = new PttKeybindWindow(settingsManager.GlobalPTTShortcut, fixedPttBindings,
-                    Codeplug?.Zones?.SelectMany(zone => zone.Channels ?? new()).Where(channel => !channel.RxOnly) ?? Enumerable.Empty<Codeplug.Channel>())
+                    Codeplug?.Zones?.SelectMany(zone => zone.Channels ?? new()).Where(channel => !channel.RxOnly) ?? Enumerable.Empty<Codeplug.Channel>(),
+                    settingsManager.PttKeysWorkInBackground)
                 { Owner = this };
                 while (!isShuttingDown)
                 {
                     bool save = dialog.ShowDialog() == true;
                     if (dialog.RequestedResourceSlot is int slot)
                     {
-                        Codeplug.Channel channel = await PickPttBindingResourceAsync(this, slot);
+                        Codeplug.Channel channel;
+                        pttPickText.Text = $"Choose {PttBindingPalette.Names[slot - 1]} PTT resource: click a card, Esc to cancel";
+                        pttPickSwatch.Fill = PttBindingPalette.BrushFor(slot);
+                        pttPickTint.Background = PttBindingPalette.BrushFor(slot);
+                        pttPickBanner.Visibility = Visibility.Visible;
+                        try
+                        {
+                            channel = await PickPttBindingResourceAsync(this, slot);
+                        }
+                        finally
+                        {
+                            pttPickBanner.Visibility = Visibility.Collapsed;
+                        }
                         dialog.CompleteResourcePick(channel);
                         continue;
                     }
                     if (!save)
                         break;
                     settingsManager.GlobalPTTShortcut = dialog.PrimaryKey;
+                    settingsManager.PttKeysWorkInBackground = dialog.WorkInBackground;
                     if (!string.IsNullOrEmpty(PttKeybindContext))
                     {
                         settingsManager.FixedPttBindingsByCodeplug ??= new(StringComparer.OrdinalIgnoreCase);
@@ -279,6 +305,8 @@ namespace dvmconsole
                     FindPttPickAncestor<TabItem>(args.OriginalSource as DependencyObject) != null)
                     return; // Allow navigation between resource tabs while picking.
                 args.Handled = true;
+                if (args.RoutedEvent == Mouse.PreviewMouseUpEvent && FindPttPickAncestor<Button>(args.OriginalSource as DependencyObject)?.Name == "pttPickCancel")
+                    picked.TrySetResult(null);
                 if (args.RoutedEvent == Mouse.PreviewMouseDownEvent && args.ChangedButton == MouseButton.Left &&
                     card != null && !card.IsLocalPlayback && !card.IsRxOnly)
                     picked.TrySetResult(card.ConfiguredChannel);

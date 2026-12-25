@@ -67,6 +67,18 @@ namespace dvmconsole
             }
         }
 
+        /// <summary>
+        /// Number of keys held.
+        /// </summary>
+        public int Count
+        {
+            get
+            {
+                lock (sync)
+                    return keys.Count;
+            }
+        }
+
         public void ForgetRequest(string system, byte algorithm, ushort id)
         {
             lock (sync)
