@@ -108,6 +108,16 @@
         </Viewbox>
     </ControlTemplate>
 
+    <ControlTemplate x:Key="ConsoleIcon.Toneboard" TargetType="Control">
+        <Viewbox Stretch="Uniform">
+            <Canvas Width="32" Height="32">
+                <Path Stroke="{TemplateBinding Foreground}" StrokeThickness="2" StrokeLineJoin="Round"
+                      Data="M5,5 H14 V14 H5 Z M18,5 H27 V14 H18 Z M5,18 H14 V27 H5 Z" />
+                <Path Fill="{DynamicResource ConsoleIconAmber}" Data="M17,17 H28 V28 H17 Z" />
+            </Canvas>
+        </Viewbox>
+    </ControlTemplate>
+
     <ControlTemplate x:Key="ConsoleIcon.Page" TargetType="Control">
         <Viewbox Stretch="Uniform">
             <Canvas Width="32" Height="32">

@@ -1,0 +1,20 @@
+<Window x:Class="dvmconsole.TabNameWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Rename Tab" Width="350" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False"
+        Style="{StaticResource MaterialDesignWindow}"
+        Background="{DynamicResource MaterialDesignPaper}"
+        FontFamily="{DynamicResource MaterialDesignFont}"
+        TextElement.Foreground="{DynamicResource MaterialDesignBody}"
+        Icon="/dvmconsole;component/Assets/AppIcon.ico">
+    <StackPanel Margin="20">
+        <TextBlock Text="Tab name" FontWeight="SemiBold" />
+        <TextBox x:Name="NameBox" MaxLength="40" Margin="0,4,0,0" TextChanged="NameBox_TextChanged" />
+        <TextBlock Text="Using the name of another tab merges the two." Opacity="0.8" TextWrapping="Wrap" Margin="0,8,0,0" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button Content="Cancel" IsCancel="True" Margin="0,0,8,0" />
+            <Button x:Name="SaveButton" Content="Save" IsDefault="True" Click="Save_Click" />
+        </StackPanel>
+    </StackPanel>
+</Window>

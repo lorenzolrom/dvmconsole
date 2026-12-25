@@ -5,7 +5,7 @@ Patch groups and multi-select groups are managed from the Groups window.
 Open it from:
 
 ```
-View > Groups
+Radio > Groups
 ```
 
 Groups are defined in the codeplug. You assign members in the app.
@@ -47,7 +47,7 @@ Patch members are always sticky across restart.
 Patch active state only restores on startup when:
 
 ```
-Settings > Retain Patch State on Startup
+Radio > Retain Patch State on Startup
 ```
 
 is enabled.
@@ -84,6 +84,8 @@ Members 2+ = Destinations
 
 If the wrong member is acting as the source, remove and re-add members in the desired order.
 
+Only member 1 is ever the source. If it is on a hidden tab, or the open codeplug does not have it, the patch forwards nothing until it is back or you remove it. The Groups window says why.
+
 ---
 
 # Multi-Select Groups
@@ -102,7 +104,7 @@ Use multi-select when you want to key several resources together from the consol
 
 To edit a group:
 
-1. Open **View > Groups**.
+1. Open **Radio > Groups**.
 2. Select a patch or multi-select group tab.
 3. Click **Edit Members**.
 4. Drag resources from the main console into the group member list.
@@ -126,7 +128,7 @@ Each group has a transmit button:
 - **Patch PTT**
 - **Multi-Select PTT**
 
-Click the button to start group transmit. Click again to stop.
+Click the button to start group transmit. Click again, or press **Esc**, to stop.
 
 The console includes a short transmit tail after de-key so final audio frames are not clipped before call end signaling is sent.
 

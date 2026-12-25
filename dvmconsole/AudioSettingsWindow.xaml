@@ -85,6 +85,16 @@
                                Opacity="0.72" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"/>
                 </StackPanel>
             </Grid>
+
+            <DockPanel Margin="0,12,0,0">
+                <TextBlock Text="Receive Boost" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                <TextBlock DockPanel.Dock="Right" Opacity="0.72" FontSize="11" VerticalAlignment="Center"
+                           Text="Makes all received calls louder. Recordings and patches are not changed."/>
+                <TextBlock x:Name="ReceiveBoostValueTextBlock" DockPanel.Dock="Right" Width="60" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                <Slider x:Name="ReceiveBoostSlider" Minimum="0" Maximum="18" TickFrequency="1" IsSnapToTickEnabled="True"
+                        SmallChange="1" LargeChange="3" VerticalAlignment="Center"
+                        AutomationProperties.Name="Receive Boost in dB" ValueChanged="ReceiveBoostSlider_ValueChanged"/>
+            </DockPanel>
         </StackPanel>
 
         <StackPanel Grid.Row="1" Margin="0,0,0,10">

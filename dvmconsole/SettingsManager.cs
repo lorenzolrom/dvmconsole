@@ -50,6 +50,7 @@ namespace dvmconsole
         public const double AUDIO_INPUT_GAIN_MAX = 3.0;
         public const double AUDIO_INPUT_EQ_GAIN_DB_MIN = -12.0;
         public const double AUDIO_INPUT_EQ_GAIN_DB_MAX = 12.0;
+        public const double MAX_RECEIVE_BOOST_DB = 18.0;
 
         public static readonly string UserAppData = Environment.GetFolderPath(
             Environment.SpecialFolder.ApplicationData);
@@ -156,6 +157,11 @@ namespace dvmconsole
         /// </summary>
         public List<AlertToneConfig> AlertTones { get; set; } = new List<AlertToneConfig>();
         /// <summary>
+        /// Custom tone IDs assigned to the toolbar's alert tone buttons, keyed by button number "1" to "6".
+        /// A button without one sends its built-in tone.
+        /// </summary>
+        public Dictionary<string, string> ToolbarAlertTones { get; set; } = new Dictionary<string, string>();
+        /// <summary>
         /// Saved timed custom alert tone announcements.
         /// </summary>
         public List<AlertToneScheduleConfig> AlertToneSchedules { get; set; } = new List<AlertToneScheduleConfig>();
@@ -224,6 +230,10 @@ namespace dvmconsole
         /// Suppresses local RX speaker playback while the console is transmitting.
         /// </summary>
         public bool MuteRxAudioWhileTransmitting { get; set; } = false;
+        /// <summary>
+        /// Extra gain for all received radio audio in dB, 0 to 18.
+        /// </summary>
+        public double ReceiveBoostDb { get; set; }
         /// <summary>
         /// Saved per-channel volume levels.
         /// </summary>
@@ -612,6 +622,7 @@ namespace dvmconsole
                     nameof(AudioInputPresetName),
                     nameof(AudioInputPresets),
                     nameof(MuteRxAudioWhileTransmitting),
+                    nameof(ReceiveBoostDb),
                     nameof(ChannelVolumes),
                     nameof(WebStreamVolumes)
                 }
@@ -648,6 +659,7 @@ namespace dvmconsole
                 {
                     nameof(AlertTones),
                     nameof(AlertToneSchedules),
+                    nameof(ToolbarAlertTones),
                     nameof(AlertToneFilePaths),
                     nameof(AlertToneTabs),
                     nameof(AlertTonePositions),
@@ -1947,6 +1959,8 @@ namespace dvmconsole
             MasterOutputDevice = NormalizeAudioDeviceIndex(MasterOutputDevice);
             MasterOutputDeviceKey = NormalizeAudioDeviceKey(MasterOutputDeviceKey);
             AudioInputGain = NormalizeAudioInputGain(AudioInputGain);
+            ReceiveBoostDb = NormalizeReceiveBoostDb(ReceiveBoostDb);
+            ToolbarAlertTones ??= new Dictionary<string, string>();
             AudioInputEqLowGainDb = NormalizeAudioInputEqGainDb(AudioInputEqLowGainDb);
             AudioInputEqMidGainDb = NormalizeAudioInputEqGainDb(AudioInputEqMidGainDb);
             AudioInputEqHighGainDb = NormalizeAudioInputEqGainDb(AudioInputEqHighGainDb);
@@ -2391,6 +2405,9 @@ namespace dvmconsole
                 ? 1.0
                 : Math.Clamp(gain, AUDIO_INPUT_GAIN_MIN, AUDIO_INPUT_GAIN_MAX);
         }
+
+        public static double NormalizeReceiveBoostDb(double boostDb) =>
+            double.IsFinite(boostDb) ? Math.Clamp(boostDb, 0.0, MAX_RECEIVE_BOOST_DB) : 0.0;
 
         public static double NormalizeAudioInputEqGainDb(double gainDb)
         {

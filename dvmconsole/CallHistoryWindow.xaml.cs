@@ -485,16 +485,17 @@ namespace dvmconsole
         /// </summary>
         /// <param name="source"></param>
         /// <param name="message"></param>
-        public void AddEvent(string source, string message, string ridText = null, string tgidText = null, Brush foreground = null)
+        /// <returns>The new row, or null when nothing was added.</returns>
+        public CallEntry AddEvent(string source, string message, string ridText = null, string tgidText = null, Brush foreground = null)
         {
             if (!eventHistoryMode || string.IsNullOrWhiteSpace(message))
-                return;
+                return null;
 
-            Dispatcher.Invoke(() =>
+            return Dispatcher.Invoke(() =>
             {
                 TrimHistoryForNewEntry();
 
-                ViewModel.CallHistory.Insert(0, new CallEntry
+                CallEntry entry = new CallEntry
                 {
                     Channel = string.IsNullOrWhiteSpace(source) ? "Console" : source.Trim(),
                     RidAlias = message.Trim(),
@@ -504,7 +505,9 @@ namespace dvmconsole
                     IsEvent = true,
                     ForegroundColor = foreground ?? (settingsManager?.DarkMode == false ? Brushes.Black : Brushes.White),
                     BackgroundColor = Brushes.Transparent
-                });
+                };
+                ViewModel.CallHistory.Insert(0, entry);
+                return entry;
             });
         }
 

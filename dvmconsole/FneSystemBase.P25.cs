@@ -474,6 +474,7 @@ namespace dvmconsole
             if (e.DUID == P25DUID.TSDU)
             {
                 mainWindow.P25CallAlertReceived(this as PeerSystem, e, pktTime);
+                mainWindow.P25PageAnswerReceived(this as PeerSystem, e);
                 return;
             }
 

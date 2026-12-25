@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+* Digital Voice Modem - Desktop Dispatch Console
+* AGPLv3 Open Source. Use is subject to license terms.
+* DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+*
+* @package DVM / Desktop Dispatch Console
+* @license AGPLv3 License (https://opensource.org/licenses/AGPL-3.0)
+*
+*   Copyright (C) 2026 DVMProject Authors
+*
+*/
+
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+
+namespace dvmconsole
+{
+    public partial class MainWindow
+    {
+        /// <summary>
+        /// Handles the console's own shortcuts. The PTT keys are separate and work from any application.
+        /// </summary>
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            // Drawing a region and picking a PTT resource use Esc themselves and have already handled it.
+            if (!e.Handled && !editingPttKeybinds && !isShuttingDown && !isReloadingResources)
+                e.Handled = RunShortcut(e.Key, Keyboard.Modifiers, e.IsRepeat);
+        }
+
+        private bool RunShortcut(Key key, ModifierKeys modifiers, bool isRepeat)
+        {
+            if (modifiers == ModifierKeys.None && key == Key.Escape)
+            {
+                ReleaseAllPtt();
+                return true;
+            }
+            if (modifiers == ModifierKeys.None && key == Key.F1)
+                return isRepeat || Run(true, Documentation_Click);
+            if (modifiers != ModifierKeys.Control)
+                return false;
+
+            int tab = key is >= Key.D1 and <= Key.D9 ? key - Key.D1 : key is >= Key.NumPad1 and <= Key.NumPad9 ? key - Key.NumPad1 : -1;
+            if (tab >= 0)
+                return SelectVisibleTab(tab);
+
+            return key switch
+            {
+                Key.O => isRepeat || Run(true, OpenCodeplug_Click),
+                Key.R => isRepeat || Run(menuReloadCodeplug.IsEnabled, ReloadCodeplug_Click),
+                Key.A => isRepeat || Run(btnSelectAll.IsEnabled, SelectAll_Click),
+                Key.G => isRepeat || Run(btnPatchGroups.IsEnabled, PatchGroups_Click),
+                Key.P => isRepeat || Run(menuPageSubscriber.IsEnabled, PageRID_Click),
+                Key.H => isRepeat || Run(btnCallHistory.IsEnabled, CallHist_Click),
+                Key.T => isRepeat || Run(btnToneboard.IsEnabled, Toneboard_Click),
+                Key.K => isRepeat || Run(btnKeyStatus.IsEnabled, KeyStatus_Click),
+                Key.L => isRepeat || Run(true, DebugLogs_Click),
+                _ => false
+            };
+        }
+
+        private bool Run(bool enabled, RoutedEventHandler action)
+        {
+            if (enabled)
+                action(this, new RoutedEventArgs());
+            return true;
+        }
+
+        private bool SelectVisibleTab(int index)
+        {
+            TabItem tab = resourceTabs.Items.OfType<TabItem>()
+                .Where(item => item.Visibility == Visibility.Visible && !IsHiddenZonesOverflowTab(item)).ElementAtOrDefault(index);
+            if (tab == null)
+                return false;
+            resourceTabs.SelectedItem = tab;
+            return true;
+        }
+
+        private void ReleaseAllPtt_Click(object sender, RoutedEventArgs e) => ReleaseAllPtt();
+
+        /// <summary>
+        /// Ends every transmission the operator started by PTT, including group PTT. Patches keep forwarding and
+        /// tones keep playing.
+        /// </summary>
+        private void ReleaseAllPtt()
+        {
+            ReleaseAllOperatorPttInputs();
+            StopAllPatchPttTargets();
+            patchGroupsWindow?.ReleaseAllPtt();
+        }
+
+        /// <summary>
+        /// Lets Esc release PTT from the windows an operator transmits from.
+        /// </summary>
+        private void ReleasePttOnEscape(Window window)
+        {
+            window.KeyDown += (_, e) =>
+            {
+                if (e.Handled || e.Key != Key.Escape || Keyboard.Modifiers != ModifierKeys.None)
+                    return;
+                ReleaseAllPtt();
+                e.Handled = true;
+            };
+        }
+
+        /// <summary>
+        /// Gets the single codeplug file being dragged, or null when the drag is something else.
+        /// </summary>
+        private static string GetDraggedCodeplug(DragEventArgs e)
+        {
+            if (!e.Data.GetDataPresent(DataFormats.FileDrop) || e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: 1 } files)
+                return null;
+            string extension = Path.GetExtension(files[0]);
+            return extension.Equals(".yml", StringComparison.OrdinalIgnoreCase) ||
+                extension.Equals(".yaml", StringComparison.OrdinalIgnoreCase) ? files[0] : null;
+        }
+
+        private void Codeplug_PreviewDragOver(object sender, DragEventArgs e)
+        {
+            if (!e.Data.GetDataPresent(DataFormats.FileDrop))
+                return;
+            e.Effects = GetDraggedCodeplug(e) != null && !isReloadingResources ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        }
+
+        private void Codeplug_Drop(object sender, DragEventArgs e)
+        {
+            string file = GetDraggedCodeplug(e);
+            if (file == null || isReloadingResources || isShuttingDown)
+                return;
+            e.Handled = true;
+            // Explorer waits for the drop to return, so ask afterwards.
+            Dispatcher.BeginInvoke(new Action(async () =>
+            {
+                Activate();
+                if (Codeplug != null && MessageBox.Show($"Open {Path.GetFileName(file)}? This disconnects the codeplug in use.",
+                    "Open Codeplug", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
+                    return;
+                await OpenCodeplugFileAsync(file);
+            }));
+        }
+    }
+}

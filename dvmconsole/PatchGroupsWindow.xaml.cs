@@ -653,6 +653,20 @@ namespace dvmconsole
             RaisePatchPttStateChanged(context, context.IsPttActive);
         }
 
+        /// <summary>
+        /// Turns off every group PTT button, including one still on after its transmission timed out.
+        /// </summary>
+        internal void ReleaseAllPtt()
+        {
+            foreach (PatchTabContext context in tabContexts.Values.Where(context => context.IsPttActive).ToList())
+            {
+                context.IsPttActive = false;
+                context.IsPttTimedOut = false;
+                UpdateContextVisualState(context);
+                RaisePatchPttStateChanged(context, false);
+            }
+        }
+
         private void AlertToneTargetButton_Click(object sender, RoutedEventArgs e)
         {
             if (sender is not Button button || button.Tag is not PatchTabContext context)

@@ -176,12 +176,7 @@ namespace dvmconsole
                     UpdateConsoleGpioRxMute();
                     break;
                 case ConsoleGpioInputAction.CancelTones:
-                    lock (toneTransmitSync)
-                    {
-                        foreach (CancellationTokenSource cancel in activeToneTransmitCancels.Values.ToArray())
-                            cancel.Cancel();
-                        CancelAllPendingAlertToneSendsLocked();
-                    }
+                    CancelAllToneTransmissions();
                     break;
                 case ConsoleGpioInputAction.SendPage:
                     SendPages(ResolveConsoleGpioSystems(assignment), assignment.DestinationRid);

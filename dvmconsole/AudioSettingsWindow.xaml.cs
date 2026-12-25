@@ -276,9 +276,22 @@ namespace dvmconsole
             MicMidEqSlider.Value = SettingsManager.NormalizeAudioInputEqGainDb(settingsManager.AudioInputEqMidGainDb);
             MicHighEqSlider.Value = SettingsManager.NormalizeAudioInputEqGainDb(settingsManager.AudioInputEqHighGainDb);
             MicPresetNameTextBox.Text = settingsManager.AudioInputPresetName?.Trim() ?? string.Empty;
+            ReceiveBoostSlider.Value = SettingsManager.NormalizeReceiveBoostDb(settingsManager.ReceiveBoostDb);
+            ReceiveBoostValueTextBlock.Text = $"+{ReceiveBoostSlider.Value:0} dB";
 
             loadingMicProcessingControls = false;
             UpdateMicProcessingValueLabels();
+        }
+
+        /// <summary>
+        /// Applies the boost at once so it can be set by ear. Closing without saving puts the saved value back.
+        /// </summary>
+        private void ReceiveBoostSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (ReceiveBoostValueTextBlock == null || loadingMicProcessingControls)
+                return;
+            ReceiveBoostValueTextBlock.Text = $"+{e.NewValue:0} dB";
+            audioManager?.SetReceiveBoost(e.NewValue);
         }
 
         private void RefreshMicPresetCombo(string selectedName = null)
@@ -1028,7 +1041,10 @@ namespace dvmconsole
         protected override void OnClosing(CancelEventArgs e)
         {
             if (!settingsSaved)
+            {
                 microphoneProcessingPreviewCanceled?.Invoke();
+                audioManager.SetReceiveBoost(settingsManager.ReceiveBoostDb);
+            }
 
             base.OnClosing(e);
         }
@@ -1088,6 +1104,7 @@ namespace dvmconsole
             settingsManager.AudioInputEqHighGainDb = SettingsManager.NormalizeAudioInputEqGainDb(MicHighEqSlider.Value);
             settingsManager.AudioInputPresetName = MicPresetNameTextBox.Text?.Trim() ?? string.Empty;
             settingsManager.AudioInputPresets = SettingsManager.NormalizeAudioInputPresets(micPresetDrafts);
+            settingsManager.ReceiveBoostDb = SettingsManager.NormalizeReceiveBoostDb(ReceiveBoostSlider.Value);
 
             foreach (KeyValuePair<string, List<ComboBox>> entry in outputSelectorsByTalkgroup)
             {

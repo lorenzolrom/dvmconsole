@@ -26,6 +26,33 @@ Use **Select All/Unselect All** from the toolbar to quickly toggle selected reso
 
 ---
 
+# Status Bar
+
+The bar at the bottom shows the open codeplug, encryption keys loaded, active patches, connected systems, and the PTT key. Amber means something is missing. Messages that need attention, such as a missing microphone, appear on the left and stay until you click them.
+
+---
+
+# Keyboard Shortcuts
+
+| Keys | Action |
+| --- | --- |
+| Esc | Release all PTT, including group PTT |
+| Ctrl+1 to Ctrl+9 | Go to a tab |
+| Ctrl+A | Select or unselect all resources on the tab |
+| Ctrl+G | Groups |
+| Ctrl+H | Event History |
+| Ctrl+K | Encryption key information |
+| Ctrl+L | Debug logs |
+| Ctrl+O | Open a codeplug |
+| Ctrl+P | Page a subscriber |
+| Ctrl+R | Reload the codeplug |
+| Ctrl+T | Toneboard |
+| F1 | Documentation |
+
+These work while the console window is in front. The PTT keys work from any application, but not together with Ctrl, Alt or the Windows key, so another program's shortcuts cannot transmit.
+
+---
+
 # Resource Card Sizes
 
 Resource card size is defined in the codeplug with `card_size`.
@@ -49,20 +76,24 @@ The console supports normal press-and-hold PTT and toggle PTT mode.
 Toggle PTT mode is controlled by:
 
 ```
-Settings > Toggle Push To Talk Mode
+Radio > Toggle Push To Talk Mode
 ```
 
 Toggle PTT is off by default. If changed, the preference is saved.
+
+If the console cannot transmit, it plays a low tone and shows the reason on the card for three seconds. Hover over it for the full message. If the FNE rejects a call, the console stops transmitting at once and shows it the same way.
 
 ---
 
 # Selectable TX Protection
 
-Some P25 and NXDN secure-capable resources, and analog resources with a configured voice-inversion code, may show **SELECT** in the card text area. DMR encryption is unavailable in this build; configured encrypted DMR transmit is rejected rather than silently sent in the clear.
+Some P25 and NXDN secure-capable resources, and analog resources with a configured voice-inversion code, show a button in the card text area: **Ø** on amber transmits protected, and **O** transmits clear. DMR encryption is unavailable in this build; configured encrypted DMR transmit is rejected rather than silently sent in the clear.
 
-Click **SELECT** to toggle that resource between protected and clear console transmit. The choice is saved by system/talkgroup and restored on the next startup. Analog voice inversion is not encryption, uses no FNE key, and cannot signal its on/off state to receivers. On an analog resource, SELECT also controls local RX decoding from the next call; both consoles must select the same mode to hear clear audio.
+Click it to toggle that resource between protected and clear console transmit. The choice is saved by system/talkgroup and restored on the next startup. Analog voice inversion is not encryption, uses no FNE key, and cannot signal its on/off state to receivers. On an analog resource, the button also controls local RX decoding from the next call; both consoles must select the same mode to hear clear audio.
 
-If the resource does not show **SELECT**, transmit protection is fixed by the codeplug.
+If the resource does not show the button, transmit protection is fixed by the codeplug.
+
+A key on the card means the codeplug gives the resource an encryption key: green when the key is loaded, red when a selected resource needs it and it is not loaded, and gray otherwise. Hover over it for the key ID.
 
 ---
 
@@ -74,7 +105,7 @@ If no green primary channel is selected, global PTT does nothing. This applies t
 
 ## PTT Keybinds
 
-Open **Settings > Keyboard Shortcuts > PTT Keybinds** to configure five single-key shortcuts:
+Open **Radio > PTT Keybinds** to configure five single-key shortcuts:
 
 - **1 / Green:** the existing Ctrl + left-click primary-resource selection.
 - **2 / Blue, 3 / Amber, 4 / Violet, 5 / Cyan:** one fixed codeplug resource per shortcut.
@@ -105,18 +136,14 @@ The tail affects the real transmit path, not only the UI.
 
 When a user tries to transmit or use a talkgroup, the console checks the active talkgroup rules received from the connected FNE.
 
-If the talkgroup is unavailable on that FNE, the action is blocked and this warning is shown:
-
-```
-Target TG unavailable on FNE
-```
+If the talkgroup is unavailable on that FNE, the action is blocked and the card shows why.
 
 This validation is per system and applies to P25, DMR, NXDN, and analog resources. DMR checks the 24-bit RID/TGID and timeslot, and blocks non-clear algorithms while encrypted DMR is unavailable. NXDN checks the 16-bit RID/TGID, RAN, and required encryption key. Analog checks the 24-bit RID/TGID and optional voice-inversion code; it does not request an FNE encryption key.
 
 Console also checks the encryption policy announced by that FNE for the target TG:
 
-- **Encryption required:** clear TX is blocked with a warning.
-- **Clear only:** encrypted TX is blocked with a warning.
+- **Encryption required:** clear TX is blocked.
+- **Clear only:** encrypted TX is blocked.
 - **Selectable:** either TX state is allowed, subject to normal mode and key validation.
 
 This uses the resource's current encryption toggle, not merely whether a key is
@@ -148,8 +175,10 @@ sound and clear that row's highlight; other rows keep their highlights. A page
 received after playback ends starts a new alert, which older rows cannot silence.
 
 This is automatic for each configured system. The alert is not transmitted or
-recorded by TAR. Use **Commands > Page Subscriber** on another Console to send
+recorded by TAR. Use **Radio > Page Subscriber** on another Console to send
 a page to that system's Console RID.
+
+When you page a radio, Event History and the status bar show whether it answered. The console waits 30 seconds and plays a short sound when the radio acknowledges. No answer can mean the radio is off, out of range, or does not support acknowledgements.
 
 Choose a specific system to send only through that FNE connection. **All Systems**
 explicitly sends the page to the entered RID through every configured system,
@@ -166,7 +195,7 @@ The debug log records the system and peer details for sent and received pages.
 
 # Hidden Zone Tabs
 
-Use **Settings > Tab Manager** to choose which codeplug zones appear across the top of the main console.
+Use **View > Tab Manager** to choose which codeplug zones appear across the top of the main console.
 
 Hidden zones are removed from the main tab strip and collected behind a **More** tab. The **More** tab lists hidden zones using their configured tab colors. Click a hidden zone in **More** to show that zone again.
 
@@ -207,7 +236,7 @@ The reset tab layout action also moves web stream chips on the active tab and sa
 Controlled by:
 
 ```
-Settings > Restore Selected Channels On Startup
+Radio > Restore Selected Channels On Startup
 ```
 
 When enabled:

@@ -20,6 +20,7 @@ namespace dvmconsole
     {
         private const string PAGE_ALERT_OUTPUT_KEY = "__dvmconsole_page_alert";
         private static readonly byte[] PAGE_ALERT_PCM = BuildPageAlert();
+        private static readonly byte[] PAGE_ANSWER_PCM = BuildFneConnectionChime(new double[] { 1200, 1600 });
 
         // Owned by the UI dispatcher. Each history row retains its own batch reference.
         private PageAlertPlayback pageAlertPlayback;
@@ -106,6 +107,85 @@ namespace dvmconsole
                     StopPageAlertPlayback(playback);
                     Log.WriteWarning($"Failed to play received page alert: {ex.Message}");
                 }
+            }));
+        }
+
+        private const string PAGE_ANSWER_OUTPUT_KEY = "__dvmconsole_page_answer";
+        private readonly PageTracker pageTracker = new PageTracker();
+        private System.Windows.Threading.DispatcherTimer pageAnswerTimer;
+
+        /// <summary>
+        /// Shows a sent page in the event history and waits for the radio to acknowledge it.
+        /// </summary>
+        private void TrackSentPage(Codeplug.System system, uint consoleRid, uint radioRid)
+        {
+            string alias = TryResolveSubscriberAlias(system, (int)radioRid);
+            SentPage page = new SentPage
+            {
+                SystemName = system.Name,
+                ConsoleRid = consoleRid,
+                RadioRid = radioRid,
+                RadioName = string.IsNullOrWhiteSpace(alias) ? $"RID {radioRid}" : $"{alias} (RID {radioRid})",
+                SentUtc = DateTime.UtcNow
+            };
+            page.HistoryEntry = callHistoryWindow?.AddEvent(system.Name, $"Page to {page.RadioName}: waiting for an answer", radioRid.ToString());
+            ShowPageResult(pageTracker.Add(page), "paged again", null);
+            ShowOperatorNotice($"Paged {page.RadioName} on {system.Name}. Waiting for an answer.", temporary: true);
+
+            pageAnswerTimer ??= new System.Windows.Threading.DispatcherTimer(TimeSpan.FromSeconds(1),
+                System.Windows.Threading.DispatcherPriority.Background, (_, _) =>
+                {
+                    foreach (SentPage expired in pageTracker.Expire(DateTime.UtcNow))
+                    {
+                        ShowPageResult(expired, "no answer", System.Windows.Media.Brushes.Orange);
+                        ShowOperatorNotice($"No answer from {expired.RadioName} on {expired.SystemName}.", temporary: true);
+                    }
+                    if (!pageTracker.HasWaiting)
+                        pageAnswerTimer.Stop();
+                }, Dispatcher);
+            pageAnswerTimer.Start();
+        }
+
+        private static void ShowPageResult(SentPage page, string result, System.Windows.Media.Brush color)
+        {
+            if (page?.HistoryEntry == null)
+                return;
+            page.HistoryEntry.RidAlias = $"Page to {page.RadioName}: {result}";
+            if (color != null)
+                page.HistoryEntry.ForegroundColor = color;
+        }
+
+        /// <summary>
+        /// Forgets waiting pages when their system goes away.
+        /// </summary>
+        private void StopPageTracking()
+        {
+            pageAnswerTimer?.Stop();
+            foreach (SentPage page in pageTracker.Clear())
+                ShowPageResult(page, "sent", null);
+        }
+
+        /// <summary>
+        /// Receives a radio's acknowledgement of a page.
+        /// </summary>
+        public void P25PageAnswerReceived(PeerSystem peer, P25DataReceivedEvent e)
+        {
+            if (peer == null || e?.Data == null || e.DUID != P25DUID.TSDU || e.Data.Length <= 4 ||
+                e.Data[4] != P25Defines.TSBK_IOSP_ACK_RSP || Dispatcher.HasShutdownStarted)
+                return;
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                FneConnectionEntry entry = GetFneConnectionEntry(peer.ConfiguredSystemName);
+                if (isReloadingResources || !IsCurrentFneConnectionEntry(entry) || !ReferenceEquals(entry.Peer, peer))
+                    return;
+                SentPage page = pageTracker.Answer(entry.SystemName, e.SrcId, e.DstId, e.StreamId, e.PacketSequence, DateTime.UtcNow);
+                if (page == null)
+                    return;
+                Log.WriteLine($"({entry.SystemName}) RID {page.RadioRid} acknowledged the page.");
+                ShowPageResult(page, $"answered at {DateTime.Now:HH:mm:ss}", System.Windows.Media.Brushes.LimeGreen);
+                ShowOperatorNotice($"{page.RadioName} answered the page on {entry.SystemName}.", temporary: true);
+                audioManager.PlayOneShot(PAGE_ANSWER_OUTPUT_KEY, PAGE_ANSWER_PCM);
             }));
         }
     }

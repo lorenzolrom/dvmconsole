@@ -6,6 +6,12 @@ This page summarizes user-facing settings in the console.
 
 # File Menu
 
+## Open, Reload and Close Codeplug
+
+You can also drag a codeplug onto the console window. The file is checked before the open codeplug is replaced. If it cannot be loaded, the message names the line or setting, and the codeplug you had open stays in use.
+
+A channel with an unknown mode is loaded as receive-only, and an invalid DMR slot becomes slot 1. The console lists each one after loading.
+
 ## Import / Export Settings
 
 Transfers saved user preferences, globally or for selected resources. Scoped imports leave unrelated resources and groups alone. Invalid or failed imports leave the existing settings unchanged.
@@ -35,9 +41,110 @@ Global settings are intentionally skipped during a zone-scoped transfer so an im
 
 On import, only the selected categories are replaced. The console reloads the current codeplug/widgets after import so layout and routing changes take effect immediately.
 
+## Reset Settings
+
+Clears saved user settings.
+
+Use with care. This can remove saved window layout, widget positions, audio routing, selected channel state, and other preferences.
+
 ---
 
-# Settings Menu
+# View Menu
+
+## Event History
+
+Opens the Event History window.
+
+## Snap Event History To Window
+
+Keeps the Event History window aligned next to the main console when shown.
+
+## Tab Manager
+
+Opens the Tab Manager window.
+
+Use this to choose which codeplug zones are shown in the main top tab strip.
+
+Hidden zones are moved behind the **More** tab. Their resources and web stream chips stay off while hidden, but saved layout and per-resource configuration are kept so the zone can be shown again later.
+
+At least one zone must remain visible.
+
+## Select Widgets to Display
+
+Controls whether major widget categories are shown.
+
+## Clock Manager
+
+Opens the Clock Manager window.
+
+Clock Manager controls the optional clocks shown in the top-right toolbar area. Up to eight clocks can be enabled.
+
+Each clock has:
+
+- an enable/disable checkbox
+- a UTC offset, such as `UTC+00`, `UTC-05`, or `UTC+09`
+- a preset box color for visual grouping
+
+Clock Manager also controls the shared clock display format:
+
+- `Use 24-hour time`
+- `Show seconds`
+
+Clock settings are saved and restored on startup. Enabled clock slots, UTC offsets, colors, 12/24-hour mode, and seconds display are all sticky user preferences.
+
+## Lock Widgets
+
+Prevents resource and status widgets from being moved and makes region frames click-through.
+
+### Region Frames
+
+Turn off **View > Lock Widgets**, right-click the tab background, and choose **Draw Region**. Drag a rectangle around the area to label, then enter a name and choose a color. Leave a little room above the cards for the label. Press **Esc** or right-click to cancel drawing.
+
+Drag the label to move only the frame. Drag the bottom-right handle to resize it. Drawing, moving, and resizing snap to the same 5-unit grid as resource cards. Right-click the label to edit or delete the frame.
+
+To move frames and cards together, left-drag from empty space across the frame labels and cards you want. Right-drag a highlighted card to move the selection as a block. The frame interior does not count toward selection, and cards inside a frame are not automatically included. Frames do not affect patching or transmission.
+
+Frames are saved by tab name in **Console Layout** and are included when transferring selected zone tabs. Tabs with the same name in different codeplugs share their frames in the same profile.
+
+## Reset Tab Layout
+
+Snaps channel cards back to a grid-style layout.
+
+## Fit Channel Display to Window Size
+
+Resizes the channel display area to the current window.
+
+## Dark Mode
+
+Toggles the app theme. Dark mode is the default for new settings; your saved theme preference is restored on startup.
+
+## Select User Background
+
+Chooses a custom background image for the main console.
+
+## Always on Top
+
+Keeps the console above other windows.
+
+---
+
+# Radio Menu
+
+## Release All PTT
+
+Ends every transmission started by PTT, including group PTT. Patches keep forwarding, and tones keep playing. The shortcut is **Esc**.
+
+## Groups
+
+Opens the Groups window.
+
+## Subscriber Commands
+
+Page, radio check, inhibit, and uninhibit a radio. See [Console Operation](01-Console%20Operation.md).
+
+## PTT Keybinds
+
+Configures five single-key PTT bindings. Green follows the Ctrl + left-click primary resource; blue, amber, violet, and cyan target fixed resources. Use **Click to Edit** and then click a resource card to assign a fixed target. Multiple bindings can be held at once. See [Console Operation](01-Console%20Operation.md) for selection and release behavior.
 
 ## Toggle Push To Talk Mode
 
@@ -67,6 +174,14 @@ This does not block received network traffic, logs, patch forwarding, or RX visu
 
 Use this when listening through speakers to reduce the chance of received audio feeding back into the microphone.
 
+## Restore Selected Channels On Startup
+
+When enabled, selected resources are restored on startup.
+
+Restored selected encrypted resources request keys after the relevant FNE connection is established and a short delay has passed.
+
+When disabled, selected resources and per-resource volume do not come back sticky on startup.
+
 ## Retain Patch State on Startup
 
 When enabled, patch active/on-off state is restored on startup.
@@ -79,33 +194,6 @@ Default:
 Off
 ```
 
-## Restore Selected Channels On Startup
-
-When enabled, selected resources are restored on startup.
-
-Restored selected encrypted resources request keys after the relevant FNE connection is established and a short delay has passed.
-
-When disabled, selected resources and per-resource volume do not come back sticky on startup.
-
-## Clock Manager
-
-Opens the Clock Manager window.
-
-Clock Manager controls the optional clocks shown in the top-right toolbar area. Up to eight clocks can be enabled.
-
-Each clock has:
-
-- an enable/disable checkbox
-- a UTC offset, such as `UTC+00`, `UTC-05`, or `UTC+09`
-- a preset box color for visual grouping
-
-Clock Manager also controls the shared clock display format:
-
-- `Use 24-hour time`
-- `Show seconds`
-
-Clock settings are saved and restored on startup. Enabled clock slots, UTC offsets, colors, 12/24-hour mode, and seconds display are all sticky user preferences.
-
 ## Audio Settings
 
 Opens the Audio Settings window.
@@ -116,7 +204,7 @@ See **Audio Settings** for details.
 
 Select the USB controller's COM port, then select a relay and check the triggers that should turn it on. Any checked trigger activates the relay. Clear all triggers to leave it unused, or select **Disabled** as the COM port to turn off automatic relay control. **Save** stores these settings in the current Console profile.
 
-**Any TX** covers PTT, alerts, QCII, DTMF, and patch forwarding. **Transmit Error Popup** holds the relay while a transmit error dialog is open. **FNE Disconnected** stays on while any configured FNE is stopped or disconnected and clears when all are connected. **FNE Connection Change** pulses on each connect or disconnect.
+**Any TX** covers PTT, alerts, QCII, DTMF, and patch forwarding. **Transmit Error** turns the relay on for three seconds when a transmission is refused. **FNE Disconnected** stays on while any configured FNE is stopped or disconnected and clears when all are connected. **FNE Connection Change** pulses on each connect or disconnect.
 
 **Test relay** pulses the selected relay on the selected port, including unused relays. If the port is already active, Console resumes its assigned outputs after the pulse. **Test relays 1-8 on Console startup** runs the sequence once when the controller first connects after launch.
 
@@ -126,7 +214,7 @@ actions include momentary PTT bindings 1-5, acknowledge received pages, reconnec
 one/all FNEs, send a P25 page to an explicit system/RID, mute local RX, and cancel
 active outgoing tones. PTT never latches; reconnect interrupts calls. Local RX mute
 does not affect TAR, patch forwarding, or alert sounds, and can be cleared from
-the Settings menu. Input actions are suspended while this dialog is open.
+the Radio menu. Input actions are suspended while this dialog is open.
 
 One-shot actions require release and another press, with a five-second cooldown
 per action shared across inputs. Holding a switch never repeats an action, and
@@ -138,90 +226,12 @@ other PTT sources. Relay-only v1 firmware remains supported, without switch inpu
 
 **Optional hardware:** See [DVMConsole - GPIO Relay & Light Tower](https://makerworld.com/en/models/3862581-dvmconsole-gpio-relay-light-tower#profileId-4469149) on MakerWorld for the printable enclosure files, bill of materials (BOM), and PDF build guide. Use **Test relay** to check each light before assigning triggers.
 
-## Reset Settings
-
-Clears saved user settings.
-
-Use with care. This can remove saved window layout, widget positions, audio routing, selected channel state, and other preferences.
-
-## Select Widgets to Display
-
-Controls whether major widget categories are shown.
-
-## Tab Manager
-
-Opens the Tab Manager window.
-
-Use this to choose which codeplug zones are shown in the main top tab strip.
-
-Hidden zones are moved behind the **More** tab. Their resources and web stream chips stay off while hidden, but saved layout and per-resource configuration are kept so the zone can be shown again later.
-
-At least one zone must remain visible.
-
-## Commands > Tones > Manage Custom Alert Tones
-
-Opens the Alert Tone Manager for custom WAV alert tones and timed announcements.
-
-## Keyboard Shortcuts > PTT Keybinds
-
-Configures five single-key PTT bindings. Green follows the Ctrl + left-click primary resource; blue, amber, violet, and cyan target fixed resources. Use **Click to Edit** and then click a resource card to assign a fixed target. Multiple bindings can be held at once. See [Console Operation](01-Console%20Operation.md) for selection and release behavior.
-
----
-
-# View Menu
-
-## Select User Background
-
-Chooses a custom background image for the main console.
-
-## Dark Mode
-
-Toggles the app theme. Dark mode is the default for new settings; your saved theme preference is restored on startup.
-
-## Lock Widgets
-
-Prevents resource and status widgets from being moved and makes region frames click-through.
-
-### Region Frames
-
-Turn off **View > Lock Widgets**, right-click the tab background, and choose **Draw Region**. Drag a rectangle around the area to label, then enter a name and choose a color. Leave a little room above the cards for the label. Press **Esc** or right-click to cancel drawing.
-
-Drag the label to move only the frame. Drag the bottom-right handle to resize it. Drawing, moving, and resizing snap to the same 5-unit grid as resource cards. Right-click the label to edit or delete the frame.
-
-To move frames and cards together, left-drag from empty space across the frame labels and cards you want. Right-drag a highlighted card to move the selection as a block. The frame interior does not count toward selection, and cards inside a frame are not automatically included. Frames do not affect patching or transmission.
-
-Frames are saved by tab name in **Console Layout** and are included when transferring selected zone tabs. Tabs with the same name in different codeplugs share their frames in the same profile.
-
-## Reset Tab Layout
-
-Snaps channel cards back to a grid-style layout.
-
-## Fit Channel Display to Window Size
-
-Resizes the channel display area to the current window.
-
-## Snap Event History To Window
-
-Keeps the Event History window aligned next to the main console when shown.
-
-## Groups
-
-Opens the Groups window.
-
-## Always on Top
-
-Keeps the console above other windows.
-
----
-
-# Tools Menu
-
 ## Talkgroup Audio Recorder
 
 Open from:
 
 ```
-Tools > Talkgroup Audio Recorder
+Radio > Talkgroup Audio Recorder
 ```
 
 Sub-items:
@@ -231,11 +241,35 @@ Sub-items:
 
 See **Configurations > Talkgroup Audio Recorder** for TAR recording, retention, playback, filtering, and retention details.
 
+---
+
+# Tones Menu
+
+## Toneboard
+
+Opens a window of custom tone buttons grouped by tab. See [Alert Tones](04-Alert%20Tones.md).
+
+## QCII and DTMF
+
+Open the generated tone presets.
+
+## Manage Custom Alert Tones
+
+Opens the Alert Tone Manager for custom WAV alert tones and timed announcements.
+
+---
+
+# Network Menu
+
 ## FNE Connection Manager
 
 Opens manual connection controls for configured FNE systems.
 
 For systems configured with `syncRadioAliases: true`, **Sync Aliases** refreshes the FNE's RID alias list without restarting the connection. **RID Aliases** shows the sync status and alias count. Automatic refresh also runs after connecting; failures retain the previous list. See **Configurations > RID Aliases** for FNE and codeplug requirements.
+
+## Encryption Key Information
+
+Shows the keys used by the open codeplug and whether each is loaded.
 
 ---
 
@@ -245,10 +279,10 @@ For systems configured with `syncRadioAliases: true`, **Sync Aliases** refreshes
 
 Opens this documentation viewer.
 
-## About
-
-Shows version and project information.
-
 ## Debug Logs
 
 Open **Help > Debug Logs** to view recent live Console and FNECore log output.
+
+## About
+
+Shows version and project information.

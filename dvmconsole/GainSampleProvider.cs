@@ -41,6 +41,11 @@ namespace dvmconsole
             set => gain = Math.Max(0, value);
         }
 
+        /// <summary>
+        /// Additional linear gain for received radio audio.
+        /// </summary>
+        public float Boost { get; set; } = 1.0f;
+
         /*
         ** Methods
         */
@@ -66,8 +71,7 @@ namespace dvmconsole
         public int Read(float[] buffer, int offset, int count)
         {
             int samplesRead = source.Read(buffer.AsSpan(offset, count));
-            for (int i = 0; i < samplesRead; i++)
-                buffer[offset + i] *= gain;
+            Apply(buffer.AsSpan(offset, samplesRead));
 
             return samplesRead;
         }
@@ -75,10 +79,28 @@ namespace dvmconsole
         public int Read(Span<float> buffer)
         {
             int samplesRead = source.Read(buffer);
-            for (int i = 0; i < samplesRead; i++)
-                buffer[i] *= gain;
+            Apply(buffer[..samplesRead]);
 
             return samplesRead;
+        }
+
+        private void Apply(Span<float> samples)
+        {
+            float total = gain * Boost;
+            for (int i = 0; i < samples.Length; i++)
+                samples[i] = total > 1.0f ? SoftLimit(samples[i] * total) : samples[i] * total;
+        }
+
+        /// <summary>
+        /// Rounds off peaks above 80 % of full scale instead of clipping them.
+        /// </summary>
+        internal static float SoftLimit(float sample)
+        {
+            const float knee = 0.8f;
+            float level = Math.Abs(sample);
+            if (level <= knee)
+                return sample;
+            return MathF.CopySign(knee + (1 - knee) * MathF.Tanh((level - knee) / (1 - knee)), sample);
         }
     } // public class GainSampleProvider : ISampleProvider
 } // namespace dvmconsole

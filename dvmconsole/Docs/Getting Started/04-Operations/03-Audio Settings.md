@@ -3,7 +3,7 @@
 Open Audio Settings from:
 
 ```
-Settings > Audio Settings
+Radio > Audio Settings
 ```
 
 Audio Settings controls microphone input and local speaker output routing.
@@ -25,7 +25,7 @@ If Windows Default Input is selected, the console follows the current Windows de
 
 If a specific device is selected, the console uses that device instead.
 
-If a saved device is missing, the console falls back to Windows default.
+If a saved device is missing, the console falls back to Windows default and says so in the status bar. Click the message to open Audio Settings.
 
 ---
 
@@ -49,6 +49,14 @@ Options include:
 - specific installed output devices
 
 If Windows Default Output is selected, the console follows the current Windows default playback device.
+
+---
+
+# Receive Boost
+
+Makes all received calls up to 18 dB louder, for radios or systems that are quiet at full volume. Loud peaks are rounded off instead of clipping. It is heard while you move the slider and is kept by **Save**.
+
+Recordings, patches, web streams and alert sounds are not changed.
 
 ---
 
@@ -90,10 +98,10 @@ Per-resource routing identifies channels by system and talkgroup. Copies of the 
 
 # Mute RX Audio While Transmitting
 
-This setting is in the Settings menu, not the Audio Settings window:
+This setting is in the Radio menu, not the Audio Settings window:
 
 ```
-Settings > Mute RX Audio While Transmitting
+Radio > Mute RX Audio While Transmitting
 ```
 
 When enabled, local RX speaker playback is suppressed while the console is transmitting.

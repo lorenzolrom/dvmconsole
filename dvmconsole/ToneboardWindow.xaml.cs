@@ -23,12 +23,17 @@ namespace dvmconsole
     public partial class ToneboardWindow : Window
     {
         private readonly Action<AlertTone> sendTone;
+        private readonly Action<string, string> renameTab;
         private readonly List<AlertTone> chips = new();
 
-        public ToneboardWindow(Action<AlertTone> sendTone, RoutedEventHandler manageTones)
+        /// <param name="sendTone">Sends a tone.</param>
+        /// <param name="manageTones">Opens the tone manager.</param>
+        /// <param name="renameTab">Changes a tab's name, or removes the tab when the new name is null.</param>
+        public ToneboardWindow(Action<AlertTone> sendTone, RoutedEventHandler manageTones, Action<string, string> renameTab)
         {
             InitializeComponent();
             this.sendTone = sendTone;
+            this.renameTab = renameTab;
             ManageButton.Click += manageTones;
         }
 
@@ -58,6 +63,7 @@ namespace dvmconsole
                 {
                     Header = new TextBlock { Text = group.Key },
                     Tag = group.Key,
+                    ContextMenu = BuildTabMenu(group.Key),
                     Content = new ScrollViewer
                     {
                         HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
@@ -74,6 +80,25 @@ namespace dvmconsole
                 BoardTabs.SelectedIndex = 0;
             EmptyMessage.Visibility = chips.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             ApplyFilter();
+        }
+
+        private ContextMenu BuildTabMenu(string name)
+        {
+            MenuItem rename = new MenuItem { Header = "Rename Tab..." };
+            rename.Click += (_, _) =>
+            {
+                TabNameWindow dialog = new TabNameWindow(name) { Owner = this };
+                if (dialog.ShowDialog() == true)
+                    renameTab(name, dialog.TabName);
+            };
+            MenuItem remove = new MenuItem { Header = "Remove Tab" };
+            remove.Click += (_, _) =>
+            {
+                if (MessageBox.Show(this, $"Remove the tab '{name}'? Its tones are kept.", "Toneboard",
+                    MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK)
+                    renameTab(name, null);
+            };
+            return new ContextMenu { Items = { rename, remove } };
         }
 
         private void Filter_Changed(object sender, TextChangedEventArgs e) => ApplyFilter();

@@ -229,7 +229,7 @@ Fields:
 
 Group memberships are assigned in the Groups window, not in the codeplug.
 
-Patch group members persist across restart. Patch active state is separate and only persists when **Settings > Retain Patch State on Startup** is enabled.
+Patch group members persist across restart. Patch active state is separate and only persists when **Radio > Retain Patch State on Startup** is enabled.
 
 Legacy `patchGroups` entries are treated as patch groups for compatibility.
 

@@ -1063,6 +1063,12 @@ namespace dvmconsole
             btnAlert4.IsEnabled = true;
             btnAlert5.IsEnabled = true;
             btnAlert6.IsEnabled = true;
+            btnToneboard.IsEnabled = true;
+            menuReloadCodeplug.IsEnabled = !string.IsNullOrEmpty(Codeplug?.SourcePath);
+            menuCloseCodeplug.IsEnabled = Codeplug != null;
+            menuSelectAll.IsEnabled = true;
+            menuKeyStatus.IsEnabled = true;
+            menuCallHistory.IsEnabled = true;
             btnPageSub.IsEnabled = true;
             btnSelectAll.IsEnabled = true;
             btnKeyStatus.IsEnabled = true;
@@ -1103,6 +1109,12 @@ namespace dvmconsole
             btnAlert4.IsEnabled = false;
             btnAlert5.IsEnabled = false;
             btnAlert6.IsEnabled = false;
+            btnToneboard.IsEnabled = false;
+            menuReloadCodeplug.IsEnabled = false;
+            menuCloseCodeplug.IsEnabled = false;
+            menuSelectAll.IsEnabled = false;
+            menuKeyStatus.IsEnabled = false;
+            menuCallHistory.IsEnabled = false;
             btnPageSub.IsEnabled = false;
             btnSelectAll.IsEnabled = false;
             btnKeyStatus.IsEnabled = false;
@@ -1301,6 +1313,7 @@ namespace dvmconsole
         private async Task StopResourceActivityAsync()
         {
             TryResourceCleanup(() => callHistoryWindow?.ClearPageAlerts());
+            TryResourceCleanup(StopPageTracking);
             TryResourceCleanup(ReleaseAllOperatorPttInputs);
             TryResourceCleanup(StopOperatorPttTimers);
             TryResourceCleanup(StopAllTonePlayback);
@@ -2035,8 +2048,9 @@ namespace dvmconsole
         {
             if (toneboardWindow == null)
             {
-                toneboardWindow = new ToneboardWindow(SendAlertTone, ManageAlertTones_Click) { Owner = this };
+                toneboardWindow = new ToneboardWindow(SendAlertTone, ManageAlertTones_Click, RenameToneboardTab) { Owner = this };
                 toneboardWindow.Closed += (_, _) => toneboardWindow = null;
+                ReleasePttOnEscape(toneboardWindow);
                 toneboardWindow.RefreshTones(settingsManager.GetAlertToneConfigs());
                 toneboardWindow.Show();
             }
@@ -2103,6 +2117,7 @@ namespace dvmconsole
 
         private void RefreshAlertToneWidgets()
         {
+            RefreshToolbarAlertTones();
             ClearAlertToneWidgets();
             LoadAlertToneWidgets(resourceTabs.Items.OfType<TabItem>().FirstOrDefault());
         }
@@ -2998,7 +3013,7 @@ namespace dvmconsole
 
         private async void AlertToneScheduleTimer_Tick(object sender, EventArgs e)
         {
-            if (alertToneScheduleCheckInProgress || isShuttingDown || isReloadingResources)
+            if (alertToneScheduleCheckInProgress || isShuttingDown || isReloadingResources || holdAnnouncements)
                 return;
 
             alertToneScheduleCheckInProgress = true;
@@ -4428,6 +4443,8 @@ namespace dvmconsole
 
             isShuttingDown = true;
             IsEnabled = false;
+            statusBarTimer?.Stop();
+            StopSleepWakeHandling();
             channelHoldTimer.Stop();
             channelHoldTimer.Elapsed -= OnHoldTimerElapsed;
             channelHoldTimer.Dispose();
@@ -4983,6 +5000,10 @@ namespace dvmconsole
                 return;
 
             StartStatusBar();
+            RefreshToolbarAlertTones();
+            audioManager.SetReceiveBoost(settingsManager.ReceiveBoostDb);
+            ReleasePttOnEscape(patchGroupsWindow);
+            StartSleepWakeHandling();
             AddConsoleEventHistoryEntry("Console started");
             await ConfigureConsoleGpioAsync(testOnStartup: true);
 
@@ -5200,6 +5221,7 @@ namespace dvmconsole
                                 LCO = P25Defines.TSBK_IOSP_CALL_ALRT
                             }, tsbk);
                             Log.WriteLine($"({system.Name}) Page sent from Console RID {sourceId} to RID {destinationId} via configured peer {system.PeerId}.");
+                            TrackSentPage(system, sourceId, destinationId);
                         }
                         catch (Exception ex)
                         {
@@ -5548,6 +5570,8 @@ namespace dvmconsole
                 menuRestoreSelectedChannels.IsChecked = settingsManager.RestoreSelectedChannelsOnStartup;
                 menuKeepWindowOnTop.IsChecked = settingsManager.KeepWindowOnTop;
                 menuDarkMode.IsChecked = settingsManager.DarkMode;
+                RefreshToolbarAlertTones();
+                audioManager.SetReceiveBoost(settingsManager.ReceiveBoostDb);
 
                 Topmost = settingsManager.KeepWindowOnTop;
                 UpdateBackground();
@@ -8260,66 +8284,6 @@ namespace dvmconsole
 
             globalPttState = false;
             GlobalPTTActivate(sender, e);
-        }
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
-        private async void btnAlert1_Click(object sender, RoutedEventArgs e)
-        {
-            await SendBuiltInAlertToneAsync(1);
-        }
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
-        private async void btnAlert2_Click(object sender, RoutedEventArgs e)
-        {
-            await SendBuiltInAlertToneAsync(2);
-        }
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
-        private async void btnAlert3_Click(object sender, RoutedEventArgs e)
-        {
-            await SendBuiltInAlertToneAsync(3);
-        }
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
-        private async void btnAlert4_Click(object sender, RoutedEventArgs e)
-        {
-            await SendBuiltInAlertToneAsync(4);
-        }
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
-        private async void btnAlert5_Click(object sender, RoutedEventArgs e)
-        {
-            await SendBuiltInAlertToneAsync(5);
-        }
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
-        private async void btnAlert6_Click(object sender, RoutedEventArgs e)
-        {
-            await SendBuiltInAlertToneAsync(6);
         }
 
         /// <summary>

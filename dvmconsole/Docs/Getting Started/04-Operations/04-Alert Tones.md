@@ -8,15 +8,13 @@ Alert tones provide paging, alerts, and channel hold tones.
 
 # Sending Alert Tones
 
+The six toolbar buttons send built-in tones. To put a custom tone on one, right-click it and choose the tone. The button then shows the tone's name.
+
 Toolbar alert tone buttons send configured alert audio to the appropriate selected or primary resource depending on the current workflow.
 
 Alert tone transmit still uses the configured resource, system, talkgroup, mode, and validation rules.
 
-If the target TG is unavailable on the connected FNE, the console blocks the action and shows:
-
-```
-Target TG unavailable on FNE
-```
+If the target TG is unavailable on the connected FNE, the console blocks the action and shows why on the card.
 
 ---
 
@@ -33,7 +31,7 @@ Busy, receiving, disabled, and RX-only resources are skipped. Turning hold off o
 Open from:
 
 ```
-Commands > Tones > Manage Custom Alert Tones
+Tones > Manage Custom Alert Tones
 ```
 
 The Alert Tone Manager lets you:
@@ -64,6 +62,8 @@ Each scheduled announcement stores:
 - next run time using the PC's local time
 - repeat interval in minutes for recurring announcements
 
+If more than one resource uses the target's system and talkgroup, for example on two DMR slots, the announcement is turned off instead of choosing one. Announcements that come due while the PC is asleep are skipped. Both are shown in the status bar and Event History.
+
 One-time announcements disable themselves after they run. Recurring announcements advance to the next future run time after each send.
 
 Double-click **Next Run** and enter `yyyy-MM-dd HH:mm` using 24-hour local time (for example, `2026-10-01 14:30`). Press Enter or leave the field to finish editing, then click **Save**. Invalid dates or times are highlighted and must be corrected before saving.
@@ -81,7 +81,7 @@ The console validates alert tone files when sending and expects:
 - mono
 - 8000 Hz
 
-If a file does not match, the console displays an error.
+If a file does not match, the tone is not sent and the console says why.
 
 ---
 
@@ -123,9 +123,9 @@ Use the confirmation prompt to avoid accidental removal.
 
 # Toneboard and Tab Assignment
 
-Open **View > Toneboard** or **Commands > Tones > Toneboard**. The board stays open while you use Console. Its bell buttons transmit to the same targets as the main window. They are not a local preview.
+Open **Tones > Toneboard**, press **Ctrl+T**, or use the toolbar button. The board stays open while you use Console. Its bell buttons transmit to the same targets as the main window. They are not a local preview.
 
-In **Manage Custom Alert Tones**, check one or more **Main tabs** or **Toneboard tabs** for each tone. For a board-only tone, clear the main tabs. To create a group, select a tone, enter a new tab name and click **Add to selected tone**. Only tabs with tones appear on the board.
+In **Manage Custom Alert Tones**, check one or more **Main tabs** or **Toneboard tabs** for each tone. For a board-only tone, clear the main tabs. To create a group, select a tone, enter a new tab name and click **Add to selected tone**. Only tabs with tones appear on the board. Right-click a tab on the board to rename or remove it. Removing a tab keeps its tones.
 
 Right-click either selector and choose **Fill Up** or **Fill Down** to replace that column's assignments in all rows above or below. Click **Save** to apply your changes.
 

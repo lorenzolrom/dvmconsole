@@ -38,6 +38,16 @@ namespace dvmconsole
         private static readonly TimeSpan DefaultTalkgroupReleaseDelay = TimeSpan.FromSeconds(2);
         private const int WasapiSharedModeOutputLatencyMilliseconds = 200;
         private bool localReceiveMuted;
+        private float receiveBoost = 1.0f;
+
+        /// <summary>
+        /// Sets the extra gain for received radio audio. Web streams, tones and the microphone monitor are unaffected.
+        /// </summary>
+        internal void SetReceiveBoost(double boostDb)
+        {
+            lock (talkgroupProvidersSync)
+                receiveBoost = (float)Math.Pow(10, SettingsManager.NormalizeReceiveBoostDb(boostDb) / 20);
+        }
 
         /// <summary>Mutes live local playback only; capture, recordings, patches, and alerts are unaffected.</summary>
         internal void SetLocalReceiveMuted(bool muted)
@@ -85,6 +95,7 @@ namespace dvmconsole
                     return;
                 var provider = GetOrCreateTalkgroupProvider(talkgroupId);
                 talkgroupLastAudioTimes[talkgroupId] = DateTime.UtcNow;
+                provider.gainProvider.Boost = receiveBoost;
                 provider.buffer.AddSamples(audioData, 0, audioData.Length);
             }
         }
