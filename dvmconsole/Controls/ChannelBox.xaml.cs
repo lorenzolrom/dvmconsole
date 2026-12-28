@@ -60,7 +60,11 @@ namespace dvmconsole.Controls
         private static readonly Brush KEY_LOADED_BRUSH = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#5CF08A"));
         private static readonly Brush KEY_MISSING_BRUSH = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FF5A5A"));
         private static readonly Brush KEY_IDLE_BRUSH = Brushes.White;
-        private static readonly Brush SMALL_ENCRYPTED_ID_BRUSH = new SolidColorBrush(Color.FromArgb(204, 0, 0, 0));
+        // The same colors, dark enough for the amber background of an encrypted call.
+        private static readonly Brush KEY_LOADED_DARK_BRUSH = new SolidColorBrush(Color.FromRgb(0x00, 0x55, 0x20));
+        private static readonly Brush KEY_MISSING_DARK_BRUSH = new SolidColorBrush(Color.FromRgb(0xA8, 0x00, 0x00));
+        private static readonly Brush SMALL_MODE_BRUSH = new SolidColorBrush(Color.FromArgb(0xD9, 0xFF, 0xFF, 0xFF));
+        private static readonly Brush TAR_BRUSH = new SolidColorBrush(Color.FromRgb(0xD7, 0xB2, 0xFF));
 
         public readonly static Border BORDER_DEFAULT;
         public readonly static Border BORDER_GREEN;
@@ -70,8 +74,12 @@ namespace dvmconsole.Controls
         public readonly static LinearGradientBrush DARK_GRAY_GRADIENT;      // Delected/Disconnected Color
         public readonly static LinearGradientBrush BLUE_GRADIENT;           // Selected Channel Color
         public readonly static LinearGradientBrush RED_GRADIENT;            // Playback Selected Color
-        public readonly static LinearGradientBrush GREEN_GRADIENT;          // Clear Rx Color
-        public readonly static LinearGradientBrush ORANGE_GRADIENT;         // Encrypted Rx Color
+        public readonly static LinearGradientBrush GREEN_GRADIENT;
+        public readonly static LinearGradientBrush ORANGE_GRADIENT;
+
+        // Keep receive colors independent of the shared PTT, page and status brushes.
+        private static readonly LinearGradientBrush CLEAR_RX_GRADIENT;
+        private static readonly LinearGradientBrush SECURE_RX_GRADIENT;
 
         private const string ERR_NO_LOADED_ENC_KEY = "does not have a loaded encryption key";
 
@@ -1093,6 +1101,15 @@ namespace dvmconsole.Controls
 
             ORANGE_GRADIENT.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#F0FFAF00"), 0.535));
             ORANGE_GRADIENT.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#F0C68700"), 0.567));
+
+            CLEAR_RX_GRADIENT = GREEN_GRADIENT.Clone();
+            CLEAR_RX_GRADIENT.GradientStops[0].Color = Color.FromRgb(0x00, 0x70, 0x2A);
+            CLEAR_RX_GRADIENT.GradientStops[1].Color = Color.FromRgb(0x00, 0x55, 0x20);
+
+            SECURE_RX_GRADIENT = ORANGE_GRADIENT.Clone();
+            SECURE_RX_GRADIENT.GradientStops[0].Color = Color.FromRgb(0xFF, 0xC9, 0x33);
+            SECURE_RX_GRADIENT.GradientStops[1].Color = Color.FromRgb(0xD8, 0x98, 0x0B);
+
             BORDER_DEFAULT = new Border
             {
                 BorderBrush = new SolidColorBrush(Colors.LightGray),
@@ -1617,7 +1634,9 @@ namespace dvmconsole.Controls
             bool loaded = HasLoadedTransmitKey();
             string key = $"{ConfiguredChannel.Algo?.Trim().ToUpperInvariant()} key {ConfiguredChannel.GetKeyId():X}";
             KeyIndicatorVisibility = Visibility.Visible;
-            KeyIndicatorBrush = !IsTxEncrypted ? KEY_IDLE_BRUSH : loaded ? KEY_LOADED_BRUSH : KEY_MISSING_BRUSH;
+            bool dark = HasSecureBackground;
+            KeyIndicatorBrush = !IsTxEncrypted ? (dark ? Brushes.Black : KEY_IDLE_BRUSH)
+                : loaded ? (dark ? KEY_LOADED_DARK_BRUSH : KEY_LOADED_BRUSH) : (dark ? KEY_MISSING_DARK_BRUSH : KEY_MISSING_BRUSH);
             KeyIndicatorOpacity = IsTxEncrypted ? 1.0 : 0.4;
             KeyIndicatorToolTip = $"{key} is {(loaded ? "loaded" : "not loaded")}." +
                 (!IsTxEncrypted ? " Transmitting clear; the key is only used for encrypted receive." :
@@ -1645,10 +1664,16 @@ namespace dvmconsole.Controls
             string algorithm = locked ? DescribeReceiveAlgorithm?.Invoke() : null;
             LockIndicatorVisibility = locked ? Visibility.Visible : Visibility.Collapsed;
             LockIndicatorStrokeVisibility = muted ? Visibility.Visible : Visibility.Collapsed;
-            LockIndicatorBrush = muted ? KEY_MISSING_BRUSH : Brushes.Yellow;
+            bool dark = HasSecureBackground;
+            LockIndicatorBrush = muted ? (dark ? KEY_MISSING_DARK_BRUSH : KEY_MISSING_BRUSH) : dark ? Brushes.Black : Brushes.Yellow;
             LockIndicatorToolTip = "Encrypted call" + (string.IsNullOrWhiteSpace(algorithm) ? string.Empty : $" ({algorithm})") +
                 (muted ? " \u2014 no key, muted" : string.Empty);
         }
+
+        /// <summary>
+        /// Whether the card shows the amber of an encrypted call, where light text and icons are lost.
+        /// </summary>
+        private bool HasSecureBackground => IsReceivingEncrypted && !emergencyLit && !IsLocalPlayback;
 
         /// <summary>
         /// Updates the card's name, last ID and tags, which are arranged differently on small cards.
@@ -1665,6 +1690,12 @@ namespace dvmconsole.Controls
 
             bool small = CardSize == ResourceCardSize.Small;
             string last = LastSrcId ?? string.Empty;
+            bool dark = HasSecureBackground;
+            ChannelTextBlock.Foreground = dark ? Brushes.Black : Brushes.White;
+            LastSrcIdTextBlock.Foreground = SystemTextBlock.Foreground = dark ? Brushes.Black : Brushes.Gold;
+            TarTextBlock.Foreground = SmallTarTextBlock.Foreground = dark ? Brushes.Indigo : TAR_BRUSH;
+            SmallModeTextBlock.Foreground = dark ? Brushes.Black : SMALL_MODE_BRUSH;
+            InactiveTextBlock.Foreground = dark ? Brushes.Black : Brushes.Orange;
             ChannelTextBlock.Text = small ? ChannelName : $"{ChannelName} ({ChannelMode})";
             CardToolTip = small ? $"{ChannelName} ({ChannelMode}) \u00B7 {SystemName}\n{last}" : ChannelName;
             // The icons follow the name, or on small cards sit at the end of the line, before the patch icon.
@@ -1680,7 +1711,6 @@ namespace dvmconsole.Controls
             {
                 SmallTagPanel.Visibility = Visibility.Collapsed;
                 LastSrcIdTextBlock.Text = last;
-                LastSrcIdTextBlock.Foreground = Brushes.Gold;
                 return;
             }
 
@@ -1693,8 +1723,8 @@ namespace dvmconsole.Controls
                 }
             }
             LastSrcIdTextBlock.Text = talkgroupInactive ? "TG inactive" : last;
-            // Gold is lost on the orange of an encrypted call.
-            LastSrcIdTextBlock.Foreground = IsReceivingEncrypted ? SMALL_ENCRYPTED_ID_BRUSH : talkgroupInactive ? Brushes.Orange : Brushes.Gold;
+            if (talkgroupInactive && !dark)
+                LastSrcIdTextBlock.Foreground = Brushes.Orange;
             LayoutSmallTags();
         }
 
@@ -1791,17 +1821,19 @@ namespace dvmconsole.Controls
                 return;
             }
 
+            RefreshEncryptionState();
+            UpdateCardText();
             if (emergencyLit)
             {
                 SetCardBackground(RED_GRADIENT);
             }
             else if (IsReceivingEncrypted)
             {
-                SetCardBackground(ORANGE_GRADIENT);
+                SetCardBackground(SECURE_RX_GRADIENT);
             }
             else if (IsReceiving)
             {
-                SetCardBackground(GREEN_GRADIENT);
+                SetCardBackground(CLEAR_RX_GRADIENT);
             }
             else
             {

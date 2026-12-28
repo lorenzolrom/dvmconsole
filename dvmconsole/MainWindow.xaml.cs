@@ -35,9 +35,6 @@ using NWaves.Signals;
 
 using MaterialDesignThemes.Wpf;
 
-using YamlDotNet.Serialization;
-using YamlDotNet.Serialization.NamingConventions;
-
 using dvmconsole.Controls;
 
 using Constants = fnecore.Constants;
@@ -119,6 +116,7 @@ namespace dvmconsole
         private bool isShuttingDown = false;
         private bool shutdownComplete;
         private bool isReloadingResources;
+        private bool isReadingCodeplug;
         private Task resourceReloadTask = Task.CompletedTask;
         private bool suppressSelectedResourcePersistence = false;
         private bool globalPttState = false;
@@ -1122,45 +1120,66 @@ namespace dvmconsole
         }
 
         /// <summary>
-        /// Helper to load the codeplug.
+        /// Validate before entering the destructive part of a resource reload.
         /// </summary>
         /// <param name="filePath"></param>
         /// <returns>True when the file is now in use; otherwise the previous codeplug, if any, still is.</returns>
         private async Task<bool> LoadCodeplug(string filePath)
         {
-            Codeplug loaded;
-            List<string> problems;
+            if (isShuttingDown || isReloadingResources || isReadingCodeplug)
+                return false;
+
+            // Check the whole file first, so a mistake in it cannot take down the codeplug in use.
+            Codeplug candidate;
+            isReadingCodeplug = true;
             try
             {
-                // Check the whole file first, so a mistake in it cannot take down the codeplug in use.
-                loaded = CodeplugLoader.Load(filePath, out problems);
+                candidate = await Task.Run(() => CodeplugLoader.Load(filePath));
             }
-            catch (CodeplugLoadException ex)
+            catch (Exception ex)
             {
-                Log.WriteWarning($"Codeplug '{Path.GetFileName(filePath)}' was not loaded. {ex.Message}");
+                if (isShuttingDown)
+                    return false;
+
+                string reason = ex is InvalidDataException ? ex.Message : "Unexpected error reading the codeplug.";
+                Log.WriteWarning($"Codeplug '{Path.GetFileName(filePath)}' was not loaded. {reason}");
                 bool keepsCurrent = Codeplug != null;
                 if (!keepsCurrent)
                     DisableControls();
-                loadErrorBanner.Message = $"{Path.GetFileName(filePath)} was not loaded. {ex.Message}" +
+                loadErrorBanner.Message = $"{Path.GetFileName(filePath)} was not loaded. {reason}" +
                     (keepsCurrent ? "\nThe codeplug you already had open is still in use." : string.Empty);
                 return false;
             }
+            finally
+            {
+                isReadingCodeplug = false;
+            }
 
-            await ReloadResourcesAsync((_, _) => LoadCodeplugCore(loaded));
-            if (!ReferenceEquals(Codeplug, loaded))
+            if (isShuttingDown)
+                return false;
+            await ReloadResourcesAsync((_, _) => LoadCodeplugCore(candidate));
+            if (!ReferenceEquals(Codeplug, candidate))
                 return false;
             loadErrorBanner.Message = null;
-
-            if (problems.Count > 0 && !isShuttingDown)
-            {
-                foreach (string problem in problems)
-                    Log.WriteWarning($"Codeplug: {problem}");
-                const int shown = 12;
-                string more = problems.Count > shown ? $"\n\nand {problems.Count - shown} more, listed in the debug log." : string.Empty;
-                MessageBox.Show($"{Path.GetFileName(filePath)} is loaded, but some settings need correcting:\n\n" +
-                    string.Join("\n\n", problems.Take(shown)) + more, "Codeplug Problems", MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
+            ReportCodeplugProblems(candidate);
             return true;
+        }
+
+        /// <summary>
+        /// Lists the settings to correct in a codeplug that was loaded anyway.
+        /// </summary>
+        private void ReportCodeplugProblems(Codeplug codeplug)
+        {
+            List<string> problems = codeplug.LoadWarnings;
+            if (problems.Count == 0 || isShuttingDown)
+                return;
+
+            foreach (string problem in problems)
+                Log.WriteWarning($"Codeplug: {problem}");
+            const int shown = 12;
+            string more = problems.Count > shown ? $"\n\nand {problems.Count - shown} more, listed in the debug log." : string.Empty;
+            MessageBox.Show($"{Path.GetFileName(codeplug.SourcePath)} is loaded, but some settings need correcting:\n\n" +
+                string.Join("\n\n", problems.Take(shown)) + more, "Codeplug Problems", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
         /// <summary>
@@ -1177,7 +1196,7 @@ namespace dvmconsole
         /// </summary>
         private async void CloseCodeplug_Click(object sender, RoutedEventArgs e)
         {
-            if (Codeplug == null || isReloadingResources)
+            if (Codeplug == null || isReloadingResources || isReadingCodeplug)
                 return;
             if (MessageBox.Show("Close the codeplug? All systems will be disconnected.", "Close Codeplug",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
@@ -1273,6 +1292,8 @@ namespace dvmconsole
             {
                 settingsManager.EndResourceReload(completed);
                 isReloadingResources = false;
+                if (!isShuttingDown)
+                    RefreshToneboard();
                 IsEnabled = !isShuttingDown;
                 UpdateEmptyConsole();
                 Cursor = Cursors.Arrow;
@@ -1374,7 +1395,7 @@ namespace dvmconsole
             catch (Exception ex) { Log.StackTrace(ex, false); }
         }
 
-        private void LoadCodeplugCore(Codeplug loaded)
+        private void LoadCodeplugCore(Codeplug candidate)
         {
             Log.Startup("Loading codeplug");
             ForgetEmergencies();
@@ -1385,10 +1406,8 @@ namespace dvmconsole
 
             try
             {
-                Codeplug = loaded;
-                string filePath = loaded.SourcePath;
-
-                patchGroupsWindow.SetMembershipContext(filePath);
+                Codeplug = candidate;
+                patchGroupsWindow.SetMembershipContext(candidate.SourcePath);
                 patchGroupsWindow.SetPatchGroups(Codeplug.Groups, GetConfiguredChannels());
                 PruneSettingsForLoadedCodeplug();
                 patchGroupModes = patchGroupsWindow.GetPatchGroupModes();
@@ -1414,7 +1433,7 @@ namespace dvmconsole
                 MainWindow_SizeChanged(this, null);
                 if (!isShuttingDown)
                 {
-                    settingsManager.LastCodeplugPath = filePath;
+                    settingsManager.LastCodeplugPath = candidate.SourcePath;
                     settingsManager.SaveSettings();
                     Log.Startup("Codeplug loaded");
                 }
@@ -2075,9 +2094,12 @@ namespace dvmconsole
             if (toneboardWindow == null)
             {
                 toneboardWindow = new ToneboardWindow(SendAlertTone, ManageAlertTones_Click, RenameToneboardTab) { Owner = this };
+                toneboardWindow.EditPage += EditToneboardPage;
+                toneboardWindow.RemovePage += RemoveToneboardPage;
+                toneboardWindow.SendPage += SendToneboardPageAsync;
                 toneboardWindow.Closed += (_, _) => toneboardWindow = null;
                 ReleasePttOnEscape(toneboardWindow);
-                toneboardWindow.RefreshTones(settingsManager.GetAlertToneConfigs());
+                RefreshToneboard();
                 toneboardWindow.Show();
             }
 
@@ -2089,7 +2111,8 @@ namespace dvmconsole
         private void LoadAlertToneWidgets(TabItem defaultTab = null)
         {
             List<SettingsManager.AlertToneConfig> tones = settingsManager.GetAlertToneConfigs();
-            toneboardWindow?.RefreshTones(tones);
+            if (!isReloadingResources)
+                RefreshToneboard(tones);
             if (!settingsManager.ShowAlertTones || Codeplug == null)
                 return;
 
@@ -2816,6 +2839,8 @@ namespace dvmconsole
             {
                 EndTarRxRecordingFromChannelState(system, config, channel, status, endTime);
                 patchManager.HandleCallEnd(system.Name, config.Tgid, channel.RxStreamId);
+                // The next call may reuse this stream ID and must warn again.
+                patchForwardWarnings.Remove(BuildPatchTargetKey(system.Name, config.Tgid));
             }
             ClearReceiveState(channel, status);
             if (ownsOutput)
@@ -2848,7 +2873,10 @@ namespace dvmconsole
             EndTarRxRecordingFromChannelState(system, cpgChannel, channel, slotStatus, DateTime.Now);
             ClearReceiveState(channel, slotStatus);
             if (ownsOutput)
+            {
+                patchForwardWarnings.Remove(BuildPatchTargetKey(channel.ResourceSystemName, channel.DstId));
                 audioManager.StopTalkgroupStream(channel.AudioOutputKey);
+            }
             UpdateTabAudioIndicatorForChannel(channel);
         }
 
@@ -5125,25 +5153,14 @@ namespace dvmconsole
             }
         }
 
-        private Task ApplyImportedSettingsToRuntime()
+        private async Task ApplyImportedSettingsToRuntime(Codeplug candidate)
         {
-            Codeplug imported = null;
-            if (!string.IsNullOrWhiteSpace(settingsManager.LastCodeplugPath) && File.Exists(settingsManager.LastCodeplugPath))
-            {
-                try
-                {
-                    imported = CodeplugLoader.Load(settingsManager.LastCodeplugPath, out List<string> problems);
-                    foreach (string problem in problems)
-                        Log.WriteWarning($"Codeplug: {problem}");
-                }
-                catch (CodeplugLoadException ex)
-                {
-                    Log.WriteWarning($"The codeplug named in the imported settings was not loaded. {ex.Message}");
-                    ShowOperatorNotice($"The codeplug named in the imported settings was not loaded. {ex.Message}");
-                }
-            }
+            bool opensCodeplug = candidate != null;
+            // A partial settings import must not reopen a changed or missing file on disk.
+            if (candidate == null && !string.IsNullOrWhiteSpace(settingsManager.LastCodeplugPath))
+                candidate = Codeplug;
 
-            return ReloadResourcesAsync((channels, streams) =>
+            await ReloadResourcesAsync((channels, streams) =>
             {
                 menuToggleLockWidgets.IsChecked = settingsManager.LockWidgets;
                 menuSnapCallHistory.IsChecked = settingsManager.SnapCallHistoryToWindow;
@@ -5162,11 +5179,13 @@ namespace dvmconsole
                 audioManager.ReloadOutputDevices();
                 ApplyConfiguredInputDevice();
 
-                if (imported != null)
-                    LoadCodeplugCore(imported);
+                if (candidate != null)
+                    LoadCodeplugCore(candidate);
                 else
                     GenerateChannelWidgetsCore(channels, streams);
             });
+            if (opensCodeplug && ReferenceEquals(Codeplug, candidate))
+                ReportCodeplugProblems(candidate);
         }
 
         /// <summary>
@@ -7473,9 +7492,16 @@ namespace dvmconsole
         }
 
         /// <summary>
+        /// Blocked destinations that were already logged, by inbound resource and its current stream. Cleared
+        /// when the inbound call ends. Kept outside the patch manager's source state, which can go stale during a call.
+        /// UI thread only.
+        /// </summary>
+        private readonly Dictionary<string, (uint StreamId, HashSet<string> Targets)> patchForwardWarnings = new();
+
+        /// <summary>
         /// Starts an outbound patch forward call to destination member.
         /// </summary>
-        private uint BeginPatchForward(string systemName, string tgid, uint sourceId)
+        private uint BeginPatchForward(string systemName, string tgid, uint sourceId, string inboundKey, uint inboundStreamId)
         {
             if (!TryResolvePatchEndpoint(systemName, tgid, out ChannelBox channelBox, out Codeplug.Channel cpgChannel, out Codeplug.System system, out PeerSystem fne))
             {
@@ -7511,11 +7537,15 @@ namespace dvmconsole
                 return 0;
             }
 
-            // This is tried again for every patched frame, so it must not raise operator warnings.
+            // A blocked destination is retried on every audio frame, so log it only once per inbound call.
+            if (!patchForwardWarnings.TryGetValue(inboundKey, out var warned) || warned.StreamId != inboundStreamId)
+                patchForwardWarnings[inboundKey] = warned = (inboundStreamId, new HashSet<string>());
+            string targetKey = BuildPatchTargetKey(systemName, tgid);
             if (!ValidateTalkgroupAvailability(fne, cpgChannel, channelBox, showWarning: false))
             {
                 channelBox.ShowStatusMessage("PATCH: TG UNAVAILABLE", "This resource could not take the patched call. The debug log says why.");
-                Log.WriteWarning($"Patch forward target blocked: {channelBox.ChannelName} ({systemName} TG {tgid}) is unavailable on the FNE.");
+                if (warned.Targets.Add(targetKey))
+                    Log.WriteWarning($"Patch forward target blocked: {channelBox.ChannelName} ({systemName} TG {tgid}) is unavailable on the FNE.");
                 return 0;
             }
 
@@ -7558,12 +7588,12 @@ namespace dvmconsole
         /// <summary>
         /// UI-thread wrapper for patch forward call starts.
         /// </summary>
-        private uint BeginPatchForwardOnUiThread(string systemName, string tgid, uint sourceId)
+        private uint BeginPatchForwardOnUiThread(string systemName, string tgid, uint sourceId, string inboundKey, uint inboundStreamId)
         {
             if (Dispatcher.CheckAccess())
-                return BeginPatchForward(systemName, tgid, sourceId);
+                return BeginPatchForward(systemName, tgid, sourceId, inboundKey, inboundStreamId);
 
-            return Dispatcher.Invoke(() => BeginPatchForward(systemName, tgid, sourceId));
+            return Dispatcher.Invoke(() => BeginPatchForward(systemName, tgid, sourceId, inboundKey, inboundStreamId));
         }
 
         /// <summary>

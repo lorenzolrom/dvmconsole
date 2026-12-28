@@ -127,6 +127,8 @@ Use **Click to edit** beside a fixed slot, then click the desired resource card 
 
 Turn off **PTT keys work while the console is in the background** if the keys should only work while a console window is in front.
 
+A PTT key pressed while **Ctrl**, **Alt**, or **Win** is held is ignored, so shortcuts such as Ctrl+C do not key up. A modifier can still be a PTT key itself, and holding it does not block the other PTT keys.
+
 Keyboard PTT is suspended throughout editing and resource picking. Use **Set Key** to capture a key, **Esc** to cancel capture, **Clear** to disable a slot, and **Save** to apply. Cancelling the editor discards unsaved changes. Existing global shortcuts remain in slot 1 without a settings migration.
 
 ---

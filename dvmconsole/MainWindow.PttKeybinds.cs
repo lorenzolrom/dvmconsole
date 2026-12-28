@@ -228,9 +228,18 @@ namespace dvmconsole
             Keys.ShiftKey or Keys.LShiftKey or Keys.RShiftKey or
             Keys.LWin or Keys.RWin;
 
-        private static bool IsShortcutModifierDown() =>
-            IsShortcutKeyPhysicallyDown(Keys.ControlKey) || IsShortcutKeyPhysicallyDown(Keys.Menu) ||
-            IsShortcutKeyPhysicallyDown(Keys.LWin) || IsShortcutKeyPhysicallyDown(Keys.RWin);
+        /// <summary>
+        /// Determines whether Ctrl, Alt or Win is held as a shortcut modifier. One that is transmitting on a
+        /// resource does not count, so it cannot block the other PTT keys. One whose resource is inactive, timed
+        /// out or deselected, or that only toggles PTT, still counts; otherwise Ctrl+C could key up C's resource.
+        /// </summary>
+        private bool IsShortcutModifierDown() =>
+            new[] { Keys.LControlKey, Keys.RControlKey, Keys.LMenu, Keys.RMenu, Keys.LWin, Keys.RWin }
+                .Any(modifier => !IsHoldingPtt(modifier) && IsShortcutKeyPhysicallyDown(modifier));
+
+        private bool IsHoldingPtt(Keys key) => keyboardPttDown.TryGetValue(key, out var pressed) &&
+            !pressed.Toggle && keyboardPttTargets.TryGetValue(pressed.Slot, out List<ChannelBox> targets) &&
+            targets.Any(card => card.IsTransmittingFor(keyboardPttOwners[pressed.Slot - 1]));
 
         private static bool IsShortcutKeyPhysicallyDown(Keys key) => (GetAsyncKeyState((int)key) & 0x8000) != 0;
 

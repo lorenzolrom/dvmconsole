@@ -58,10 +58,12 @@ namespace dvmconsole
         /// </summary>
         private string FindStartupCodeplug()
         {
-            if (!string.IsNullOrEmpty(settingsManager.LastCodeplugPath) && File.Exists(settingsManager.LastCodeplugPath))
-                return settingsManager.LastCodeplugPath;
+            string last = string.IsNullOrWhiteSpace(settingsManager.LastCodeplugPath) ? null : settingsManager.LastCodeplugPath;
+            if (File.Exists(last))
+                return last;
+            // Without a fallback, still try the missing file, so the operator is told about it.
             return new[] { "codeplug.yml", "codeplug.yaml" }
-                .Select(name => Path.Combine(SettingsManager.UserAppDataPath, name)).FirstOrDefault(File.Exists);
+                .Select(name => Path.Combine(SettingsManager.UserAppDataPath, name)).FirstOrDefault(File.Exists) ?? last;
         }
 
         /// <summary>

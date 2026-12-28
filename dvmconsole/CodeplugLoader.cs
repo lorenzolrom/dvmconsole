@@ -20,16 +20,6 @@ using YamlDotNet.Serialization.NamingConventions;
 namespace dvmconsole
 {
     /// <summary>
-    /// A codeplug that cannot be used, with a message meant for the operator.
-    /// </summary>
-    internal sealed class CodeplugLoadException : Exception
-    {
-        public CodeplugLoadException(string message) : base(message)
-        {
-        }
-    }
-
-    /// <summary>
     /// Reads and checks a codeplug without touching the one in use.
     /// </summary>
     internal static class CodeplugLoader
@@ -41,13 +31,13 @@ namespace dvmconsole
         private static readonly Regex NAME_LINE = new(@"^\s*(?:-\s+)?name\s*:\s*(.+?)\s*(?:#.*)?$", RegexOptions.CultureInvariant);
 
         /// <summary>
-        /// Loads a codeplug and lists the problems that do not prevent using it.
+        /// Loads a codeplug. Problems that do not prevent using it are listed in its <see cref="Codeplug.LoadWarnings"/>,
+        /// naming the zone and channel.
         /// </summary>
         /// <param name="filePath">Codeplug path.</param>
-        /// <param name="problems">Settings the operator should correct, naming the zone and channel.</param>
         /// <returns>The normalized codeplug.</returns>
-        /// <exception cref="CodeplugLoadException">The file cannot be used at all.</exception>
-        public static Codeplug Load(string filePath, out List<string> problems)
+        /// <exception cref="InvalidDataException">The file cannot be used at all.</exception>
+        public static Codeplug Load(string filePath)
         {
             string yaml;
             try
@@ -57,40 +47,58 @@ namespace dvmconsole
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException)
             {
-                throw new CodeplugLoadException($"The file could not be read: {ex.Message}");
+                throw new InvalidDataException($"The file could not be read: {ex.Message}");
             }
 
             Codeplug codeplug = Parse(yaml);
             codeplug.SourcePath = filePath;
-            problems = Normalize(codeplug);
+            codeplug.LoadWarnings.AddRange(Normalize(codeplug));
             return codeplug;
         }
 
         internal static Codeplug Parse(string yaml)
         {
             Codeplug codeplug;
+            string repeated = null;
             try
             {
-                codeplug = new DeserializerBuilder()
-                    .WithNamingConvention(CamelCaseNamingConvention.Instance)
-                    .IgnoreUnmatchedProperties()
-                    .Build()
-                    .Deserialize<Codeplug>(yaml);
+                codeplug = Deserialize(yaml, rejectRepeated: true);
             }
-            catch (YamlException ex)
+            catch (YamlException strict)
             {
-                throw new CodeplugLoadException(DescribeYamlError(yaml, ex));
+                try
+                {
+                    // Earlier versions used the last value of a repeated setting, so it must not stop the file from loading.
+                    codeplug = Deserialize(yaml, rejectRepeated: false);
+                }
+                catch (YamlException ex)
+                {
+                    throw new InvalidDataException(DescribeYamlError(yaml, ex));
+                }
+                repeated = $"{LocateYamlError(yaml, strict)}: this is set more than once. The last value is used.";
             }
 
             if (codeplug == null || codeplug.Systems == null && codeplug.Zones == null)
-                throw new CodeplugLoadException("The file has no systems and no zones, so it is not a console codeplug.");
+                throw new InvalidDataException("The file has no systems and no zones, so it is not a console codeplug.");
+            if (repeated != null)
+                codeplug.LoadWarnings.Add(repeated);
             return codeplug;
+        }
+
+        private static Codeplug Deserialize(string yaml, bool rejectRepeated)
+        {
+            DeserializerBuilder builder = new DeserializerBuilder()
+                .WithNamingConvention(CamelCaseNamingConvention.Instance)
+                .IgnoreUnmatchedProperties();
+            if (rejectRepeated)
+                builder.WithDuplicateKeyChecking();
+            return builder.Build().Deserialize<Codeplug>(yaml);
         }
 
         /// <summary>
         /// Names the line, setting, and item an error is in. The value is left out because it may be a password or key.
         /// </summary>
-        private static string DescribeYamlError(string yaml, YamlException error)
+        private static string LocateYamlError(string yaml, YamlException error)
         {
             string[] lines = yaml.Split('\n');
             int index = Math.Clamp((int)error.Start.Line - 1, 0, lines.Length - 1);
@@ -107,16 +115,20 @@ namespace dvmconsole
                 indent = Math.Min(indent, IndentOf(lines[i]));
             }
 
-            string where = $"Line {index + 1}" +
+            return $"Line {index + 1}" +
                 (setting == null ? string.Empty : $", setting '{setting}'") +
                 (item == null ? string.Empty : $" in '{item}'");
+        }
+
+        private static string DescribeYamlError(string yaml, YamlException error)
+        {
             // Only a range check of ours is safe to repeat; a parser message can quote the value.
             string reason = error.InnerException is ArgumentOutOfRangeException range
                 ? range.Message.Split('\n')[0].Split(" (Parameter")[0]
                 : error.InnerException is FormatException or OverflowException or InvalidCastException
                     ? "the value is not the kind of value this setting takes."
                     : "the YAML is not valid here. Check the indentation, quotes, and colons on this line and the one before it.";
-            return $"{where}: {reason}";
+            return $"{LocateYamlError(yaml, error)}: {reason}";
         }
 
         private static int IndentOf(string line)
@@ -142,7 +154,7 @@ namespace dvmconsole
             {
                 Codeplug.System system = codeplug.Systems[i];
                 if (string.IsNullOrWhiteSpace(system.Name))
-                    throw new CodeplugLoadException($"System {i + 1} has no 'name'.");
+                    throw new InvalidDataException($"System {i + 1} has no 'name'.");
 
                 string original = system.Name;
                 if (system.Name.Length > MAX_SYSTEM_NAME_LEN)
@@ -157,6 +169,9 @@ namespace dvmconsole
                     problems.Add($"System '{system.Name}': 'address' is missing.");
                 if (system.Port is < 1 or > 65535)
                     problems.Add($"System '{system.Name}': 'port' must be from 1 to 65535.");
+                if (!string.IsNullOrWhiteSpace(system.KmfPresharedKey) &&
+                    (system.KmfPresharedKey.Length != 64 || !system.KmfPresharedKey.All(Uri.IsHexDigit)))
+                    throw new InvalidDataException($"System '{system.Name}': 'kmfPresharedKey' must be 64 hexadecimal characters.");
                 if (!uint.TryParse(system.Rid, out uint rid) || rid is 0 or > 0xFFFFFF)
                     problems.Add($"System '{system.Name}': 'rid' must be a number from 1 to 16777215.");
             }
@@ -227,8 +242,7 @@ namespace dvmconsole
                 mode = Codeplug.ChannelMode.P25;
             }
 
-            // An omitted slot reads as zero.
-            if (mode == Codeplug.ChannelMode.DMR && channel.Slot is < 0 or > 2)
+            if (mode == Codeplug.ChannelMode.DMR && channel.Slot is < 1 or > 2)
                 problems.Add($"{where}: 'slot' is {channel.Slot}. Expected 1 or 2; slot 1 is used.");
             if (channel.Slot is < 1 or > 2)
                 channel.Slot = 1;
