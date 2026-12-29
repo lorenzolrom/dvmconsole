@@ -104,8 +104,9 @@ namespace dvmconsole
                 StartKeyboardPttWatchdog();
                 return;
             }
-            // Ignore label input until key release, including repeats after closing the dialog.
-            if (editingRegionLabel)
+            // Ignore label input until key release, including repeats after closing the dialog. The same goes for what is
+            // typed in the codeplug editor.
+            if (editingRegionLabel || codeplugEditorWindow?.IsTyping == true)
             {
                 ignoredHeldPttKeys.Add(key);
                 StartKeyboardPttWatchdog();

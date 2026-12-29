@@ -77,6 +77,11 @@ namespace dvmconsole
                 }
                 repeated = $"{LocateYamlError(yaml, strict)}: this is set more than once. The last value is used.";
             }
+            catch (InvalidOperationException)
+            {
+                // The parser gives up without a line when a bracket or quote is never closed.
+                throw new InvalidDataException("The YAML is not valid. Check that every quote and bracket is closed.");
+            }
 
             if (codeplug == null || codeplug.Systems == null && codeplug.Zones == null)
                 throw new InvalidDataException("The file has no systems and no zones, so it is not a console codeplug.");

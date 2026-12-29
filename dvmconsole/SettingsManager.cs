@@ -102,6 +102,11 @@ namespace dvmconsole
         /// </summary>
         public string LastCodeplugPath { get; set; } = null;
 
+        /// <summary>
+        /// Which codeplug the setup in these settings is for (<see cref="ConfigurationSetup"/>).
+        /// </summary>
+        public SetupOwner CodeplugSetup { get; set; }
+
         /// <summary>Local USB relay assignments and startup test preference.</summary>
         public ConsoleGpioSettings ConsoleGpio { get; set; } = ConsoleGpioSettings.Normalize(null);
 
@@ -900,6 +905,109 @@ namespace dvmconsole
             return snapshot;
         }
 
+        /// <summary>
+        /// A copy of the settings that belong to a codeplug rather than to this computer.
+        /// </summary>
+        /// <param name="codeplugPath">Codeplug whose groups and Toneboard pages are meant.</param>
+        internal SetupValues CaptureSetup(string codeplugPath)
+        {
+            string context = NormalizePatchMembershipKey(codeplugPath);
+            return new SetupValues
+            {
+                ChannelPositions = ChannelPositions,
+                SystemStatusPositions = SystemStatusPositions,
+                WebStreamPositions = WebStreamPositions,
+                RegionFrames = RegionFrames,
+                AlertTones = GetAlertToneConfigs(),
+                ToolbarAlertTones = ToolbarAlertTones,
+                AlertToneSchedules = AlertToneSchedules,
+                TonePresets = TonePresets,
+                DtmfPresets = DtmfPresets,
+                ToneboardPages = ToneboardPages.Where(page => page != null && NormalizePatchMembershipKey(page.CodeplugPath) == context)
+                    .Select(page => page.CopyFor(null)).ToList(),
+                ChannelVolumes = ChannelVolumes,
+                SelectableEncryptionStates = SelectableEncryptionStates,
+                WebStreamVolumes = WebStreamVolumes,
+                TarChannelConfigs = TarChannelConfigs,
+                HiddenResourceZones = HiddenResourceZones,
+                ResourceZoneOrder = ResourceZoneOrder,
+                // Selections are only kept while they are restored at startup; otherwise nothing is known about them.
+                SelectedChannels = RestoreSelectedChannelsOnStartup ? SelectedChannels : null,
+                SelectedWebStreams = RestoreSelectedChannelsOnStartup ? SelectedWebStreams : null,
+                PatchGroupMemberships = GetPatchGroupMemberships(codeplugPath),
+                PatchGroupModes = GetPatchGroupModes(codeplugPath),
+                PatchGroupEnabledStates = GetPatchGroupEnabledStates(codeplugPath)
+            }.Clone();
+        }
+
+        /// <summary>
+        /// Replaces the settings that belong to a codeplug. The caller saves them.
+        /// </summary>
+        /// <param name="setup">The new setup.</param>
+        /// <param name="codeplugPath">Codeplug its groups and Toneboard pages are for.</param>
+        /// <param name="withGroups">False to leave the groups and pages saved for that codeplug as they are.</param>
+        internal void ApplySetup(SetupValues setup, string codeplugPath, bool withGroups = true)
+        {
+            SetupValues values = setup.Clone();
+            ChannelPositions = values.ChannelPositions;
+            SystemStatusPositions = values.SystemStatusPositions;
+            WebStreamPositions = values.WebStreamPositions;
+            RegionFrames = values.RegionFrames;
+            AlertTones = values.AlertTones;
+            // Without tones these would bring back the ones of the codeplug before.
+            AlertToneFilePaths = new List<string>();
+            AlertTonePositions = new Dictionary<string, ChannelPosition>();
+            AlertToneTabs = new Dictionary<string, string>();
+            ToolbarAlertTones = values.ToolbarAlertTones;
+            AlertToneSchedules = values.AlertToneSchedules;
+            TonePresets = values.TonePresets;
+            DtmfPresets = values.DtmfPresets;
+            ChannelVolumes = values.ChannelVolumes;
+            SelectableEncryptionStates = values.SelectableEncryptionStates;
+            WebStreamVolumes = values.WebStreamVolumes;
+            TarChannelConfigs = values.TarChannelConfigs;
+            HiddenResourceZones = values.HiddenResourceZones;
+            ResourceZoneOrder = values.ResourceZoneOrder;
+            SelectedChannels = RestoreSelectedChannelsOnStartup ? values.SelectedChannels : new List<string>();
+            SelectedWebStreams = RestoreSelectedChannelsOnStartup ? values.SelectedWebStreams : new List<string>();
+            if (withGroups)
+            {
+                ForgetCodeplug(codeplugPath);
+                string context = NormalizePatchMembershipKey(codeplugPath);
+                if (values.PatchGroupMemberships?.Count > 0)
+                    PatchGroupMemberships[context] = values.PatchGroupMemberships;
+                if (values.PatchGroupModes?.Count > 0)
+                    PatchGroupModes[context] = values.PatchGroupModes;
+                if (values.PatchGroupEnabledStates?.Count > 0)
+                    PatchGroupEnabledStates[context] = values.PatchGroupEnabledStates;
+                ToneboardPages.AddRange((values.ToneboardPages ?? new List<ToneboardPage>()).Where(page => page != null)
+                    .Select(page => page.CopyFor(codeplugPath)));
+            }
+            NormalizeImportedSettings();
+        }
+
+        /// <summary>
+        /// Removes the group settings and Toneboard pages saved for a codeplug.
+        /// </summary>
+        internal void ForgetCodeplug(string codeplugPath)
+        {
+            string context = NormalizePatchMembershipKey(codeplugPath);
+            PatchGroupMemberships.Remove(context);
+            PatchGroupModes.Remove(context);
+            PatchGroupEnabledStates.Remove(context);
+            ToneboardPages = ToneboardPages.Where(page => page != null && NormalizePatchMembershipKey(page.CodeplugPath) != context).ToList();
+        }
+
+        /// <summary>
+        /// A setup with the limits and defaults it has once it is in use.
+        /// </summary>
+        internal static SetupValues NormalizeSetup(SetupValues setup)
+        {
+            var settings = new SettingsManager(false) { RestoreSelectedChannelsOnStartup = true };
+            settings.ApplySetup(setup, null);
+            return settings.CaptureSetup(null);
+        }
+
         /// <summary>Defer automatic writes until all codeplug resources have been built successfully.</summary>
         internal void BeginResourceReload()
         {
@@ -1092,6 +1200,12 @@ namespace dvmconsole
             return SETTINGS_TRANSFER_CATEGORIES;
         }
 
+        /// <summary>
+        /// Called with the settings of a transfer file before it is written, and after one was read.
+        /// </summary>
+        internal Action<JObject> ExportingTransfer { get; set; }
+        internal Action<JObject> ImportingTransfer { get; set; }
+
         public void ExportSettingsTransfer(string filePath, IEnumerable<string> categoryIds)
         {
             ExportSettingsTransfer(filePath, categoryIds, null);
@@ -1131,6 +1245,7 @@ namespace dvmconsole
                 }
             }
 
+            ExportingTransfer?.Invoke(settingsPayload);
             SettingsTransferFile transferFile = new SettingsTransferFile
             {
                 ExportedUtc = DateTime.UtcNow,
@@ -1207,6 +1322,7 @@ namespace dvmconsole
             if (selectedCategories.Count == 0)
                 throw new InvalidOperationException("None of the selected categories exist in this transfer file.");
 
+            ImportingTransfer?.Invoke(transferFile.Settings);
             SettingsTransferScope normalizedScope = BuildImportSettingsTransferScope(scope, transferFile.Scope);
             bool scopedTransfer = normalizedScope?.HasScope == true;
 

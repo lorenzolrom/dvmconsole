@@ -44,16 +44,29 @@
                 <Separator />
                 <MenuItem Header="E_xit" InputGestureText="Alt+F4" Click="Exit_Click" />
             </MenuItem>
-            <MenuItem Header="_File">
-                <MenuItem Header="_Open Codeplug..." InputGestureText="Ctrl+O" Click="OpenCodeplug_Click"
-                          ToolTip="Load a codeplug (.yml)." />
-                <MenuItem Header="_Reload Codeplug" InputGestureText="Ctrl+R" Click="ReloadCodeplug_Click" x:Name="menuReloadCodeplug" IsEnabled="False"
-                          ToolTip="Re-read the current codeplug and reconnect to every FNE system." />
-                <MenuItem Header="_Close Codeplug" Click="CloseCodeplug_Click" x:Name="menuCloseCodeplug" IsEnabled="False"
-                          ToolTip="Disconnect from all systems and return to the drop screen." />
+            <MenuItem Header="_File" x:Name="menuFile" SubmenuOpened="FileMenu_SubmenuOpened">
+                <MenuItem Header="_New Codeplug" Click="NewCodeplug_Click"
+                          ToolTip="Start an empty codeplug and fill it in, without writing YAML." />
+                <MenuItem Header="_Open Codeplug..." Click="OpenCodeplug_Click"
+                          ToolTip="Open a codeplug (.yml, .json, or a .zip exported with its setup). The console works on its own copy; your file isn't changed." />
+                <!-- Filled each time the File menu opens. -->
+                <MenuItem Header="Open Recen_t" x:Name="menuOpenRecent">
+                    <MenuItem Header="No codeplugs" IsEnabled="False" />
+                </MenuItem>
                 <Separator />
-                <MenuItem Header="_Show Config Folder" Click="ShowConfigFolder_Click"
-                          ToolTip="A codeplug.yml placed here loads automatically at launch when no other codeplug was open." />
+                <MenuItem Header="_Edit Codeplug..." Click="EditCodeplug_Click"
+                          ToolTip="Change the open codeplug's FNE systems, tabs, channels, web streams and groups." />
+                <MenuItem Header="E_xport Codeplug" x:Name="menuExportCodeplug">
+                    <MenuItem Header="No codeplug open" IsEnabled="False" />
+                </MenuItem>
+                <Separator />
+                <MenuItem Header="_Reload Codeplug" InputGestureText="Ctrl+R" Click="ReloadCodeplug_Click" x:Name="menuReloadCodeplug" IsEnabled="False"
+                          ToolTip="Reconnect to every FNE system. If the file the codeplug was opened from has changed, it is read again." />
+                <MenuItem Header="_Close Codeplug" Click="CloseCodeplug_Click" x:Name="menuCloseCodeplug" IsEnabled="False"
+                          ToolTip="Disconnect from all systems and return to the start screen." />
+                <Separator />
+                <MenuItem Header="_Show Console Folder" Click="ShowConsoleFolder_Click"
+                          ToolTip="The console's own files. A codeplug.yml or codeplug.json placed here opens at launch when no other codeplug was open." />
             </MenuItem>
             <MenuItem Header="_View">
                 <!-- Filled with the tabs in view each time it opens. -->
@@ -385,13 +398,19 @@
                         </Canvas>
                     </Viewbox>
                     <TextBlock Text="DVM Desktop Dispatch Console" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,18,0,0" />
-                    <TextBlock Text="Drop a codeplug (.yml) here to load it." Opacity="0.7" HorizontalAlignment="Center" Margin="0,18,0,0" />
+                    <TextBlock Text="Drop a codeplug (.yml, .json, or a .zip exported with its setup) here to open it." Opacity="0.7"
+                               TextWrapping="Wrap" TextAlignment="Center" Margin="0,18,0,0" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
                         <Button Content="Open Codeplug..." Click="OpenCodeplug_Click" Margin="0,0,12,0" Style="{StaticResource MaterialDesignRaisedButton}" />
-                        <Button Content="Show Config Folder" Click="ShowConfigFolder_Click" Style="{StaticResource MaterialDesignOutlinedButton}" />
+                        <Button Content="New Codeplug" Click="NewCodeplug_Click" Margin="0,0,12,0" Style="{StaticResource MaterialDesignOutlinedButton}" />
+                        <Button Content="Show Console Folder" Click="ShowConsoleFolder_Click" Style="{StaticResource MaterialDesignOutlinedButton}" />
                     </StackPanel>
-                    <TextBlock Text="A codeplug.yml in the config folder loads automatically at launch." FontSize="12" Opacity="0.5"
-                               TextWrapping="Wrap" TextAlignment="Center" Margin="0,18,0,0" />
+                    <StackPanel x:Name="emptyConsoleRecentPanel" Width="280" HorizontalAlignment="Center" Margin="0,18,0,0">
+                        <TextBlock Text="Recent" FontSize="12" Opacity="0.6" HorizontalAlignment="Center" Margin="0,0,0,2" />
+                        <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto" Focusable="False">
+                            <StackPanel x:Name="emptyConsoleRecents" />
+                        </ScrollViewer>
+                    </StackPanel>
                 </StackPanel>
             </Grid>
         </Grid>

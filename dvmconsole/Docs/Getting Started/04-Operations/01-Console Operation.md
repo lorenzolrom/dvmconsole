@@ -24,7 +24,7 @@ of the same receive resource.
 
 Use **Select All/Unselect All** from the toolbar to quickly toggle selected resources.
 
-With no codeplug open, the window explains how to open one. You can drop the file anywhere on it.
+With no codeplug open, the window has buttons to open or make one, and lists the codeplugs you used last. You can also drop a file anywhere on it.
 
 ---
 
@@ -45,7 +45,6 @@ A red banner above it warns about a missing microphone or speaker, or a codeplug
 | Ctrl+, | Settings |
 | Ctrl+G | Groups & Patches |
 | Ctrl+L | Console log |
-| Ctrl+O | Open a codeplug |
 | Ctrl+R | Reload the codeplug |
 | Ctrl+T | Toneboard |
 | Ctrl+Y | Call history |

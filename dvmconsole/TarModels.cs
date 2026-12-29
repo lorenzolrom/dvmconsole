@@ -78,6 +78,13 @@ namespace dvmconsole
 
         public uint? StreamId { get; set; }
         public int? RetentionDaysAtRecordTime { get; set; }
+
+        /// <summary>
+        /// ID of the codeplug that was open: its recording settings decide how long this is kept. Null for one that ran
+        /// straight from its file.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string CodeplugId { get; set; }
         public int TrimLeadMs { get; set; }
         public int TrimTailMs { get; set; }
     }

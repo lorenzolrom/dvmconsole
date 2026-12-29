@@ -37,6 +37,8 @@ namespace dvmconsole
             ShowOptions();
         }
 
+        internal SettingsTransferView Transfer => (SettingsTransferView)BackupPage.Content;
+
         private void ShowOptions()
         {
             TalkPermitBox.IsChecked = settingsManager.TalkPermitTone;

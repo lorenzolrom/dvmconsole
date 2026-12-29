@@ -31,6 +31,27 @@ namespace dvmconsole
         }
 
         /// <summary>
+        /// A question or message where going ahead harms nothing, so Enter does.
+        /// </summary>
+        private ConfirmWindow(string question, string detail, string action, string alternative, bool cancels) : this(question, detail, action)
+        {
+            foreach (DependencyProperty property in new[] { BackgroundProperty, BorderBrushProperty, ForegroundProperty })
+                ActionButton.ClearValue(property);
+            CancelButton.IsDefault = false;
+            ActionButton.IsDefault = true;
+            CancelButton.Visibility = cancels ? Visibility.Visible : Visibility.Collapsed;
+            if (alternative != null)
+            {
+                AlternativeButton.Content = alternative;
+                AlternativeButton.Visibility = Visibility.Visible;
+            }
+            if (!cancels && alternative == null)
+                ActionButton.IsCancel = true;
+            Width = 440;
+            Loaded += (_, _) => ActionButton.Focus();
+        }
+
+        /// <summary>
         /// Shows the question.
         /// </summary>
         /// <param name="owner">Window that asks.</param>
@@ -41,6 +62,36 @@ namespace dvmconsole
         public static bool Ask(Window owner, string question, string detail, string action) =>
             new ConfirmWindow(question, detail, action) { Owner = owner }.ShowDialog() == true;
 
+        /// <summary>
+        /// Asks which of two things to do.
+        /// </summary>
+        /// <param name="owner">Window that asks.</param>
+        /// <param name="question">The question.</param>
+        /// <param name="detail">What it means, or null.</param>
+        /// <param name="action">Name of the first button, which Enter presses.</param>
+        /// <param name="alternative">Name of the second button; null for none.</param>
+        /// <param name="cancels">Whether there is a Cancel button.</param>
+        /// <returns>True for the first, false for the second, and null when the question was canceled or closed.</returns>
+        public static bool? Choose(Window owner, string question, string detail, string action, string alternative, bool cancels = true)
+        {
+            var window = new ConfirmWindow(question, detail, action, alternative, cancels) { Owner = owner };
+            return window.ShowDialog() == true ? true : window.choseAlternative ? false : null;
+        }
+
+        /// <summary>
+        /// Says something that needs no answer.
+        /// </summary>
+        public static void Tell(Window owner, string message, string detail) =>
+            new ConfirmWindow(message, detail, "OK", null, cancels: false) { Owner = owner }.ShowDialog();
+
+        private bool choseAlternative;
+
         private void Action_Click(object sender, RoutedEventArgs e) => DialogResult = true;
+
+        private void Alternative_Click(object sender, RoutedEventArgs e)
+        {
+            choseAlternative = true;
+            DialogResult = false;
+        }
     } // public partial class ConfirmWindow : Window
 } // namespace dvmconsole

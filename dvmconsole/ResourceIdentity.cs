@@ -27,16 +27,31 @@ namespace dvmconsole
 
         /// <summary>
         /// Builds the key a card's position is saved under. When a talkgroup has cards in more than one mode, the first
-        /// mode in the codeplug keeps the plain resource key and the others add their mode, so the cards do not stack.
+        /// mode in the codeplug keeps the plain resource key and the others add their mode, so the cards do not stack. A
+        /// talkgroup's second card, on another tab, adds "|2", so each tab has its own place for it.
         /// </summary>
         public static string BuildPositionKey(Codeplug.Channel channel, IEnumerable<Codeplug.Channel> channels)
         {
             string key = Build(channel.System, channel.Tgid);
-            Codeplug.Channel first = channels?.FirstOrDefault(other => other != null &&
-                string.Equals(Build(other.System, other.Tgid), key, StringComparison.OrdinalIgnoreCase));
-            return first == null || first.GetChannelMode() == channel.GetChannelMode()
-                ? key
-                : $"{key}|{channel.GetChannelMode().ToString().ToLowerInvariant()}";
+            Codeplug.ChannelMode mode = channel.GetChannelMode();
+            bool isFirstMode = true, isFirst = true;
+            int before = 0;
+            foreach (Codeplug.Channel other in channels ?? Enumerable.Empty<Codeplug.Channel>())
+            {
+                if (other == null || !string.Equals(Build(other.System, other.Tgid), key, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                bool isSameMode = other.GetChannelMode() == mode;
+                if (isFirst)
+                    isFirstMode = isSameMode;
+                isFirst = false;
+                if (ReferenceEquals(other, channel))
+                    break;
+                if (isSameMode)
+                    before++;
+            }
+            if (!isFirstMode)
+                key += $"|{mode.ToString().ToLowerInvariant()}";
+            return before == 0 ? key : $"{key}|{before + 1}";
         }
 
         public static bool SystemMatches(string left, string right)

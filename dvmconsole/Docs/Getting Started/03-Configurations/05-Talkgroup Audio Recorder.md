@@ -169,6 +169,8 @@ Important notes:
 - `0` days means keep recordings indefinitely
 - retention is based on the recording end time in UTC
 - cleanup uses the **current** TAR config for that system and TGID at cleanup time
+- each recording follows the codeplug it was made with: its current **Keep Days**, also while another codeplug is open, or the days saved with the recording if that codeplug is gone
+- recordings from before each codeplug had its own setup are kept for the longer of the days saved with them and the current **Keep Days**
 - disabling **Record** stops new recordings; it does not change **Keep Days** or pause cleanup of existing recordings
 - to keep existing recordings indefinitely, set **Keep Days** to `0`
 - if you later shorten retention for a talkgroup, older existing recordings for that talkgroup can be deleted on the next cleanup pass

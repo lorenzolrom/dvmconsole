@@ -144,6 +144,20 @@ namespace dvmconsole
             ShowImportFile(null);
         }
 
+        /// <summary>
+        /// Lists the tabs of the codeplug that is open now.
+        /// </summary>
+        internal void SetZones(IEnumerable<string> zoneNames)
+        {
+            HashSet<string> off = ZoneItems.Where(zone => !zone.IsSelected).Select(zone => zone.ZoneName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            List<string> names = zoneNames.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (names.SequenceEqual(ZoneItems.Select(zone => zone.ZoneName)))
+                return;
+            ZoneItems.Clear();
+            foreach (string name in names)
+                ZoneItems.Add(new SettingsTransferZoneItem { ZoneName = name, IsSelected = !off.Contains(name) });
+        }
+
         private void SelectAll_Click(object sender, RoutedEventArgs e)
         {
             SetAllCategoriesSelected(true);

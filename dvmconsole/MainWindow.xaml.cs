@@ -337,6 +337,7 @@ namespace dvmconsole
             if (settingsManager.ProfileWarning != null)
                 MessageBox.Show(settingsManager.ProfileWarning, "Console Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
             tarManager = new TarManager(settingsManager);
+            InitializeCodeplugs();
             InitializeKeyboardShortcuts();
             callHistoryWindow = new CallHistoryWindow(settingsManager, CallHistoryWindow.MAX_CALL_HISTORY);
             patchGroupsWindow = new PatchGroupsWindow(settingsManager, ResolvePatchTalkgroupState)
@@ -1123,30 +1124,43 @@ namespace dvmconsole
         /// Validate before entering the destructive part of a resource reload.
         /// </summary>
         /// <param name="filePath"></param>
+        /// <param name="savedSetup">Puts the setup in use that was saved with an edit of this codeplug.</param>
+        /// <param name="edited">It was just saved in the editor, which shows what needs correcting.</param>
         /// <returns>True when the file is now in use; otherwise the previous codeplug, if any, still is.</returns>
-        private async Task<bool> LoadCodeplug(string filePath)
+        private async Task<bool> LoadCodeplug(string filePath, Action savedSetup = null, bool edited = false)
         {
             if (isShuttingDown || isReloadingResources || isReadingCodeplug)
                 return false;
 
             // Check the whole file first, so a mistake in it cannot take down the codeplug in use.
             Codeplug candidate;
+            Action useSetup;
+            string name = CodeplugNameOf(filePath);
             isReadingCodeplug = true;
             try
             {
                 candidate = await Task.Run(() => CodeplugLoader.Load(filePath));
+                if (isShuttingDown)
+                    return false;
+                useSetup = savedSetup ?? configurationSetup.Prepare(candidate.SourcePath);
             }
             catch (Exception ex)
             {
                 if (isShuttingDown)
                     return false;
 
-                string reason = ex is InvalidDataException ? ex.Message : "Unexpected error reading the codeplug.";
-                Log.WriteWarning($"Codeplug '{Path.GetFileName(filePath)}' was not loaded. {reason}");
+                // The edit is in the files, so what the console has in memory has to go by the same names.
+                if (savedSetup != null)
+                {
+                    savedSetup();
+                    codeplugNeedsReload = true;
+                }
+                string reason = CodeplugLibrary.IsFileError(ex) ? ex.Message : "Unexpected error reading the codeplug.";
+                Log.WriteWarning($"Codeplug '{name}' was not loaded. {reason}");
                 bool keepsCurrent = Codeplug != null;
                 if (!keepsCurrent)
                     DisableControls();
-                loadErrorBanner.Message = $"{Path.GetFileName(filePath)} was not loaded. {reason}" +
+                loadErrorBanner.Message = $"{name} was not loaded. {reason}" +
                     (keepsCurrent ? "\nThe codeplug you already had open is still in use." : string.Empty);
                 return false;
             }
@@ -1157,18 +1171,32 @@ namespace dvmconsole
 
             if (isShuttingDown)
                 return false;
-            await ReloadResourcesAsync((_, _) => LoadCodeplugCore(candidate));
+            // Its setup goes in while no codeplug is loaded, so neither one's cards ever see the other's.
+            await ReloadResourcesAsync((_, _) =>
+            {
+                useSetup?.Invoke();
+                LoadCodeplugCore(candidate);
+            });
             if (!ReferenceEquals(Codeplug, candidate))
+            {
+                configurationSetup.LoadFailed();
+                UpdateOpenCodeplug();
                 return false;
+            }
+            codeplugNeedsReload = false;
             loadErrorBanner.Message = null;
-            ReportCodeplugProblems(candidate);
+            configurationSetup.Opened(candidate.SourcePath);
+            UpdateOpenCodeplug();
+            ReportCodeplugProblems(candidate, quietly: edited);
             return true;
         }
 
         /// <summary>
         /// Lists the settings to correct in a codeplug that was loaded anyway.
         /// </summary>
-        private void ReportCodeplugProblems(Codeplug codeplug)
+        /// <param name="codeplug">The loaded codeplug.</param>
+        /// <param name="quietly">Only in the debug log.</param>
+        private void ReportCodeplugProblems(Codeplug codeplug, bool quietly = false)
         {
             List<string> problems = codeplug.LoadWarnings;
             if (problems.Count == 0 || isShuttingDown)
@@ -1176,44 +1204,13 @@ namespace dvmconsole
 
             foreach (string problem in problems)
                 Log.WriteWarning($"Codeplug: {problem}");
+            if (quietly)
+                return;
             const int shown = 12;
             string more = problems.Count > shown ? $"\n\nand {problems.Count - shown} more, listed in the debug log." : string.Empty;
-            MessageBox.Show($"{Path.GetFileName(codeplug.SourcePath)} is loaded, but some settings need correcting:\n\n" +
-                string.Join("\n\n", problems.Take(shown)) + more, "Codeplug Problems", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-
-        /// <summary>
-        /// Loads the codeplug file again to pick up edits.
-        /// </summary>
-        private async void ReloadCodeplug_Click(object sender, RoutedEventArgs e)
-        {
-            if (!string.IsNullOrEmpty(Codeplug?.SourcePath))
-                await LoadCodeplug(Codeplug.SourcePath);
-        }
-
-        /// <summary>
-        /// Disconnects and returns to an empty console, which also stays empty at the next start.
-        /// </summary>
-        private async void CloseCodeplug_Click(object sender, RoutedEventArgs e)
-        {
-            if (Codeplug == null || isReloadingResources || isReadingCodeplug)
-                return;
-            if (MessageBox.Show("Close the codeplug? All systems will be disconnected.", "Close Codeplug",
-                MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
-                return;
-
-            await ReloadResourcesAsync((_, _) =>
-            {
-                UnloadCodeplugCore();
-                // An empty codeplug builds the single default tab.
-                Codeplug = new Codeplug();
-                try { CreateTabsFromCodeplug(); }
-                finally { Codeplug = null; }
-                GenerateChannelWidgetsCore(new List<string>(), new List<string>());
-                settingsManager.LastCodeplugPath = string.Empty;
-                settingsManager.SaveSettings();
-                Log.WriteLine("Codeplug closed.");
-            });
+            string where = openCodeplug == null ? string.Empty : "\n\nFile > Edit Codeplug shows where they are.";
+            MessageBox.Show($"{CodeplugNameOf(codeplug.SourcePath)} is loaded, but some settings need correcting:\n\n" +
+                string.Join("\n\n", problems.Take(shown)) + more + where, "Codeplug Problems", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
         /// <summary>
@@ -1654,6 +1651,9 @@ namespace dvmconsole
                 channelBox.CardSize = ChannelBox.ParseCardSize(channel.CardSize);
                 channelBox.ChannelMode = channel.Mode.ToUpperInvariant();
                 channelBox.IsRxOnly = channel.RxOnly;
+                // Every card, not only those selected at startup, has its saved volume.
+                if (settingsManager.TryGetChannelVolume(channelBox.ChannelSettingsKey, channel.Name, out double savedVolume))
+                    channelBox.SetInitialVolume(savedVolume);
                 ApplyP25TransmitKey(channelBox, channel);
                 channelBox.CanStartPtt = CanStartChannelPtt;
                 channelBox.ShowTransmitError = (cardText, message) => RefuseTransmit(cardText, message, channelBox);
@@ -1695,7 +1695,9 @@ namespace dvmconsole
                     systemStatuses.Add(statusKey, new SlotStatus());
 
                 string channelPositionKey = ResourceIdentity.BuildPositionKey(channel, GetConfiguredChannels());
-                if (settingsManager.TryGetChannelPosition(channelPositionKey, channel.Name, out var position))
+                // A second card that was never moved starts where the talkgroup's first one is.
+                if (settingsManager.TryGetChannelPosition(channelPositionKey, channel.Name, out var position) ||
+                    settingsManager.TryGetChannelPosition(statusKey, null, out position))
                 {
                     Canvas.SetLeft(channelBox, position.X);
                     Canvas.SetTop(channelBox, position.Y);
@@ -4361,13 +4363,14 @@ namespace dvmconsole
             }
             e.Cancel = true;
             base.OnClosing(e);
-            if (isShuttingDown)
+            if (isShuttingDown || !await MayQuitAsync() || isShuttingDown)
                 return;
 
             AddConsoleEventHistoryEntry("Console stopped");
 
-            // A missing codeplug or a partially rebuilt view is not an intentional deselect-all.
-            if (!noSaveSettingsOnClose && windowLoaded && !isReloadingResources &&
+            // A missing codeplug or a partially rebuilt view is not an intentional deselect-all. After an edit was saved
+            // on the way out, the cards still have the names from before it.
+            if (!noSaveSettingsOnClose && windowLoaded && !isReloadingResources && !codeplugNeedsReload &&
                 Codeplug != null && settingsManager.ShowChannels)
                 PersistSelectedResourceState(saveSettings: false);
 
@@ -4406,6 +4409,7 @@ namespace dvmconsole
                             settingsManager.Maximized = true;
                         }
                         dockedCallHistory?.SaveColumns();
+                        configurationSetup.StoreAtExit();
                         settingsManager.SaveSettings();
                     }
                 }
@@ -4850,8 +4854,7 @@ namespace dvmconsole
             menuFitToWindow.IsChecked = settingsManager.FitTabToWindow;
             menuKeepWindowOnTop.IsChecked = settingsManager.KeepWindowOnTop;
 
-            string startupCodeplug = FindStartupCodeplug();
-            bool loaded = startupCodeplug != null && await LoadCodeplug(startupCodeplug);
+            bool loaded = await OpenStartupCodeplugAsync();
             if (!loaded && Codeplug == null && !isShuttingDown)
                 await GenerateChannelWidgets();
 
@@ -4903,31 +4906,6 @@ namespace dvmconsole
             StopAllWebStreams();
             ShutdownAlertToneScheduler();
             ShutdownToolbarClocks();
-        }
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
-        private async Task OpenCodeplugFileAsync(string filePath)
-        {
-            if (await LoadCodeplug(filePath) && !isShuttingDown)
-                noSaveSettingsOnClose = false;
-        }
-
-        private async void OpenCodeplug_Click(object sender, RoutedEventArgs e)
-        {
-            OpenFileDialog openFileDialog = new OpenFileDialog
-            {
-                Filter = "Codeplug Files (*.yml)|*.yml|All Files (*.*)|*.*",
-                Title = "Open Codeplug"
-            };
-
-            if (openFileDialog.ShowDialog() == true)
-            {
-                await OpenCodeplugFileAsync(openFileDialog.FileName);
-            }
         }
 
         /// <summary>
@@ -5156,12 +5134,31 @@ namespace dvmconsole
         private async Task ApplyImportedSettingsToRuntime(Codeplug candidate)
         {
             bool opensCodeplug = candidate != null;
+            Action useSetup = null;
+            if (opensCodeplug)
+            {
+                try
+                {
+                    // The imported setup is that codeplug's. The console keeps a copy of it, as of any file that is opened.
+                    string source = candidate.SourcePath;
+                    configurationSetup.Adopt(source);
+                    string kept = configurationSetup.Open(source, null, out _);
+                    if (!string.Equals(kept, source, StringComparison.OrdinalIgnoreCase))
+                        candidate = await Task.Run(() => CodeplugLoader.Load(kept));
+                    useSetup = configurationSetup.Prepare(candidate.SourcePath);
+                }
+                catch (Exception ex) when (CodeplugLibrary.IsFileError(ex))
+                {
+                    Log.WriteWarning($"No copy of the imported codeplug could be kept, so it is used where it is: {ex.Message}");
+                }
+            }
             // A partial settings import must not reopen a changed or missing file on disk.
             if (candidate == null && !string.IsNullOrWhiteSpace(settingsManager.LastCodeplugPath))
                 candidate = Codeplug;
 
             await ReloadResourcesAsync((channels, streams) =>
             {
+                useSetup?.Invoke();
                 menuToggleLockWidgets.IsChecked = settingsManager.LockWidgets;
                 menuSnapCallHistory.IsChecked = settingsManager.SnapCallHistoryToWindow;
                 ApplyDockedCallHistory();
@@ -5185,7 +5182,17 @@ namespace dvmconsole
                     GenerateChannelWidgetsCore(channels, streams);
             });
             if (opensCodeplug && ReferenceEquals(Codeplug, candidate))
+            {
+                configurationSetup.Opened(candidate.SourcePath);
+                UpdateOpenCodeplug();
                 ReportCodeplugProblems(candidate);
+            }
+            else
+            {
+                if (opensCodeplug)
+                    configurationSetup.LoadFailed();
+                UpdateOpenCodeplug();
+            }
         }
 
         /// <summary>
@@ -5196,13 +5203,14 @@ namespace dvmconsole
         internal void ResetSettings()
         {
             var confirmResult = MessageBox.Show("Reset all console settings?\n\nVolumes, selections, layout, keybinds, presets and devices return to defaults. " +
-                "The codeplug is not changed.", "Reset Settings", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                "The codeplug is not changed, and other codeplugs keep their own layouts, patches and tones.", "Reset Settings", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (confirmResult == MessageBoxResult.Yes)
             {
                 try
                 {
                     settingsManager.Reset();
                     noSaveSettingsOnClose = true;
+                    configurationSetup.Reset();
                     MessageBox.Show("Settings will be reset after console restart.", "Reset Settings", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
                 catch (Exception ex)

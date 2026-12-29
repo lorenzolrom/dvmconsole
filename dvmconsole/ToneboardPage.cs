@@ -38,6 +38,14 @@ namespace dvmconsole
         public string Target => Kind == Radio ? $"{SystemName} / RID {Rid}"
             : $"{SystemName} / TG {Tgid} / {Mode}" + (Mode == Codeplug.ChannelMode.DMR ? $" TS{Timeslot}" : "");
 
+        /// <summary>The same page for the codeplug at another path.</summary>
+        internal ToneboardPage CopyFor(string codeplugPath)
+        {
+            var copy = (ToneboardPage)MemberwiseClone();
+            copy.CodeplugPath = codeplugPath;
+            return copy;
+        }
+
         /// <summary>Validate the entire group before sending anything. Keep the first occurrence of each RID.</summary>
         internal static bool TryParseRadioIds(Codeplug.System system, string text, out List<string> ids, out string error)
         {

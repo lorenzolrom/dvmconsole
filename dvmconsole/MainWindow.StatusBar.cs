@@ -80,7 +80,7 @@ namespace dvmconsole
                 return;
 
             string codeplugPath = Codeplug?.SourcePath;
-            statusCodeplug.Text = string.IsNullOrEmpty(codeplugPath) ? "No codeplug open" : Path.GetFileName(codeplugPath);
+            statusCodeplug.Text = string.IsNullOrEmpty(codeplugPath) ? "No codeplug open" : openCodeplug?.Name ?? Path.GetFileName(codeplugPath);
             statusCodeplug.ToolTip = codeplugPath;
 
             // Several cards can share one key.

@@ -47,7 +47,7 @@ During a zone-scoped import, a patch is left unchanged if some of its current me
 
 On import, only the selected categories are replaced. The console reloads the current codeplug/widgets after import so layout and routing changes take effect immediately.
 
-**Reset All Settings** clears the saved window layout, card positions, audio routing, selected channels, and other preferences. It cannot be undone, so export the settings first.
+**Reset All Settings** clears the saved window layout, card positions, audio routing, selected channels, and other preferences. Codeplugs are not changed, and the ones that are not open keep their own card positions, patches and tones. It cannot be undone, so export the settings first.
 
 ## Audio Settings
 
@@ -108,17 +108,31 @@ other PTT sources. Relay-only v1 firmware remains supported, without switch inpu
 
 # File Menu
 
-## Open, Reload and Close Codeplug
+## New, Open and Edit Codeplug
 
-You can also drag a codeplug onto the console window. The file is checked before the open codeplug is replaced. If it cannot be loaded, a banner names the line or setting, and the codeplug you had open stays in use.
+**Open Codeplug** opens a `.yml`, `.yaml` or `.json` codeplug, or a `.zip` exported with its setup. You can also drag the file onto the console window. **Open Recent** lists the codeplugs you have opened, the last used first, and can move one to the Recycle Bin.
+
+Console works on its own copy, so your file is never changed. The file is checked before the open codeplug is replaced. If it cannot be loaded, the codeplug you had open stays in use.
+
+**New Codeplug** and **Edit Codeplug** open the Codeplug Editor. See [Codeplug Creation](../03-Configurations/01-Codeplug%20Creation.md).
+
+## Export Codeplug
+
+Saves the open codeplug as a file, or as a `.zip` with its setup, with or without passwords.
+
+## Reload and Close Codeplug
+
+**Reload Codeplug** (**Ctrl+R**) reconnects to every FNE system, and reads the file the codeplug was opened from again if it has changed. **Close Codeplug** disconnects and returns to the start screen.
+
+Console asks first when reloading, closing, opening another codeplug or quitting would cut off your own transmission, a tone or a patch.
 
 A channel with an unknown mode is loaded as receive-only, and an invalid DMR slot becomes slot 1. The console lists each one after loading.
 
-The console opens the last codeplug when it starts. If there is none, it opens `codeplug.yml` from the config folder when that file exists.
+The console opens the last codeplug when it starts. If there is none, it opens `codeplug.yml` or `codeplug.json` from the console folder when that file exists.
 
-## Show Config Folder
+## Show Console Folder
 
-Opens the folder that holds the console's settings.
+Opens the folder that holds the console's own files: its settings, and the codeplugs it keeps in `Configurations`.
 
 ---
 
@@ -161,7 +175,7 @@ Drag the label to move only the frame. Drag the bottom-right handle to resize it
 
 To move frames and cards together, left-drag from empty space across the frame labels and cards you want. Right-drag a highlighted card to move the selection as a block. The frame interior does not count toward selection, and cards inside a frame are not automatically included. Frames do not affect patching or transmission.
 
-Frames are saved by tab name in **Console Layout** and are included when transferring selected zone tabs. Tabs with the same name in different codeplugs share their frames in the same profile.
+Frames are saved by tab name in **Console Layout** and are included when transferring selected zone tabs. Each codeplug has its own frames.
 
 ## Fit Tab to Window
 

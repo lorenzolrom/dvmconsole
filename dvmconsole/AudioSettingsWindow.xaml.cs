@@ -30,7 +30,7 @@ namespace dvmconsole
 
         private readonly SettingsManager settingsManager;
         private readonly AudioManager audioManager;
-        private readonly List<Codeplug.Zone> zones;
+        private List<Codeplug.Zone> zones;
         private readonly Action inputDeviceChanged;
         private readonly Action<bool, double, double, double, double> microphoneProcessingPreviewChanged;
         private readonly Action microphoneProcessingPreviewCanceled;
@@ -833,6 +833,18 @@ namespace dvmconsole
 
             deviceListBackend = selectedOption.Backend;
             await RefreshDevicesAsync();
+        }
+
+        /// <summary>
+        /// Lists another codeplug's resources, or the same one's after an edit. Choices made here stay for those still there.
+        /// </summary>
+        internal async void SetZones(List<Codeplug.Zone> loaded)
+        {
+            if (ReferenceEquals(zones, loaded))
+                return;
+            zones = loaded ?? new List<Codeplug.Zone>();
+            if (IsLoaded)
+                await RefreshDevicesAsync();
         }
 
         private async void RefreshDevices_Click(object sender, RoutedEventArgs e) => await RefreshDevicesAsync();

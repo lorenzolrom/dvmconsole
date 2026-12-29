@@ -41,6 +41,11 @@ namespace dvmconsole
         private readonly HashSet<TarActiveSession> finalizingSessions = new HashSet<TarActiveSession>();
         private bool stopping;
 
+        /// <summary>
+        /// Gets the recording settings of a codeplug that isn't open, by its ID; null when the console no longer has it.
+        /// </summary>
+        internal Func<string, Dictionary<string, TarChannelConfig>> SettingsOfCodeplug { get; set; }
+
         private sealed class TarActiveSession
         {
             public string SessionKey { get; init; } = string.Empty;
@@ -208,7 +213,8 @@ namespace dvmconsole
                     ConsoleId = consoleId,
                     ConsoleName = ResolveConsoleDisplayName(system),
                     StreamId = streamId,
-                    RetentionDaysAtRecordTime = config.RetentionDays > 0 ? config.RetentionDays : null
+                    RetentionDaysAtRecordTime = config.RetentionDays > 0 ? config.RetentionDays : null,
+                    CodeplugId = settingsManager.CodeplugSetup?.InstanceId
                 };
 
                 UpdateEncryptionMetadata(metadata, isEncrypted, encryptionAlgorithm, encryptionKeyId);
@@ -303,14 +309,35 @@ namespace dvmconsole
             Task.Run(RunRetentionMaintenance);
         }
 
+        /// <summary>
+        /// Deletes recordings older than their talkgroup's Keep Days. All codeplugs record into one folder and can have the
+        /// same names in them, so each recording goes by the settings of its own codeplug. One whose codeplug is gone is
+        /// kept for the days recorded with it, and one that doesn't say whose it is for the longer of those and today's.
+        /// </summary>
         public void RunRetentionMaintenance()
         {
             if (!TryEnsureRecordingRoot(GetConfiguredRecordingRoot(), out string rootPath, out _))
                 return;
 
-            Dictionary<string, TarChannelConfig> configs = GetChannelConfigs();
-            if (configs.Count == 0)
-                return;
+            string open = settingsManager.CodeplugSetup?.InstanceId;
+            Dictionary<string, TarChannelConfig> current = GetChannelConfigs();
+            var known = new Dictionary<string, Dictionary<string, TarChannelConfig>>();
+            Dictionary<string, TarChannelConfig> ConfigsFor(string codeplugId)
+            {
+                if (codeplugId == null || codeplugId == open)
+                    return current;
+                if (!known.TryGetValue(codeplugId, out Dictionary<string, TarChannelConfig> configs))
+                {
+                    try { configs = SettingsOfCodeplug?.Invoke(codeplugId) ?? new Dictionary<string, TarChannelConfig>(); }
+                    catch (Exception ex) when (CodeplugLibrary.IsFileError(ex))
+                    {
+                        // Nothing of it is deleted while its settings can't be read.
+                        Log.WriteWarning($"The recording settings of a closed codeplug can't be read: {ex.Message}");
+                    }
+                    known[codeplugId] = configs;
+                }
+                return configs;
+            }
 
             List<string> deletedMetadataPaths = new List<string>();
             foreach (TarRecordingMetadata metadata in LoadRecordings())
@@ -319,13 +346,15 @@ namespace dvmconsole
                     continue;
 
                 string configKey = ResourceIdentity.Build(metadata.SystemName, metadata.TalkgroupId?.ToString(CultureInfo.InvariantCulture));
-                if (string.IsNullOrWhiteSpace(configKey) || !configs.TryGetValue(configKey, out TarChannelConfig config))
+                Dictionary<string, TarChannelConfig> configs = ConfigsFor(metadata.CodeplugId);
+                if (string.IsNullOrWhiteSpace(configKey) || configs == null)
                     continue;
 
-                if (config.RetentionDays <= 0)
-                    continue;
-
-                if (metadata.UtcEndTime >= DateTime.UtcNow.AddDays(-config.RetentionDays))
+                int days = metadata.RetentionDaysAtRecordTime ?? 0;
+                if (configs.TryGetValue(configKey, out TarChannelConfig config))
+                    days = metadata.CodeplugId != null ? config.RetentionDays :
+                        days <= 0 || config.RetentionDays <= 0 ? 0 : Math.Max(days, config.RetentionDays);
+                if (days <= 0 || metadata.UtcEndTime >= DateTime.UtcNow.AddDays(-days))
                     continue;
 
                 string sidecarPath = GetSidecarPath(metadata.FilePath);
@@ -544,7 +573,8 @@ namespace dvmconsole
                     ConsoleId = TryParseUInt(channel.GetSourceRid(system)),
                     ConsoleName = ResolveConsoleDisplayName(system),
                     StreamId = streamId,
-                    RetentionDaysAtRecordTime = config.RetentionDays > 0 ? config.RetentionDays : null
+                    RetentionDaysAtRecordTime = config.RetentionDays > 0 ? config.RetentionDays : null,
+                    CodeplugId = settingsManager.CodeplugSetup?.InstanceId
                 };
 
                 UpdateEncryptionMetadata(metadata, isEncrypted, encryptionAlgorithm, encryptionKeyId);

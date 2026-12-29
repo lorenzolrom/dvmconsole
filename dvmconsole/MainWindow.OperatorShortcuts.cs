@@ -59,7 +59,6 @@ namespace dvmconsole
 
             return key switch
             {
-                Key.O => isRepeat || Run(true, OpenCodeplug_Click),
                 Key.R => isRepeat || Run(menuReloadCodeplug.IsEnabled, ReloadCodeplug_Click),
                 Key.OemComma => isRepeat || Run(true, Settings_Click),
                 Key.G => isRepeat || Run(btnPatchGroups.IsEnabled, PatchGroups_Click),
@@ -120,9 +119,7 @@ namespace dvmconsole
         {
             if (!e.Data.GetDataPresent(DataFormats.FileDrop) || e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: 1 } files)
                 return null;
-            string extension = Path.GetExtension(files[0]);
-            return extension.Equals(".yml", StringComparison.OrdinalIgnoreCase) ||
-                extension.Equals(".yaml", StringComparison.OrdinalIgnoreCase) ? files[0] : null;
+            return Path.GetExtension(files[0]).ToLowerInvariant() is ".yml" or ".yaml" or ".json" or ".zip" ? files[0] : null;
         }
 
         private void Codeplug_PreviewDragOver(object sender, DragEventArgs e)
@@ -147,9 +144,6 @@ namespace dvmconsole
             Dispatcher.BeginInvoke(new Action(async () =>
             {
                 Activate();
-                if (Codeplug != null && MessageBox.Show($"Open {Path.GetFileName(file)}? This disconnects the codeplug in use.",
-                    "Open Codeplug", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
-                    return;
                 await OpenCodeplugFileAsync(file);
             }));
         }

@@ -46,6 +46,8 @@ namespace dvmconsole.Controls
         public const double SMALL_CARD_HEIGHT = 68;
         public const double NORMAL_CARD_WIDTH = 264;
         public const double NORMAL_CARD_HEIGHT = 110;
+        /// <summary>The local playback card has no PTT or other buttons, and is as tall as in the Mac console.</summary>
+        public const double PLAYBACK_CARD_HEIGHT = 90;
         public const double LARGE_CARD_WIDTH = 380;
         public const double LARGE_CARD_HEIGHT = 158;
 
@@ -1317,7 +1319,7 @@ namespace dvmconsole.Controls
         private void ApplyNormalCardLayout()
         {
             Width = NORMAL_CARD_WIDTH;
-            Height = NORMAL_CARD_HEIGHT;
+            Height = IsLocalPlayback ? PLAYBACK_CARD_HEIGHT : NORMAL_CARD_HEIGHT;
             LeftColumn.Width = new GridLength(58);
             RightColumn.Width = new GridLength(30);
             TopSpacerRow.Height = new GridLength(2, GridUnitType.Star);
@@ -1350,6 +1352,12 @@ namespace dvmconsole.Controls
             Grid.SetColumn(VolumeSlider, 0);
             Grid.SetColumnSpan(VolumeSlider, 2);
             VolumeSlider.Height = 21;
+            if (IsLocalPlayback)
+            {
+                InfoPanel.Margin = new Thickness(4, 1, 0, 0);
+                VolumeSliderBackground.Height = 32;
+                VolumeSliderBackground.Margin = new Thickness(6, 0, 0, 0);
+            }
 
             SetButtonSize(PageSelectButton, 38, 40, 32, 32);
             SetButtonSize(ChannelMarkerBtn, 38, 40, 32, 32);

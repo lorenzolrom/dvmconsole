@@ -17,9 +17,41 @@ Common optional sections include:
 
 ## Opening and recovering a codeplug
 
-Use **File > Open Codeplug**. Console checks the file before disconnecting the current systems or replacing the resource cards. If the file cannot be used, the current codeplug and saved startup path stay unchanged, and a banner names the line and setting to correct. Smaller mistakes, such as a repeated setting or an unknown system on one channel, do not stop the file from loading; Console lists them so you can correct them.
+Use **File > Open Codeplug**, or drag the file onto the console window. It can be a `.yml`, `.yaml` or `.json` codeplug, or a `.zip` that was exported with its setup.
 
-If the startup file is missing or cannot be used, open a corrected file or another codeplug. There is no need to delete `UserSettings.json`. A settings import that names a startup file that cannot be used is rejected before the profile is written. You can deselect **Startup and Sticky State** to import the other categories.
+Console works on its own copy, together with the key and alias files the codeplug names, and never changes your file. Each codeplug has its own setup: card positions, region frames, patch and multi-select members, tones, presets, volumes, audio outputs and recording choices. **File > Open Recent** switches between the codeplugs you have opened, each with its setup as you left it. The first codeplug you open after updating keeps the setup you have now.
+
+If you change your file later, Console reads it again at the next start or with **File > Reload Codeplug**. If the copy was edited in Console as well, Console asks which one to use, and the edited version is kept in the codeplug's `History` folder.
+
+Timed announcements arrive switched off when a codeplug is opened for the first time or duplicated. Turn on the ones you want.
+
+Console checks the file before disconnecting the current systems or replacing the resource cards. If the file cannot be used, the current codeplug stays open. When the editor can show what is wrong, Console offers to open it there. Smaller mistakes, such as a repeated setting or an unknown system on one channel, do not stop the file from loading; Console lists them so you can correct them.
+
+If the startup codeplug is missing or cannot be used, open a corrected file or another codeplug. There is no need to delete `UserSettings.json`. A settings import that names a startup file that cannot be used is rejected before the profile is written. You can deselect **Startup and Sticky State** to import the other categories.
+
+## Editing a codeplug
+
+**File > Edit Codeplug** changes the open codeplug without writing YAML: FNE systems, tabs, channels, web streams and groups. **File > New Codeplug** starts an empty one.
+
+- Select a system, tab or group on the left to change it. Press **+** beside a heading to add one, right-click one to duplicate or delete it, and drag it or press **Alt+Up** or **Alt+Down** to move it.
+- Select several channels with **Ctrl** or **Shift** to change them together.
+- Mistakes are marked at the setting and listed at the bottom; click one to go to it. New errors have to be corrected before you can save. An error that was already in the file, and that Console can load, does not stop you from saving something else.
+- **Save** (**Ctrl+S**) reconnects to every FNE system. Console asks first if you are transmitting, or a tone or patch is. **Revert** goes back to the saved codeplug, and **Discard** gives up a new one.
+- **Ctrl+Z** and **Ctrl+Y** undo and redo. Closing the editor keeps unsaved changes until you save, revert, open another codeplug or quit; Console asks about them first.
+- Renamed systems, tabs, channels and groups keep their positions, volumes, patch members, tones and PTT keys. The previous version is kept in the codeplug's `History` folder.
+- Card positions, patch members, tones and volumes are not in the editor. Change them where you use them.
+- PTT keys do not transmit while you type in the editor.
+
+Comments and settings Console does not know are kept.
+
+## Exporting a codeplug
+
+**File > Export Codeplug** saves the open codeplug, with or without passwords and keys:
+
+- **Codeplug File (.yml)** opens in any DVMConsole.
+- **With Its Setup (.zip)** also includes its card positions, patches, tones and volumes. Console on Windows and on the Mac can open it.
+
+Without passwords, comments and settings Console does not know are left out too, since they can hold one. A file with passwords or keys should only go to people who should have them.
 
 ---
 

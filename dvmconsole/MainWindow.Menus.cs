@@ -39,7 +39,7 @@ namespace dvmconsole
             settingsWindow.Activate();
         }
 
-        private void ShowConfigFolder_Click(object sender, RoutedEventArgs e)
+        private void ShowConsoleFolder_Click(object sender, RoutedEventArgs e)
         {
             try
             {
@@ -48,13 +48,13 @@ namespace dvmconsole
             }
             catch (Exception ex)
             {
-                Log.WriteWarning($"Unable to open the config folder: {ex.Message}");
-                ShowOperatorNotice($"Unable to open the config folder. {ex.Message}");
+                Log.WriteWarning($"Unable to open the console folder: {ex.Message}");
+                ShowOperatorNotice($"Unable to open the console folder. {ex.Message}");
             }
         }
 
         /// <summary>
-        /// Gets the codeplug to load at launch: the last one used, or else one placed in the config folder.
+        /// Gets the codeplug to load at launch: the last one used, or else one placed in the console folder.
         /// </summary>
         private string FindStartupCodeplug()
         {
@@ -62,15 +62,23 @@ namespace dvmconsole
             if (File.Exists(last))
                 return last;
             // Without a fallback, still try the missing file, so the operator is told about it.
-            return new[] { "codeplug.yml", "codeplug.yaml" }
+            return new[] { "codeplug.yml", "codeplug.yaml", "codeplug.json" }
                 .Select(name => Path.Combine(SettingsManager.UserAppDataPath, name)).FirstOrDefault(File.Exists) ?? last;
         }
 
         /// <summary>
         /// Shows how to open a codeplug while none is open.
         /// </summary>
-        private void UpdateEmptyConsole() =>
-            emptyConsolePanel.Visibility = Codeplug == null && !isShuttingDown ? Visibility.Visible : Visibility.Collapsed;
+        private void UpdateEmptyConsole()
+        {
+            bool isEmpty = Codeplug == null && !isShuttingDown;
+            if (isEmpty)
+            {
+                FillRecentCodeplugs(emptyConsoleRecents);
+                emptyConsoleRecentPanel.Visibility = emptyConsoleRecents.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            }
+            emptyConsolePanel.Visibility = isEmpty ? Visibility.Visible : Visibility.Collapsed;
+        }
 
         private List<TabItem> GetZoneTabs() => resourceTabs.Items.OfType<TabItem>()
             .Where(tab => tab.Visibility == Visibility.Visible && !IsHiddenZonesOverflowTab(tab)).ToList();

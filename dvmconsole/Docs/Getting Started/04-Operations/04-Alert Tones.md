@@ -140,7 +140,7 @@ With a codeplug open, click **Add page**, enter a button label and choose a tab 
 
 **Save** adds the card without transmitting. Hover over it to check the destination. **Clicking the button below the label sends the page immediately.** An **RID (3)** button pages three radios. Right-click the card to edit or remove it without sending. Removing a card does not delete its preset.
 
-Pages are saved in your profile for the current codeplug path. If a preset or destination disappears, edit the button to select a replacement. Console will not substitute another target.
+Pages are saved with the open codeplug. If a preset or destination disappears, edit the button to select a replacement. Console will not substitute another target.
 
 ---
 
