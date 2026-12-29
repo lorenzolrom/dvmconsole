@@ -141,7 +141,7 @@ namespace dvmconsole
             if (codeplugEditor.Errors.FirstOrDefault() is CodeplugProblem error)
             {
                 if (ConfirmWindow.Choose(QuestionOwner, $"\"{name}\" has unsaved changes that can't be saved yet",
-                    $"{CodeplugEditor.Sentence(error.Message)}\n\nLeave them out, or go back and put this right?", "Go Back", "Discard Changes", cancels: false) != false)
+                    $"{CodeplugEditor.Sentence(error.Message)}\n\nDiscard the changes, or go back and correct the error.", "Go Back", "Discard Changes", cancels: false) != false)
                 {
                     ShowCodeplugEditor();
                     return false;
@@ -276,8 +276,8 @@ namespace dvmconsole
                 return true;
             UpdateEmptyConsole();
             codeplugEditor.RaiseChanged();
-            ConfirmWindow.Tell(QuestionOwner, $"\"{entry.Name}\" is no longer here", "Its folder was moved or deleted outside the console, so it was taken off the list. " +
-                "If you still have the file it came from, open that with File > Open Codeplug.");
+            ConfirmWindow.Tell(QuestionOwner, $"\"{entry.Name}\" not found", "Its folder was moved or deleted. " +
+                "Reopen the original file with File > Open Codeplug.");
             return false;
         }
 
@@ -324,7 +324,7 @@ namespace dvmconsole
             string name = kept?.Name ?? Path.GetFileName(path);
             if (canFix)
             {
-                if (ConfirmWindow.Choose(QuestionOwner, $"\"{name}\" can't be opened yet", problem, "Fix It in the Editor", null) != true ||
+                if (ConfirmWindow.Choose(QuestionOwner, $"\"{name}\" can't be opened yet", problem, "Open in Editor", null) != true ||
                     !await SettleEditorAsync("opening another"))
                     return;
                 codeplugEditor.Open(kept ?? configurationSetup.Import(path));
@@ -358,8 +358,8 @@ namespace dvmconsole
         /// The file and the console's copy were both changed. True for the file; null to decide later.
         /// </summary>
         private bool? WhichToUse(string file, CodeplugEntry entry) => ConfirmWindow.Choose(QuestionOwner, $"\"{file}\" and \"{entry.Name}\" were both changed",
-            "The file was changed since the console copied it, and the copy was edited here. If you use the file, the edited version goes to the codeplug's History folder.",
-            "Keep What's in the Console", "Use the File", cancels: false) switch { true => false, false => true, null => null };
+            "The file and the console's copy have both changed. Using the file moves the console's copy to History.",
+            "Keep Console Copy", "Use File", cancels: false) switch { true => false, false => true, null => null };
 
         /// <summary>
         /// At launch: finishes a save that was cut short, then opens the last codeplug.
@@ -589,8 +589,8 @@ namespace dvmconsole
             bool isOpen = openCodeplug?.Is(entry.Id) == true;
             string work = isOpen && TransmissionInProgress() is string transmission ? $"{transmission} That ends as well. " : string.Empty;
             if (!ConfirmWindow.Ask(QuestionOwner, $"Move \"{entry.Name}\" to the Recycle Bin?",
-                (isOpen ? "It is open: the console disconnects from its FNE systems. " : string.Empty) + work +
-                "Its tabs, patches, tones and earlier versions go with it. You can restore it from the Recycle Bin.", "Move to Recycle Bin"))
+                (isOpen ? "This disconnects its FNE systems. " : string.Empty) + work +
+                "Its layout, patches, tones and history are also moved to the Recycle Bin.", "Move to Recycle Bin"))
                 return;
             codeplugChoice++;
             if (isOpen)
@@ -621,7 +621,7 @@ namespace dvmconsole
         {
             if (!codeplugEditor.IsUnsavedNew || isRunningCodeplugCommand)
                 return;
-            if (codeplugEditor.IsDirty && !ConfirmWindow.Ask(QuestionOwner, "Discard the new codeplug?", "What you entered will be lost.", "Discard"))
+            if (codeplugEditor.IsDirty && !ConfirmWindow.Ask(QuestionOwner, "Discard the new codeplug?", "Unsaved entries will be lost.", "Discard"))
                 return;
             CodeplugLibrary.Discard(codeplugEditor.Entry);
             codeplugEditor.Leave();
@@ -650,15 +650,15 @@ namespace dvmconsole
         internal static string ExportTitle(CodeplugExport kind) => kind switch
         {
             CodeplugExport.File => "Codeplug File (.yml)...",
-            CodeplugExport.FileWithoutPasswords => "Codeplug File Without Passwords (.yml)...",
-            CodeplugExport.Bundle => "With Its Setup (.zip)...",
-            _ => "With Its Setup, Without Passwords (.zip)..."
+            CodeplugExport.FileWithoutPasswords => "Codeplug File, No Passwords (.yml)...",
+            CodeplugExport.Bundle => "Codeplug and Setup (.zip)...",
+            _ => "Codeplug and Setup, No Passwords (.zip)..."
         };
 
         internal static string ExportHelp(CodeplugExport kind) =>
             (kind is CodeplugExport.Bundle or CodeplugExport.BundleWithoutPasswords ? "Includes its tab layouts, patches, tones and volumes. " : string.Empty) +
-            (kind is CodeplugExport.File or CodeplugExport.Bundle ? "The file will contain FNE passwords and keys. Only share it with people who should have them."
-                : "Passwords, keys, the key file and stream sign-ins are left out, and so are comments, settings the console doesn't know and anything after \"?\" in a stream's address, which could hold one.");
+            (kind is CodeplugExport.File or CodeplugExport.Bundle ? "Contains FNE passwords and keys."
+                : "Excludes passwords, keys, key file, stream sign-ins, comments, unrecognized settings and stream address parameters.");
 
         /// <summary>The four kinds, for a menu.</summary>
         internal IEnumerable<MenuItem> ExportItems(Func<CodeplugEntry> entry) => Enum.GetValues<CodeplugExport>().Select(kind =>

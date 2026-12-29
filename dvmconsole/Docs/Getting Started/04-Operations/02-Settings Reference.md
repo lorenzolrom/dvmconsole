@@ -149,7 +149,7 @@ Shows, hides, and reorders tabs. Changes apply at once.
 - Clear a tab's box to hide it. Hidden zones move behind the **More** tab. Their resources and web streams stay off, but their layout and settings are kept. One tab always stays visible.
 - Drag a tab to move it, or select it and press **Alt+Up** or **Alt+Down**. **Reset Order** returns to the codeplug's order.
 
-You can also right-click a tab and choose **Hide Zone** or **Show All Zones**.
+You can also right-click a tab and choose **Hide Tab** or **Show All Tabs**.
 
 ## Call History
 

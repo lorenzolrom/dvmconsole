@@ -65,8 +65,7 @@ namespace dvmconsole
                     {
                         new NoteRow
                         {
-                            Text = "Card positions, region frames, patch members, custom tones and presets, volumes and recording choices are kept with this codeplug. " +
-                                "Change them where you use them: on the tabs, in Groups & Patches, and in the Tones menu."
+                            Text = "Layouts, patches, tones, volumes and recording settings are saved with this codeplug."
                         }
                     }
                 }
@@ -88,7 +87,7 @@ namespace dvmconsole
                 {
                     Rows =
                     {
-                        new TextRow(editor, "name", id, order) { IsRequired = true, Change = name => editor.RenameSystem(id[0], name), Help = "What the console calls this system. Channels on it follow a new name." },
+                        new TextRow(editor, "name", id, order) { IsRequired = true, Change = name => editor.RenameSystem(id[0], name), Help = "System name. Renaming updates its channels." },
                         new ValueRow { Title = "Used By", Get = Used }
                     }
                 },
@@ -112,7 +111,7 @@ namespace dvmconsole
                     {
                         new TextRow(editor, "peerId", id, order) { IsRequired = true, IsPlain = true, Help = "This console's peer ID on the FNE. Each console needs its own." },
                         new TextRow(editor, "identity", id, order) { IsRequired = true, Help = "The name the FNE shows for this console." },
-                        new TextRow(editor, "rid", id, order) { IsRequired = true, Help = "What this console transmits as." },
+                        new TextRow(editor, "rid", id, order) { IsRequired = true, Help = "Console transmit RID." },
                         new TextRow(editor, "nxdnRid", id, order) { Prompt = "Same as Radio ID", Help = "1 to 65535." }
                     }
                 },
@@ -137,7 +136,7 @@ namespace dvmconsole
                 {
                     Rows =
                     {
-                        new TextRow(editor, "name", id, order) { IsRequired = true, Help = "Its members keep their place when the name changes." },
+                        new TextRow(editor, "name", id, order) { IsRequired = true },
                         new ChoiceRow(editor, "type", id, order, () => new EditorChoice[] { new("patch", "Patch"), new("multiselect", "Multi-Select") })
                         {
                             Help = "A patch forwards calls between its members. A multi-select group is keyed together."
@@ -166,7 +165,7 @@ namespace dvmconsole
             string[] order = CodeplugDocument.Order.Zone;
             return new List<EditorRow>
             {
-                new TextRow(editor, "name", id, order) { Title = "Tab Name", IsRequired = true, Help = "Its layout, frames and tones follow a new name." },
+                new TextRow(editor, "name", id, order) { Title = "Tab Name", IsRequired = true },
                 new ColorRow(editor, "tabColor", id, order),
                 new ColorRow(editor, "tabTextColor", id, order)
             };
@@ -181,7 +180,7 @@ namespace dvmconsole
             return ids.Length == 0 ? new List<EditorRow>() : editor.ShowsStreams ? Streams(editor, ids) : Channels(editor, ids);
         }
 
-        private static NoteRow AllOfThem(int count, string what) => new() { Text = $"{count} {what}: a change here is made to all of them.", When = () => count > 1 };
+        private static NoteRow AllOfThem(int count, string what) => new() { Text = $"Editing {count} {what}.", When = () => count > 1 };
 
         private static List<EditorRow> Channels(CodeplugEditor editor, Guid[] ids)
         {
@@ -202,7 +201,7 @@ namespace dvmconsole
             return new List<EditorRow>
             {
                 AllOfThem(ids.Length, "channels"),
-                new TextRow(editor, "name", ids, order) { IsRequired = true, When = () => one, Help = "Its position, volume and patches follow a new name." },
+                new TextRow(editor, "name", ids, order) { IsRequired = true, When = () => one },
                 new ChoiceRow(editor, "system", ids, order, () => CodeplugEditor.Names(editor.Draft.Systems).Distinct().Select(name => new EditorChoice(name, name))),
                 new TextRow(editor, "tgid", ids, order) { IsRequired = true, When = () => one },
                 new ChoiceRow(editor, "mode", ids, order, () => new EditorChoice[] { new("p25", "P25"), new("dmr", "DMR"), new("nxdn", "NXDN"), new("analog", "Analog") }) { Standard = "p25" },
@@ -217,7 +216,7 @@ namespace dvmconsole
                 new TextRow(editor, "keyId", ids, order) { Prompt = "Hexadecimal", When = () => Mode() is not (null or "analog") && Encrypts() },
                 new FlagRow(editor, "selectable_encryption", ids, order) { Help = "Shows a switch on the card between encrypted (or scrambled) and clear." },
                 new DividerRow(),
-                new FlagRow(editor, "rx_only", ids, order) { Help = "Nothing can transmit on it: not PTT, patches, groups or tones." },
+                new FlagRow(editor, "rx_only", ids, order) { Help = "Blocks all transmit, including patches and tones." },
                 new ChoiceRow(editor, "card_size", ids, order, () => new EditorChoice[] { new("small", "Small"), new("normal", "Normal"), new("large", "Large") }) { Standard = "normal" },
                 new ColorRow(editor, "resourceColor", ids, order)
             };
@@ -229,7 +228,7 @@ namespace dvmconsole
             return new List<EditorRow>
             {
                 AllOfThem(ids.Length, "web streams"),
-                new TextRow(editor, "name", ids, order) { IsRequired = true, When = () => ids.Length == 1, Help = "Its position, volume and output follow a new name." },
+                new TextRow(editor, "name", ids, order) { IsRequired = true, When = () => ids.Length == 1 },
                 new TextRow(editor, "url", ids, order) { IsRequired = true, Prompt = "https://" },
                 new TextRow(editor, "authUsername", ids, order) { Prompt = "None" },
                 new SecretRow(editor, "authPassword", ids, order),

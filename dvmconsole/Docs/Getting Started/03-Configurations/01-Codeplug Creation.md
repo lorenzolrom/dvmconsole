@@ -49,7 +49,7 @@ Comments and settings Console does not know are kept.
 **File > Export Codeplug** saves the open codeplug, with or without passwords and keys:
 
 - **Codeplug File (.yml)** opens in any DVMConsole.
-- **With Its Setup (.zip)** also includes its card positions, patches, tones and volumes. Console on Windows and on the Mac can open it.
+- **Codeplug and Setup (.zip)** also includes its card positions, patches, tones and volumes. Console on Windows and on the Mac can open it.
 
 Without passwords, comments and settings Console does not know are left out too, since they can hold one. A file with passwords or keys should only go to people who should have them.
 

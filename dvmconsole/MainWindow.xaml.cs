@@ -658,14 +658,14 @@ namespace dvmconsole
 
             panel.Children.Add(new TextBlock
             {
-                Text = "Hidden Zones",
+                Text = "Hidden Tabs",
                 FontSize = 20,
                 FontWeight = FontWeights.Bold,
                 Margin = new Thickness(0, 0, 0, 6)
             });
             panel.Children.Add(new TextBlock
             {
-                Text = "These zones are hidden from the main tab strip and their resources are kept off. Click a zone to show it again, or open the manager for bulk changes.",
+                Text = "These tabs are hidden from the main tab strip and their resources are kept off. Click a tab to show it again, or open the manager for bulk changes.",
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 18)
             });
@@ -3027,7 +3027,7 @@ namespace dvmconsole
                 {
                     AdvanceAlertToneSchedule(schedule, nowLocal);
                     settingsManager.SaveAlertToneScheduleConfigs(schedules);
-                    Log.WriteWarning($"Timed announcement '{schedule.DisplayName}' skipped because its target resource is in a hidden zone.");
+                    Log.WriteWarning($"Timed announcement '{schedule.DisplayName}' skipped because its target resource is on a hidden tab.");
                     continue;
                 }
 
@@ -5092,9 +5092,9 @@ namespace dvmconsole
         private System.Windows.Controls.ContextMenu BuildTabContextMenu(string zoneName)
         {
             System.Windows.Controls.ContextMenu menu = new System.Windows.Controls.ContextMenu();
-            System.Windows.Controls.MenuItem hide = new System.Windows.Controls.MenuItem { Header = "Hide Zone" };
+            System.Windows.Controls.MenuItem hide = new System.Windows.Controls.MenuItem { Header = "Hide Tab" };
             hide.Click += async (_, _) => await SetZoneHiddenAsync(zoneName, true);
-            System.Windows.Controls.MenuItem showAll = new System.Windows.Controls.MenuItem { Header = "Show All Zones" };
+            System.Windows.Controls.MenuItem showAll = new System.Windows.Controls.MenuItem { Header = "Show All Tabs" };
             showAll.Click += async (_, _) => await ShowAllZonesAsync();
             if (zoneName != null)
                 menu.Items.Add(hide);

@@ -233,7 +233,7 @@
                                Opacity="0.72"
                                FontSize="11"
                                TextWrapping="Wrap"
-                               Text="Mic gain and EQ are applied to console-originated transmit audio before AGC. If AGC is enabled, it can lift quiet audio back up over time."/>
+                               Text="Mic gain and EQ are applied before AGC."/>
                 </Grid>
             </Expander>
         </StackPanel>

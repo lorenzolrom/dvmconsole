@@ -487,7 +487,7 @@
                 <DockPanel Margin="14,9">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                         <TextBlock x:Name="ReconnectNote" Text="Saving reconnects to the FNE systems." FontSize="12.5" Opacity="0.7" VerticalAlignment="Center" Margin="0,0,14,0" />
-                        <Button x:Name="DiscardButton" Content="Discard" Click="Discard_Click" Margin="0,0,8,0" ToolTip="Give up this new codeplug." Style="{StaticResource MaterialDesignOutlinedButton}" />
+                        <Button x:Name="DiscardButton" Content="Discard" Click="Discard_Click" Margin="0,0,8,0" ToolTip="Discard this codeplug." Style="{StaticResource MaterialDesignOutlinedButton}" />
                         <Button x:Name="RevertButton" Content="Revert" Click="Revert_Click" Margin="0,0,8,0" ToolTip="Go back to the saved codeplug."
                                 ToolTipService.ShowOnDisabled="True" Style="{StaticResource MaterialDesignOutlinedButton}" />
                         <Button x:Name="SaveButton" Content="Save" Click="Save_Click" ToolTipService.ShowOnDisabled="True" Style="{StaticResource MaterialDesignRaisedButton}" />

@@ -27,12 +27,10 @@ Copyright (C) 2026 C. Lovell, Dev_Ranger
     </Window.Resources>
     <StackPanel Margin="24">
         <TextBlock Margin="0,0,0,12" TextWrapping="Wrap"
-                   Text="Green follows Ctrl + left-click selection and the existing global PTT fallback. Other slots stay on their assigned resource in this codeplug. Colors are fixed." />
+                   Text="Green transmits on the Ctrl-click selection. Other slots transmit on their assigned resource." />
         <TextBlock Margin="0,0,0,12" TextWrapping="Wrap" Opacity="0.75"
-                   Text="Choose Set Key to capture a key. Click to edit an assignment, then click a resource on the console. Esc cancels either picker. Keyboard PTT stays suspended until you leave this editor." />
-        <StackPanel x:Name="BindingRows" />
-        <TextBlock Margin="0,12,0,12" TextWrapping="Wrap" Opacity="0.75"
-                   Text="Grey/off and RX-only resources cannot transmit. Green takes border priority on a Ctrl-click-selected resource. Existing hold/toggle PTT behavior and the transmit timeout still apply." />
+                   Text="Keyboard PTT is off while this window is open. Esc cancels a selection." />
+        <StackPanel x:Name="BindingRows" Margin="0,0,0,12" />
         <CheckBox x:Name="BackgroundKeys" Content="PTT keys work while the console is in the background" Margin="0,0,0,8"
                   ToolTip="Turned off, the keys only work while a console window is in front." />
         <TextBlock x:Name="CaptureStatus" Margin="0,0,0,8" TextWrapping="Wrap" FontSize="12" Opacity="0.75" Style="{StaticResource HiddenWhenEmpty}" />

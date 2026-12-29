@@ -852,7 +852,7 @@ namespace dvmconsole
                     {
                         Text = context.IsEditing
                             ? "Drag channels here from the main console to add them to this group."
-                            : "No members yet. Click Edit Members to start building this group.",
+                            : "No members. Click Edit Members to add channels.",
                         Foreground = MutedTextBrush,
                         TextWrapping = TextWrapping.Wrap,
                         Margin = new Thickness(8)
@@ -1334,7 +1334,7 @@ namespace dvmconsole
                         ? "PTT is disabled while patch editing is active. Click Stop Editing before transmitting."
                     : context.IsPttActive
                         ? $"Transmitting to every member in {context.GroupName}. Click again to stop."
-                        : $"Transmit to every member in {context.GroupName}. Use this when you want to talk to the whole {groupKind} at once.";
+                        : $"Transmit to all members of {context.GroupName}.";
             }
 
             if (context.AlertToneButton != null)
@@ -1363,7 +1363,7 @@ namespace dvmconsole
             {
                 if (context.IsEditing)
                 {
-                    context.StatusText.Text = "Editing is active. Drag channels from the main console into this list. Use Remove to take channels out, then click Stop Editing when you are done.";
+                    context.StatusText.Text = "Drag channels here to add them. Click Stop Editing to finish.";
                 }
                 else
                 {

@@ -46,9 +46,9 @@
             </MenuItem>
             <MenuItem Header="_File" x:Name="menuFile" SubmenuOpened="FileMenu_SubmenuOpened">
                 <MenuItem Header="_New Codeplug" Click="NewCodeplug_Click"
-                          ToolTip="Start an empty codeplug and fill it in, without writing YAML." />
+                          ToolTip="Create an empty codeplug." />
                 <MenuItem Header="_Open Codeplug..." Click="OpenCodeplug_Click"
-                          ToolTip="Open a codeplug (.yml, .json, or a .zip exported with its setup). The console works on its own copy; your file isn't changed." />
+                          ToolTip="Open a .yml, .json or .zip codeplug. The original file is not modified." />
                 <!-- Filled each time the File menu opens. -->
                 <MenuItem Header="Open Recen_t" x:Name="menuOpenRecent">
                     <MenuItem Header="No codeplugs" IsEnabled="False" />
@@ -61,12 +61,12 @@
                 </MenuItem>
                 <Separator />
                 <MenuItem Header="_Reload Codeplug" InputGestureText="Ctrl+R" Click="ReloadCodeplug_Click" x:Name="menuReloadCodeplug" IsEnabled="False"
-                          ToolTip="Reconnect to every FNE system. If the file the codeplug was opened from has changed, it is read again." />
+                          ToolTip="Reload the codeplug and reconnect all FNE systems." />
                 <MenuItem Header="_Close Codeplug" Click="CloseCodeplug_Click" x:Name="menuCloseCodeplug" IsEnabled="False"
                           ToolTip="Disconnect from all systems and return to the start screen." />
                 <Separator />
                 <MenuItem Header="_Show Console Folder" Click="ShowConsoleFolder_Click"
-                          ToolTip="The console's own files. A codeplug.yml or codeplug.json placed here opens at launch when no other codeplug was open." />
+                          ToolTip="Open the console's data folder." />
             </MenuItem>
             <MenuItem Header="_View">
                 <!-- Filled with the tabs in view each time it opens. -->
@@ -96,7 +96,7 @@
                               ToolTip="Custom alert tone tiles." />
                 </MenuItem>
                 <MenuItem Header="Reset _Tab Layout" Click="SnapCardsToGrid_Click" x:Name="menuSnapCardsToGrid"
-                          ToolTip="Put everything on the current tab back on the automatic grid." />
+                          ToolTip="Reset the current tab to the default grid." />
                 <Separator />
                 <MenuItem Header="_Dark Mode" IsCheckable="True" Checked="ToggleDarkMode_Click" Unchecked="ToggleDarkMode_Click" x:Name="menuDarkMode"
                           ToolTip="Switch between the dark and light console themes." />
@@ -104,7 +104,7 @@
                     <MenuItem Header="_Choose..." Click="OpenUserBackground_Click" x:Name="menuUserBackground"
                               ToolTip="Show an image behind the channel cards." />
                     <MenuItem Header="_Remove" Click="RemoveUserBackground_Click" x:Name="menuRemoveUserBackground"
-                              ToolTip="Go back to the console's own background." />
+                              ToolTip="Remove the background image." />
                 </MenuItem>
                 <MenuItem Header="_Always on Top" IsCheckable="True" Checked="ToggleKeepWindowOnTop_Click" Unchecked="ToggleKeepWindowOnTop_Click" x:Name="menuKeepWindowOnTop"
                           ToolTip="Keep the console window above other apps." />
@@ -142,7 +142,7 @@
             </MenuItem>
             <MenuItem Header="_Tones">
                 <MenuItem Header="Tone_board" InputGestureText="Ctrl+T" Click="Toneboard_Click"
-                          ToolTip="A window of custom alert tone buttons in tabs; they transmit to the same cards as the main window." />
+                          ToolTip="Custom alert tone buttons, grouped in tabs." />
                 <Separator />
                 <MenuItem Header="_QCII Presets..." Click="TonePresets_Click" x:Name="menuTonePresets"
                           ToolTip="Tone presets: single tones, holds or ordered tone stacks (Quick Call II), sent to a selected resource." />
@@ -155,7 +155,7 @@
                 <MenuItem Header="_FNE Connections..." Click="FneConnectionManager_Click"
                           ToolTip="See each FNE system's state; connect, disconnect, reconnect, sync aliases." />
                 <MenuItem Header="_Encryption Keys..." Click="KeyStatus_Click" x:Name="menuKeyStatus"
-                          ToolTip="Each encrypted channel's key, and whether it is loaded; ask the FNE for one again." />
+                          ToolTip="Key status by channel. Request keys from the FNE." />
                 <MenuItem Header="_Sync Radio Aliases" Click="SyncRadioAliases_Click" x:Name="menuSyncAliases" IsEnabled="False"
                           ToolTip="Download the radio alias list from each connected FNE with syncRadioAliases enabled." />
                 <Separator />
@@ -398,7 +398,7 @@
                         </Canvas>
                     </Viewbox>
                     <TextBlock Text="DVM Desktop Dispatch Console" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,18,0,0" />
-                    <TextBlock Text="Drop a codeplug (.yml, .json, or a .zip exported with its setup) here to open it." Opacity="0.7"
+                    <TextBlock Text="Drop a .yml, .json or .zip codeplug here." Opacity="0.7"
                                TextWrapping="Wrap" TextAlignment="Center" Margin="0,18,0,0" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
                         <Button Content="Open Codeplug..." Click="OpenCodeplug_Click" Margin="0,0,12,0" Style="{StaticResource MaterialDesignRaisedButton}" />

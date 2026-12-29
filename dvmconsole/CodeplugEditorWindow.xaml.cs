@@ -260,7 +260,7 @@ namespace dvmconsole
             ProblemsIcon.Kind = !lists ? next == null ? PackIconKind.CheckCircleOutline : PackIconKind.InformationOutline : errors > 0 ? PackIconKind.AlertOctagon : PackIconKind.Alert;
             ProblemsButton.SetResourceReference(ForegroundProperty, !lists ? "MaterialDesignBody" : errors > 0 ? "ConsoleIconRed" : "ConsoleIconAmber");
             ProblemsButton.IsHitTestVisible = ProblemsButton.Focusable = lists;
-            ProblemsButton.ToolTip = !lists ? null : errors > 0 ? "Errors keep this codeplug from being saved, so they have to be fixed first." : "It loads, but something won't work as written.";
+            ProblemsButton.ToolTip = !lists ? null : errors > 0 ? "Errors must be corrected before saving." : "Loads with warnings.";
 
             bool isOpen = editor.IsOpenInConsole;
             ReconnectNote.Visibility = Shown(editor.IsDirty && isOpen && errors == 0);
@@ -268,7 +268,7 @@ namespace dvmconsole
             RevertButton.IsEnabled = editor.IsDirty || !string.IsNullOrEmpty(editor.Error);
             SaveButton.Content = isOpen ? "Save" : "Save and Open";
             SaveButton.IsEnabled = CanSave;
-            SaveButton.ToolTip = isOpen ? "Save the changes and reconnect to every FNE system with them. (Ctrl+S)" : "Save the new codeplug and open it in the console, in place of what is open now. (Ctrl+S)";
+            SaveButton.ToolTip = isOpen ? "Save the changes and reconnect to every FNE system with them. (Ctrl+S)" : "Save and open, replacing the current codeplug. (Ctrl+S)";
         }
 
         private bool CanSave => editor.Entry != null && !editor.Errors.Any() && (editor.IsDirty || !editor.IsOpenInConsole);
