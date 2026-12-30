@@ -21,22 +21,37 @@ namespace dvmconsole
 {
     public partial class MainWindow
     {
-        private SettingsWindow settingsWindow;
+        private SettingsTransferWindow settingsTransferWindow;
 
-        private void Settings_Click(object sender, RoutedEventArgs e)
+        private void SettingsTransfer_Click(object sender, RoutedEventArgs e)
         {
-            if (settingsWindow == null)
+            if (settingsTransferWindow == null)
             {
-                settingsWindow = new SettingsWindow(settingsManager, new SettingsTransferView(settingsManager,
-                    ApplyImportedSettingsToRuntime, GetConfiguredZoneNames(), BuildSettingsTransferScope, ResetSettings))
+                settingsTransferWindow = new SettingsTransferWindow(new SettingsTransferView(settingsManager,
+                    ApplyImportedSettingsToRuntime, GetConfiguredZoneNames(), BuildSettingsTransferScope))
                 { Owner = this };
-                settingsWindow.Closed += (_, _) => settingsWindow = null;
-                settingsWindow.Show();
+                settingsTransferWindow.Closed += (_, _) => settingsTransferWindow = null;
+                settingsTransferWindow.Show();
             }
 
-            if (settingsWindow.WindowState == WindowState.Minimized)
-                settingsWindow.WindowState = WindowState.Normal;
-            settingsWindow.Activate();
+            if (settingsTransferWindow.WindowState == WindowState.Minimized)
+                settingsTransferWindow.WindowState = WindowState.Normal;
+            settingsTransferWindow.Activate();
+        }
+
+        private void SettingsMenu_SubmenuOpened(object sender, RoutedEventArgs e)
+        {
+            menuTalkPermitTone.IsChecked = settingsManager.TalkPermitTone;
+            menuRetainPatchStateOnStartup.IsChecked = settingsManager.RetainPatchStateOnStartup;
+            menuRestoreSelectedChannels.IsChecked = settingsManager.RestoreSelectedChannelsOnStartup;
+        }
+
+        private void SavedOption_Click(object sender, RoutedEventArgs e)
+        {
+            settingsManager.TalkPermitTone = menuTalkPermitTone.IsChecked;
+            settingsManager.RetainPatchStateOnStartup = menuRetainPatchStateOnStartup.IsChecked;
+            settingsManager.RestoreSelectedChannelsOnStartup = menuRestoreSelectedChannels.IsChecked;
+            settingsManager.SaveSettings();
         }
 
         private void ShowConsoleFolder_Click(object sender, RoutedEventArgs e)
@@ -85,7 +100,7 @@ namespace dvmconsole
 
         private void GoToTab_SubmenuOpened(object sender, RoutedEventArgs e)
         {
-            // Opening Show on Tabs or another nested menu also raises this event.
+            // Opening another nested menu also raises this event.
             if (!ReferenceEquals(e.OriginalSource, menuGoToTab))
                 return;
 
@@ -122,7 +137,7 @@ namespace dvmconsole
             await GenerateChannelWidgets();
         }
 
-        private void BackgroundImage_SubmenuOpened(object sender, RoutedEventArgs e) =>
+        private void ViewMenu_SubmenuOpened(object sender, RoutedEventArgs e) =>
             menuRemoveUserBackground.IsEnabled = !string.IsNullOrEmpty(settingsManager.UserBackgroundImage);
 
         private void RemoveUserBackground_Click(object sender, RoutedEventArgs e)

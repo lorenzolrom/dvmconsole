@@ -476,7 +476,7 @@ namespace dvmconsole
                 return;
             openCodeplug = configurationSetup.Library.EntryFor(Codeplug?.SourcePath);
             RefreshToolbarAlertTones();
-            settingsWindow?.Transfer.SetZones(GetConfiguredZoneNames());
+            settingsTransferWindow?.Transfer.SetZones(GetConfiguredZoneNames());
             audioSettingsWindow?.SetZones(Codeplug?.Zones);
             UpdateEmptyConsole();
             UpdateStatusBar();

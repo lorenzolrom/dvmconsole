@@ -3,7 +3,7 @@
 Open Audio Settings from:
 
 ```
-DVM Console > Audio Settings
+Settings > Audio Settings
 ```
 
 Audio Settings controls microphone input and local speaker output routing.
@@ -98,10 +98,10 @@ Per-resource routing identifies channels by system and talkgroup. Copies of the 
 
 # Mute Receive While Transmitting
 
-This setting is in the Radio menu, not the Audio Settings window:
+This setting is in the Settings menu, not the Audio Settings window:
 
 ```
-Radio > Mute Receive While Transmitting
+Settings > Mute RX Audio While Transmitting
 ```
 
 When enabled, local RX speaker playback is suppressed while the console is transmitting.

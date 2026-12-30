@@ -121,7 +121,7 @@ When the FNE enables encrypted key responses (`kmfEncKeyRequest`), configure the
 
 # Encryption Keys Window
 
-Open **Network > Encryption Keys**, or use the toolbar button, to see each key the codeplug uses, whether it is loaded, and where it came from. **Request** asks the FNE for that key and shows its progress in the row.
+Open **Tools > Encryption Keys**, or use the toolbar button, to see each key the codeplug uses, whether it is loaded, and where it came from. **Request** asks the FNE for that key and shows its progress in the row.
 
 If an encrypted channel does not decrypt correctly:
 

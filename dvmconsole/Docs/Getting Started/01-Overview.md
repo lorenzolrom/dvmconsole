@@ -41,7 +41,7 @@ Zones become tabs across the top of the main console.
 
 Use zones to group resources by dispatch area, agency, site, or operational role.
 
-Zones can also be hidden from the main tab strip with **View > Manage Tabs**. Hidden zones are collected behind a **More** tab and their resources stay off until the zone is shown again.
+Zones can also be hidden from the main tab strip with **View > Tab Manager**. Hidden zones are collected behind a **More** tab and their resources stay off until the zone is shown again.
 
 ## Resources
 
@@ -79,7 +79,7 @@ The main console contains resource cards, system status widgets, toolbar buttons
 Open from:
 
 ```
-Radio > Groups & Patches
+Radio > Groups
 ```
 
 Used to edit patch and multi-select memberships, enable or disable patch groups, and use group PTT.
@@ -89,27 +89,27 @@ Used to edit patch and multi-select memberships, enable or disable patch groups,
 Open from:
 
 ```
-DVM Console > Audio Settings
+Settings > Audio Settings
 ```
 
 Used to select the global microphone input, master output device, per-resource output overrides, and AGC behavior.
 
-## Manage Tabs
+## Tab Manager
 
 Open from:
 
 ```
-View > Manage Tabs
+View > Tab Manager
 ```
 
 Used to choose which codeplug zones are shown across the top of the main console, and in what order. Hidden zones retain saved layout and configuration, but their resources and web stream chips are not active while hidden.
 
-## Custom Tones & Announcements
+## Custom Alert Tones
 
 Open from:
 
 ```
-Tones > Custom Tones & Announcements
+Tones > Manage Custom Alert Tones
 ```
 
 Used to add, preview, rename, delete, and replace custom alert tones, assign them to tabs and toolbar buttons, and schedule timed announcements.
@@ -119,8 +119,8 @@ Used to add, preview, rename, delete, and replace custom alert tones, assign the
 Open from:
 
 ```
-DVM Console > Recording Setup
-View > Recordings
+Settings > Talkgroup Audio Recorder Configuration
+Tools > Talkgroup Audio Recorder Viewer
 ```
 
 Used to configure per-talkgroup recording, review saved recordings, filter results, and manage TAR playback or deletion.
@@ -130,17 +130,17 @@ Used to configure per-talkgroup recording, review saved recordings, filter resul
 Open from:
 
 ```
-Network > FNE Connections
+Tools > FNE Connection Manager
 ```
 
 Used to see each configured FNE system's address and state, and to connect, disconnect, or reconnect it.
 
-## Console Log
+## Debug Logs
 
 Open from:
 
 ```
-Network > Console Log
+Help > Debug Logs
 ```
 
 Used to view, filter, and copy recent Console and FNECore log messages.

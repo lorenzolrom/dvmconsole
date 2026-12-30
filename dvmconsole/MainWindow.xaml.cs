@@ -703,7 +703,7 @@ namespace dvmconsole
 
             System.Windows.Controls.Button managerButton = new System.Windows.Controls.Button
             {
-                Content = "Manage Tabs",
+                Content = "Tab Manager",
                 Width = 180,
                 Height = 38,
                 HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
@@ -5200,7 +5200,7 @@ namespace dvmconsole
         /// </summary>
         /// <param name="sender"></param>
         /// <param name="e"></param>
-        internal void ResetSettings()
+        private void ResetSettings_Click(object sender, RoutedEventArgs e)
         {
             var confirmResult = MessageBox.Show("Reset all console settings?\n\nVolumes, selections, layout, keybinds, presets and devices return to defaults. " +
                 "The codeplug is not changed, and other codeplugs keep their own layouts, patches and tones.", "Reset Settings", MessageBoxButton.YesNo, MessageBoxImage.Question);

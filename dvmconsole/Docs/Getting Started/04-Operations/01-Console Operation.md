@@ -42,7 +42,6 @@ A red banner above it warns about a missing microphone or speaker, or a codeplug
 | --- | --- |
 | Esc | Release all PTT, including group PTT |
 | Ctrl+1 to Ctrl+9 | Go to a tab |
-| Ctrl+, | Settings |
 | Ctrl+G | Groups & Patches |
 | Ctrl+L | Console log |
 | Ctrl+R | Reload the codeplug |
@@ -55,7 +54,7 @@ A red banner above it warns about a missing microphone or speaker, or a codeplug
 | Ctrl+Shift+Y | Recordings |
 | F1 | Help |
 
-These work while the console window is in front. The PTT keys work from any application unless you turn that off in **DVM Console > PTT Keys**, but not together with Ctrl, Alt or the Windows key, so another program's shortcuts cannot transmit.
+These work while the console window is in front. The PTT keys work from any application unless you turn that off in **Settings > PTT Keybinds**, but not together with Ctrl, Alt or the Windows key, so another program's shortcuts cannot transmit.
 
 ---
 
@@ -80,7 +79,7 @@ Use a resource card PTT button to transmit on that resource.
 Hold PTT to transmit. To click once to start and again to stop, turn on:
 
 ```
-Radio > Latch PTT
+Settings > Toggle Push To Talk Mode
 ```
 
 It is off by default, and saved.
@@ -111,7 +110,7 @@ If no green primary channel is selected, global PTT does nothing. This applies t
 
 ## PTT Keys
 
-Open **DVM Console > PTT Keys** to configure five single-key shortcuts:
+Open **Settings > PTT Keybinds** to configure five single-key shortcuts:
 
 - **1 / Green:** the existing Ctrl + left-click primary-resource selection.
 - **2 / Blue, 3 / Amber, 4 / Violet, 5 / Cyan:** one fixed codeplug resource per shortcut.
@@ -174,13 +173,13 @@ Tabs show a speaker icon when a resource on that tab is receiving or transmittin
 
 # Call History
 
-**View > Call History** lists the last 500 calls, pages, and console events, newest first. A card's history button opens the same list for that channel only; **Show All** returns to every call.
+**View > Event History** lists the last 500 calls, pages, and console events, newest first. A card's history button opens the same list for that channel only; **Show All** returns to every call.
 
 - A green dot marks a call in progress, and a lock marks an encrypted call.
 - A bell marks a page.
 - Double-click a recorded call to play it on this computer.
 
-**View > Dock Call History in Main Window** keeps the list at the bottom of the main window.
+**View > Snap Event History To Window** keeps the list at the bottom of the main window.
 
 ---
 
@@ -213,14 +212,14 @@ sound and clear that row's highlight; other rows keep their highlights. A page
 received after playback ends starts a new alert, which older rows cannot silence.
 
 This is automatic for each configured system. The alert is not transmitted or
-recorded by TAR. Use **Radio > Page Radio** on another Console to send
+recorded by TAR. Use **Radio > Page Subscriber** on another Console to send
 a page to that system's Console RID.
 
 ---
 
 # Radio Commands
 
-**Radio > Page Radio**, **Radio Check**, **Inhibit Radio**, and **Uninhibit Radio** open one window. Choose the command and system, enter the radio's ID, and send. The window stays open and lists recent commands with their results. These commands work on P25 systems.
+**Radio > Page Subscriber**, **Radio Check Subscriber**, **Inhibit Subscriber**, and **Uninhibit Subscriber** open one window. Choose the command and system, enter the radio's ID, and send. The window stays open and lists recent commands with their results. These commands work on P25 systems.
 
 **Inhibit** disables a radio over the air until it is uninhibited, so the console asks before sending it.
 
@@ -241,7 +240,7 @@ The console log records the system and peer details for sent and received pages.
 
 # Hidden Zone Tabs
 
-Use **View > Manage Tabs** to choose which codeplug zones appear across the top of the main console, and in what order. You can also right-click a tab and choose **Hide Zone**.
+Use **View > Tab Manager** to choose which codeplug zones appear across the top of the main console, and in what order. You can also right-click a tab and choose **Hide Zone**.
 
 Hidden zones are removed from the main tab strip and collected behind a **More** tab. The **More** tab lists hidden zones using their configured tab colors. Click a hidden zone in **More** to show that zone again.
 
@@ -282,7 +281,7 @@ The reset tab layout action also moves web stream chips on the active tab and sa
 Controlled by:
 
 ```
-DVM Console > Settings > General > Restore selected channels
+Settings > Restore Selected Channels On Startup
 ```
 
 When enabled:

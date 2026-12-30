@@ -8,7 +8,7 @@ Alert tones provide paging, alerts, and channel hold tones.
 
 # Sending Alert Tones
 
-The toolbar's **Alert Tone 1** to **6** buttons are yours to set. Open **Tones > Custom Tones & Announcements**, pick a number in a tone's **Toolbar** column and click **Save**. A number without a tone has no button, and a tone is on one button at most. Point at a button to see the tone's name.
+The toolbar's **Alert Tone 1** to **6** buttons are yours to set. Open **Tones > Manage Custom Alert Tones**, pick a number in a tone's **Toolbar** column and click **Save**. A number without a tone has no button, and a tone is on one button at most. Point at a button to see the tone's name.
 
 Toolbar alert tone buttons send configured alert audio to the appropriate selected or primary resource depending on the current workflow.
 
@@ -31,7 +31,7 @@ Busy, receiving, disabled, and RX-only resources are skipped. Turning hold off o
 Open from:
 
 ```
-Tones > Custom Tones & Announcements
+Tones > Manage Custom Alert Tones
 ```
 
 The window lets you:
@@ -135,7 +135,7 @@ Main-window copies can be positioned independently. They share one name, file an
 
 With a codeplug open, click **Add page**, enter a button label and choose a tab or type a new tab name.
 
-- **QCII / DTMF:** Choose a saved preset and a fixed resource. Create presets under **Tones > QCII Presets** or **Tones > DTMF Presets**. Changes to the preset's tones carry over, but its default target does not. Only the saved resource transmits, even when other resources or groups are armed. Enable that resource before paging.
+- **QCII / DTMF:** Choose a saved preset and a fixed resource. Create presets under **Tones > QCII** or **Tones > DTMF**. Changes to the preset's tones carry over, but its default target does not. Only the saved resource transmits, even when other resources or groups are armed. Enable that resource before paging.
 - **RID:** Choose one system and enter one decimal radio ID or a comma-separated group, such as **101, 102, 103**. Console checks the entire list before sending, skips duplicate IDs and pages each radio in order. If a send fails, Console stops and reports the affected RID.
 
 **Save** adds the card without transmitting. Hover over it to check the destination. **Clicking the button below the label sends the page immediately.** An **RID (3)** button pages three radios. Right-click the card to edit or remove it without sending. Removing a card does not delete its preset.

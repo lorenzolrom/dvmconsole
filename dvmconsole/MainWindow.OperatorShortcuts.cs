@@ -60,7 +60,6 @@ namespace dvmconsole
             return key switch
             {
                 Key.R => isRepeat || Run(menuReloadCodeplug.IsEnabled, ReloadCodeplug_Click),
-                Key.OemComma => isRepeat || Run(true, Settings_Click),
                 Key.G => isRepeat || Run(btnPatchGroups.IsEnabled, PatchGroups_Click),
                 Key.Y => isRepeat || Run(btnCallHistory.IsEnabled, CallHist_Click),
                 Key.T => isRepeat || Run(btnToneboard.IsEnabled, Toneboard_Click),

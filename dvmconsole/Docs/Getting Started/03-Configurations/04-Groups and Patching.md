@@ -5,7 +5,7 @@ Patch groups and multi-select groups are managed from the Groups & Patches windo
 Open it from:
 
 ```
-Radio > Groups & Patches
+Radio > Groups
 ```
 
 Groups are defined in the codeplug. You assign members in the app.
@@ -47,7 +47,7 @@ Patch members are always sticky across restart.
 Patch active state only restores on startup when:
 
 ```
-DVM Console > Settings > General > Restore enabled patches
+Settings > Retain Patch State on Startup
 ```
 
 is enabled.
@@ -104,7 +104,7 @@ Use multi-select when you want to key several resources together from the consol
 
 To edit a group:
 
-1. Open **Radio > Groups & Patches**.
+1. Open **Radio > Groups**.
 2. Select a patch or multi-select group tab.
 3. Click **Edit Members**.
 4. Drag resources from the main console into the group member list.

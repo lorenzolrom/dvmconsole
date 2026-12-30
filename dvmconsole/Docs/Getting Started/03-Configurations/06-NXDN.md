@@ -78,7 +78,7 @@ If the FNE enables `kmfEncKeyRequest`, set `kmfPresharedKey` under the console s
 
 Startup requests wait five seconds after connection and are spaced 100 ms apart. Missing keys for selected resources are requested again after reconnect. Downloaded NXDN keys are scoped to the source FNE and kept in memory, not saved to a local key file.
 
-FNECore unwraps EHR responses to the required two-byte key and rejects invalid padding. Check **Network > Encryption Keys** for the actual loaded state.
+FNECore unwraps EHR responses to the required two-byte key and rejects invalid padding. Check **Tools > Encryption Keys** for the actual loaded state.
 
 The card's encryption button switches secure-capable resources between clear and encrypted TX and saves that choice. Encrypted TX is blocked if the key is missing or invalid. Incoming encrypted audio is muted without a matching key or usable synchronization. A wrong key cannot be reliably detected by these unauthenticated voice ciphers.
 

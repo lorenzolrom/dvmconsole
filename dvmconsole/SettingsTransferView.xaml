@@ -162,15 +162,6 @@
 
             <StackPanel Orientation="Horizontal"
                         DockPanel.Dock="Right">
-                <Button x:Name="ResetButton"
-                        Content="Reset All Settings..."
-                        MinWidth="150"
-                        Height="34"
-                        Padding="10,0"
-                        Margin="8,0,0,0"
-                        ToolTip="Return every console preference to its default."
-                        Click="ResetAll_Click"
-                        Style="{StaticResource MaterialDesignOutlinedButton}" />
                 <Button x:Name="ExportButton"
                         Content="Export Settings..."
                         MinWidth="140"
