@@ -141,12 +141,12 @@ namespace dvmconsole
             if (codeplugEditor.Errors.FirstOrDefault() is CodeplugProblem error)
             {
                 if (ConfirmWindow.Choose(QuestionOwner, $"\"{name}\" has unsaved changes that can't be saved yet",
-                    $"{CodeplugEditor.Sentence(error.Message)}\n\nDiscard the changes, or go back and correct the error.", "Go Back", "Discard Changes", cancels: false) != false)
+                    $"{CodeplugEditor.Sentence(error.Message)}\n\nGo back and correct the error, or continue without saving.", "Go Back", "Don't Save", cancels: false) != false)
                 {
                     ShowCodeplugEditor();
                     return false;
                 }
-                codeplugEditor.Revert();
+                DropEdits();
                 return true;
             }
 
@@ -157,7 +157,7 @@ namespace dvmconsole
                 return false;
             if (answer == false)
             {
-                codeplugEditor.Revert();
+                DropEdits();
                 return true;
             }
             if (reconnects)
@@ -445,7 +445,12 @@ namespace dvmconsole
         /// </summary>
         /// <returns>False to stay.</returns>
         private async Task<bool> MayQuitAsync() => isSessionEnding ||
-            MayInterrupt("Quit now?", "Quitting ends it.", "Quit") && await SettleEditorAsync("quitting", closing: true);
+            MayInterrupt("Quit now?", "Quitting ends it.", "Quit") && WindowButtons.MayQuit() && await SettleEditorAsync("quitting", closing: true);
+
+        /// <summary>
+        /// The console is quitting, or Windows is shutting down: its windows close, and nothing more is asked.
+        /// </summary>
+        internal bool IsEnding => isShuttingDown || isSessionEnding;
 
         /// <summary>
         /// Windows is shutting down and waits only for this. Unsaved changes in the editor hold it up; nothing else is asked.
@@ -616,15 +621,39 @@ namespace dvmconsole
             UpdateOpenCodeplug();
         });
 
-        /// <summary>The editor's Discard button: gives up a new codeplug that was never saved.</summary>
-        internal void DiscardNewCodeplug()
+        /// <summary>
+        /// The editor's Revert button: back to the saved codeplug. A new one was never saved, so nothing is left of it.
+        /// </summary>
+        internal void RevertEditedCodeplug()
         {
-            if (!codeplugEditor.IsUnsavedNew || isRunningCodeplugCommand)
+            bool isNew = codeplugEditor.IsUnsavedNew;
+            if (isNew && isRunningCodeplugCommand)
                 return;
-            if (codeplugEditor.IsDirty && !ConfirmWindow.Ask(QuestionOwner, "Discard the new codeplug?", "Unsaved entries will be lost.", "Discard"))
+            if (codeplugEditor.IsDirty && !ConfirmWindow.Ask(QuestionOwner, isNew ? "Revert the new codeplug?" : "Revert to the saved codeplug?",
+                isNew ? "It was never saved, so it will be removed." : "Changes you haven't saved will be lost.", "Revert"))
                 return;
+            DropEdits();
+        }
+
+        private void DropEdits()
+        {
+            if (!codeplugEditor.IsUnsavedNew)
+            {
+                codeplugEditor.Revert();
+                return;
+            }
             CodeplugLibrary.Discard(codeplugEditor.Entry);
             codeplugEditor.Leave();
+        }
+
+        /// <summary>
+        /// Before the editor's window closes with unsaved changes. False to stay.
+        /// </summary>
+        internal async Task<bool> MayCloseEditorAsync()
+        {
+            bool mayClose = false;
+            await RunCodeplugCommand("The codeplug couldn't be saved", async () => mayClose = await SettleEditorAsync("closing the window"));
+            return mayClose;
         }
 
         /// <summary>The editor renamed a codeplug, which may be the open one.</summary>
@@ -640,7 +669,7 @@ namespace dvmconsole
             if (Codeplug?.Groups?.Any(group => !string.IsNullOrWhiteSpace(group?.Name) && (group.IsPatchGroup() || group.IsMultiselectGroup())) == true)
                 PatchGroups_Click(this, null);
             else
-                ConfirmWindow.Tell(QuestionOwner, "Save the codeplug first", "Groups & Patches shows the groups that are in the saved codeplug.");
+                ConfirmWindow.Tell(QuestionOwner, "Save the codeplug first", "Groups shows the groups that are in the saved codeplug.");
         }
 
         /*

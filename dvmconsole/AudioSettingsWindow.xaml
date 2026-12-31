@@ -1,6 +1,7 @@
 <Window x:Class="dvmconsole.AudioSettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:dvmconsole.Controls"
         xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
         TextElement.Foreground="{DynamicResource MaterialDesignBody}" TextElement.FontWeight="Regular" TextElement.FontSize="13"
         Style="{StaticResource MaterialDesignWindow}" Background="{DynamicResource MaterialDesignPaper}" FontFamily="{DynamicResource MaterialDesignFont}"
@@ -139,7 +140,7 @@
                         <Button Content="Save Preset"
                                 Width="110"
                                 Margin="0,0,8,0"
-                                ToolTip="Adds or updates this preset in the window. Press Save to persist it."
+                                ToolTip="Saves the gain and EQ below as this preset, replacing one with the same name."
                                 Click="SaveMicPreset_Click"
                                 Style="{StaticResource MaterialDesignOutlinedButton}"/>
                         <Button Content="Delete"
@@ -321,13 +322,10 @@
             </TabControl.Style>
         </TabControl>
 
-        <DockPanel Grid.Row="3" LastChildFill="False">
+        <DockPanel Grid.Row="3">
             <Button x:Name="RefreshDevicesButton" Content="Refresh Devices" Padding="14,0" Click="RefreshDevices_Click"
                     ToolTip="Look for microphones and speakers again" Style="{StaticResource MaterialDesignPaperDarkButton}" />
-            <Button x:Name="SaveButton" DockPanel.Dock="Right" Content="Save" Width="100" Click="SaveButton_Click"
-                    Style="{StaticResource MaterialDesignPaperDarkButton}" />
-            <Button x:Name="CancelButton" DockPanel.Dock="Right" Content="Cancel" Width="100" Margin="0,0,10,0" Click="CancelButton_Click"
-                    Style="{StaticResource MaterialDesignPaperDarkButton}" />
+            <controls:WindowButtons x:Name="Buttons" />
         </DockPanel>
     </Grid>
 </Window>

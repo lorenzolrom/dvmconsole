@@ -39,7 +39,7 @@ namespace dvmconsole
     /// <summary>
     /// File > Edit Codeplug: a list of the open codeplug's parts, the chosen part's settings, and what is wrong with it.
     /// Card positions, patch members and tones aren't here: they are changed where they are used. What is edited is in
-    /// <see cref="CodeplugEditor"/>, so closing the window doesn't lose it.
+    /// <see cref="CodeplugEditor"/>, and unsaved changes are asked about before the window closes.
     /// </summary>
     public partial class CodeplugEditorWindow : Window
     {
@@ -61,6 +61,8 @@ namespace dvmconsole
         private bool? shownStreams;
         private HashSet<Guid> shownCards;
         private bool isRefreshing;
+        /// <summary>The codeplug that was just saved, until its next edit.</summary>
+        private string savedEntry;
 
         private System.Windows.Point dragStart;
         private OutlineItem dragged;
@@ -74,6 +76,7 @@ namespace dvmconsole
             Outline.ItemsSource = outline;
             CardList.ItemsSource = cards;
             editor.Changed += Refresh;
+            Closing += Window_Closing;
             Closed += (_, _) => editor.Changed -= Refresh;
             Refresh();
         }
@@ -95,7 +98,7 @@ namespace dvmconsole
             try
             {
                 bool isOpen = editor.Entry != null;
-                StartPanel.Visibility = Shown(!isOpen);
+                StartPanel.Visibility = StartButtons.Visibility = Shown(!isOpen);
                 EditorPanel.Visibility = Shown(isOpen);
                 if (!isOpen)
                 {
@@ -122,7 +125,7 @@ namespace dvmconsole
             EditedText.Visibility = Shown(editor.IsDirty);
             UndoButton.IsEnabled = editor.CanUndo;
             RedoButton.IsEnabled = editor.CanRedo;
-            // A new one has a Discard button.
+            // Revert is all there is for a new one.
             MoreButton.Visibility = Shown(!editor.IsUnsavedNew);
             MoreButton.ToolTip = editor.IsOpenInConsole ? "Duplicate, export or delete this codeplug." : "Show or delete this codeplug.";
         }
@@ -264,8 +267,11 @@ namespace dvmconsole
 
             bool isOpen = editor.IsOpenInConsole;
             ReconnectNote.Visibility = Shown(editor.IsDirty && isOpen && errors == 0);
-            DiscardButton.Visibility = Shown(editor.IsUnsavedNew);
-            RevertButton.IsEnabled = editor.IsDirty || !string.IsNullOrEmpty(editor.Error);
+            if (editor.IsDirty || savedEntry != editor.Entry.Id)
+                savedEntry = null;
+            SavedText.Visibility = Shown(savedEntry != null);
+            RevertButton.IsEnabled = editor.IsDirty || editor.IsUnsavedNew || !string.IsNullOrEmpty(editor.Error);
+            RevertButton.ToolTip = editor.IsUnsavedNew ? "Give up this new codeplug." : "Go back to the saved codeplug.";
             SaveButton.Content = isOpen ? "Save" : "Save and Open";
             SaveButton.IsEnabled = CanSave;
             SaveButton.ToolTip = isOpen ? "Save the changes and reconnect to every FNE system with them. (Ctrl+S)" : "Save and open, replacing the current codeplug. (Ctrl+S)";
@@ -303,7 +309,7 @@ namespace dvmconsole
         }
 
         /// <summary>
-        /// Patch members may have been changed in Groups and Patches meanwhile.
+        /// Patch members may have been changed in Groups meanwhile.
         /// </summary>
         private void Window_Activated(object sender, EventArgs e) => Refresh();
 
@@ -315,14 +321,34 @@ namespace dvmconsole
         private void NewCodeplug_Click(object sender, RoutedEventArgs e) => console.NewCodeplug_Click(sender, e);
         private void Undo_Click(object sender, RoutedEventArgs e) => editor.Undo();
         private void Redo_Click(object sender, RoutedEventArgs e) => editor.Redo();
-        private void Discard_Click(object sender, RoutedEventArgs e) => console.DiscardNewCodeplug();
-        private void Revert_Click(object sender, RoutedEventArgs e) => editor.Revert();
+        private void Revert_Click(object sender, RoutedEventArgs e) => console.RevertEditedCodeplug();
         private async void Save_Click(object sender, RoutedEventArgs e) => await SaveAsync();
 
         private async Task SaveAsync()
         {
-            if (CanSave)
-                await console.SaveEditedCodeplugAsync();
+            if (!CanSave)
+                return;
+            await console.SaveEditedCodeplugAsync();
+            if (editor.Entry != null && editor.IsOpenInConsole && !editor.IsDirty && string.IsNullOrEmpty(editor.Error))
+            {
+                savedEntry = editor.Entry.Id;
+                Refresh();
+            }
+        }
+
+        /// <summary>
+        /// Unsaved changes are asked about first. Saving takes a moment, so the window closes after that.
+        /// </summary>
+        private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
+        {
+            if (e.Cancel || console.IsEnding || !editor.IsDirty)
+                return;
+            e.Cancel = true;
+            Dispatcher.BeginInvoke(async () =>
+            {
+                if (await console.MayCloseEditorAsync())
+                    Close();
+            });
         }
 
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -440,7 +466,16 @@ namespace dvmconsole
         }
 
         private void DuplicateRecord_Click(object sender, RoutedEventArgs e) => editor.Duplicate(menuPage);
-        private void DeleteRecord_Click(object sender, RoutedEventArgs e) => editor.Delete(menuPage);
+        private void DeleteRecord_Click(object sender, RoutedEventArgs e)
+        {
+            YamlItem record = editor.Draft.Find(menuPage.Id);
+            if (record == null)
+                return;
+            bool holdsCards = menuPage.Kind == EditorPageKind.Tab && CodeplugDocument.Channels(record).Count + CodeplugDocument.Streams(record).Count > 0;
+            string what = menuPage.Kind switch { EditorPageKind.System => "FNE system", EditorPageKind.Tab => "tab", _ => "group" };
+            if (ConfirmWindow.Ask(this, $"Delete {what} \"{OutlineItem.NameOf(record)}\"{(holdsCards ? " and everything on it" : string.Empty)}?", null, "Delete"))
+                editor.Delete(menuPage);
+        }
 
         private void Outline_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
@@ -505,7 +540,7 @@ namespace dvmconsole
         }
 
         /// <summary>
-        /// Alt+Up and Alt+Down move the chosen one, as in Manage Tabs.
+        /// Alt+Up and Alt+Down move the chosen one, as in Tab Manager.
         /// </summary>
         private void Outline_PreviewKeyDown(object sender, KeyEventArgs e)
         {
@@ -596,7 +631,18 @@ namespace dvmconsole
         private void AddCard_Click(object sender, RoutedEventArgs e) => editor.AddCard();
         private void MoveUp_Click(object sender, RoutedEventArgs e) => editor.MoveCards(-1);
         private void MoveDown_Click(object sender, RoutedEventArgs e) => editor.MoveCards(1);
-        private void DeleteCards_Click(object sender, RoutedEventArgs e) => editor.DeleteCards();
+        private void DeleteCards_Click(object sender, RoutedEventArgs e) => DeleteCards();
+
+        private void DeleteCards()
+        {
+            if (editor.Cards.Count == 0)
+                return;
+            string what = editor.ShowsStreams ? "web stream" : "channel";
+            string which = editor.Cards.Count == 1 && editor.Draft.Find(editor.Cards.First()) is YamlItem card
+                ? $"{what} \"{OutlineItem.NameOf(card)}\"" : $"{editor.Cards.Count} {what}{(editor.Cards.Count == 1 ? string.Empty : "s")}";
+            if (ConfirmWindow.Ask(this, $"Delete {which}?", null, "Delete"))
+                editor.DeleteCards();
+        }
 
         private void Send_Click(object sender, RoutedEventArgs e)
         {
@@ -622,7 +668,7 @@ namespace dvmconsole
             if (e.Key != Key.Delete || e.OriginalSource is not ListViewItem)
                 return;
             e.Handled = true;
-            editor.DeleteCards();
+            DeleteCards();
         }
     }
 

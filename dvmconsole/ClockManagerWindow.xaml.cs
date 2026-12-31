@@ -15,7 +15,6 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows;
-using System.Windows.Input;
 using System.Windows.Media;
 
 namespace dvmconsole
@@ -210,36 +209,24 @@ namespace dvmconsole
                     ColorHex = config.ColorHex
                 });
             }
+
+            Buttons.Edit(() => new { Clocks = ClockConfigs(), Use24HourTime, ShowSeconds }, Save);
         }
 
-        private void Save_Click(object sender, RoutedEventArgs e)
+        private List<SettingsManager.ToolbarClockConfig> ClockConfigs() => ClockRows
+            .Select(row => new SettingsManager.ToolbarClockConfig
+            {
+                Enabled = row.Enabled,
+                UtcOffsetHours = row.UtcOffsetHours,
+                ColorHex = row.ColorHex
+            })
+            .ToList();
+
+        private string Save()
         {
-            Keyboard.ClearFocus();
-
-            List<SettingsManager.ToolbarClockConfig> configs = ClockRows
-                .Select(row => new SettingsManager.ToolbarClockConfig
-                {
-                    Enabled = row.Enabled,
-                    UtcOffsetHours = row.UtcOffsetHours,
-                    ColorHex = row.ColorHex
-                })
-                .ToList();
-
-            settingsManager.SaveToolbarClockSettings(configs, Use24HourTime, ShowSeconds);
+            settingsManager.SaveToolbarClockSettings(ClockConfigs(), Use24HourTime, ShowSeconds);
             savedCallback?.Invoke();
-
-            string enabledSlots = string.Join(", ", ClockRows
-                .Where(row => row.Enabled)
-                .Select(row => row.SlotNumber));
-            StatusTextBlock.Text = string.IsNullOrWhiteSpace(enabledSlots)
-                ? "Changes saved. No clocks enabled."
-                : $"Changes saved. Enabled clocks: {enabledSlots}.";
-            StatusTextBlock.Visibility = Visibility.Visible;
-        }
-
-        private void Close_Click(object sender, RoutedEventArgs e)
-        {
-            Close();
+            return null;
         }
 
         public event PropertyChangedEventHandler PropertyChanged;

@@ -97,7 +97,7 @@ Analog voice inversion can use the same button, but it is not encryption and doe
 
 P25 and NXDN receive use the incoming algorithm and key ID, not the channel's configured transmit key or button state. A matching key anywhere in the unlocked EKC can be used; downloaded keys are shared between resources on the same FNE system only. Local keys take precedence. Without a usable matching key, encrypted audio is muted rather than played as noise. This does not enable DMR encryption or change analog inversion.
 
-The **ENC KID** column in Call History shows the on-air key ID in hexadecimal, including late-entry updates. Clear calls and non-call events leave it blank. This works without TAR recording enabled.
+The **ENC KID** column in Event History shows the on-air key ID in hexadecimal, including late-entry updates. Clear calls and non-call events leave it blank. This works without TAR recording enabled.
 
 ---
 

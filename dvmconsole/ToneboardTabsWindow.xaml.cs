@@ -18,7 +18,7 @@ using System.Windows.Input;
 namespace dvmconsole
 {
     /// <summary>
-    /// Creates, renames and deletes Toneboard tabs. The changes go into the open tone manager and are kept by its Save.
+    /// Creates, renames and deletes Toneboard tabs. The changes are saved at once, without the tone manager's other edits.
     /// A tab is stored only on the tones that use it.
     /// </summary>
     public partial class ToneboardTabsWindow : Window
@@ -30,17 +30,21 @@ namespace dvmconsole
 
         private readonly IReadOnlyCollection<AlertToneManagerWindow.AlertToneManagerItem> tones;
         private readonly List<string> tabs;
+        private readonly Action<string, string> change;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ToneboardTabsWindow"/> class.
         /// </summary>
-        /// <param name="tones">The tone manager's tones, changed in place.</param>
+        /// <param name="tones">The tone manager's tones.</param>
         /// <param name="tabs">The Toneboard tabs it offers, changed in place.</param>
-        public ToneboardTabsWindow(IReadOnlyCollection<AlertToneManagerWindow.AlertToneManagerItem> tones, List<string> tabs)
+        /// <param name="change">Gives a tab another name on every tone, or takes the tones off it when that is null.</param>
+        public ToneboardTabsWindow(IReadOnlyCollection<AlertToneManagerWindow.AlertToneManagerItem> tones, List<string> tabs, Action<string, string> change)
         {
             InitializeComponent();
             this.tones = tones;
             this.tabs = tabs;
+            this.change = change;
+            Buttons.Edit(() => RenameTo.Text.Trim() == (SelectedTab ?? string.Empty), Save);
             ShowTabs(null);
         }
 
@@ -57,13 +61,11 @@ namespace dvmconsole
 
         private void UpdateButtons()
         {
-            string name = RenameTo.Text.Trim();
             CreateButton.IsEnabled = NewName.Text.Trim().Length > 0;
-            RenameTo.IsEnabled = DeleteButton.IsEnabled = SelectedTab != null;
-            RenameButton.IsEnabled = SelectedTab != null && name.Length > 0 && name != SelectedTab;
+            RenameTo.IsEnabled = DeleteButton.IsEnabled = Buttons.CanSave = SelectedTab != null;
         }
 
-        private void Name_TextChanged(object sender, TextChangedEventArgs e) => UpdateButtons();
+        private void NewName_TextChanged(object sender, TextChangedEventArgs e) => UpdateButtons();
 
         private void TabList_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
@@ -71,16 +73,15 @@ namespace dvmconsole
             UpdateButtons();
         }
 
+        /// <summary>
+        /// Enter in this field creates the tab. Elsewhere it saves.
+        /// </summary>
         private void NewName_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
-            if (e.Key == Key.Enter)
-                Create_Click(sender, e);
-        }
-
-        private void RenameTo_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
-        {
-            if (e.Key == Key.Enter)
-                Rename_Click(sender, e);
+            if (e.Key != Key.Enter)
+                return;
+            e.Handled = true;
+            Create_Click(sender, e);
         }
 
         private void Create_Click(object sender, RoutedEventArgs e)
@@ -96,22 +97,24 @@ namespace dvmconsole
             ShowTabs(existing ?? name);
         }
 
-        private void Rename_Click(object sender, RoutedEventArgs e)
+        private string Save()
         {
             string old = SelectedTab;
             string name = RenameTo.Text.Trim();
-            if (old == null || name.Length == 0 || name == old)
-                return;
+            if (old == null || name == old)
+                return null;
+            if (name.Length == 0)
+                return "Enter a name for the tab.";
 
             // Renaming onto another tab merges into it, keeping that tab's spelling.
             string merged = tabs.FirstOrDefault(tab => tab != old && Same(tab, name));
-            foreach (AlertToneManagerWindow.AlertToneManagerItem tone in tones.Where(tone => tone.BoardTabs.Any(tab => Same(tab, old))))
-                tone.SetTabs(true, tone.BoardTabs.Select(tab => Same(tab, old) ? merged ?? name : tab));
+            change(old, merged ?? name);
             if (merged == null)
                 tabs[tabs.IndexOf(old)] = name;
             else
                 tabs.Remove(old);
             ShowTabs(merged ?? name);
+            return null;
         }
 
         private void Delete_Click(object sender, RoutedEventArgs e)
@@ -121,11 +124,10 @@ namespace dvmconsole
 
             string question = row.Count == 0 ? $"Delete Toneboard tab '{row.Name}'?"
                 : $"Delete Toneboard tab '{row.Name}' from {row.Count} tone{(row.Count == 1 ? string.Empty : "s")}?";
-            if (!ConfirmWindow.Ask(this, question, "The tones stay; they just leave this tab. Save in Custom Tones & Announcements keeps the change.", "Delete"))
+            if (!ConfirmWindow.Ask(this, question, "The tones stay; they just leave this tab.", "Delete"))
                 return;
 
-            foreach (AlertToneManagerWindow.AlertToneManagerItem tone in tones.Where(tone => tone.BoardTabs.Any(tab => Same(tab, row.Name))))
-                tone.SetTabs(true, tone.BoardTabs.Where(tab => !Same(tab, row.Name)));
+            change(row.Name, null);
             tabs.Remove(row.Name);
             ShowTabs(null);
         }

@@ -31,29 +31,25 @@ namespace dvmconsole
         private async void ConsoleGpioSettings_Click(object sender, RoutedEventArgs e)
         {
             ResetConsoleGpioInputs(clearToggle: true);
-            ConsoleGpioSettingsWindow window = new(settingsManager.ConsoleGpio, TestConsoleGpioRelayAsync, GetConsoleGpioStatus,
-                Codeplug?.Systems, GetConsoleGpioInputStatus)
+            Task configured = Task.CompletedTask;
+            ConsoleGpioSettingsWindow window = new(settingsManager.ConsoleGpio, TestConsoleGpioRelayAsync, GetConsoleGpioStatus, settings =>
+            {
+                if (!settingsManager.TrySaveConsoleGpio(settings))
+                    return "Could not save Console GPIO settings. Check Debug Logs.";
+                configured = Task.WhenAll(configured, ConfigureConsoleGpioAsync(testOnStartup: false));
+                return null;
+            }, Codeplug?.Systems, GetConsoleGpioInputStatus)
             {
                 Owner = this
             };
-            bool saved;
             editingConsoleGpioInputs = true;
-            try { saved = window.ShowDialog() == true; }
+            try { window.ShowDialog(); }
             finally
             {
                 editingConsoleGpioInputs = false;
                 ResetConsoleGpioInputs(clearToggle: true);
             }
-            if (!saved || isShuttingDown)
-                return;
-
-            if (!settingsManager.TrySaveConsoleGpio(window.Result))
-            {
-                MessageBox.Show(this, "Could not save Console GPIO settings. Check the Console log.",
-                    "Console GPIO", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-            await ConfigureConsoleGpioAsync(testOnStartup: false);
+            await configured;
         }
 
         private async Task ConfigureConsoleGpioAsync(bool testOnStartup)

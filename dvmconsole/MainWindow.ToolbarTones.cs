@@ -57,8 +57,9 @@ namespace dvmconsole
         /// <summary>
         /// Renames a Toneboard tab on every tone and page that uses it. When <paramref name="newName"/> is null, the tab is
         /// removed: tones are kept, and this codeplug's pages on it are deleted, because a page is only on the Toneboard.
+        /// With <paramref name="keepPages"/> they stay on the tab.
         /// </summary>
-        private void RenameToneboardTab(string name, string newName)
+        private void RenameToneboardTab(string name, string newName, bool keepPages = false)
         {
             List<SettingsManager.AlertToneConfig> tones = settingsManager.GetAlertToneConfigs();
             foreach (SettingsManager.AlertToneConfig tone in tones)
@@ -66,10 +67,10 @@ namespace dvmconsole
                     .Select(tab => string.Equals(tab, name, StringComparison.OrdinalIgnoreCase) ? newName : tab)
                     .Where(tab => tab != null).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             bool OnTab(ToneboardPage page) => string.Equals(page?.TabName, name, StringComparison.OrdinalIgnoreCase);
-            if (newName == null)
+            if (newName == null && !keepPages)
                 settingsManager.ToneboardPages.RemoveAll(page => OnTab(page) &&
                     string.Equals(ToneboardPath, page.CodeplugPath, StringComparison.OrdinalIgnoreCase));
-            else
+            else if (newName != null)
                 foreach (ToneboardPage page in settingsManager.ToneboardPages.Where(OnTab))
                     page.TabName = newName;
             settingsManager.SaveAlertToneConfigs(tones);

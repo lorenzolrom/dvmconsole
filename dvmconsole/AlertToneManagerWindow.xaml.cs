@@ -13,7 +13,6 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Collections.Specialized;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
@@ -264,6 +263,9 @@ namespace dvmconsole
         public List<string> AvailableTabs { get; }
         /// <summary>Toneboard tabs in use, and ones created here.</summary>
         private readonly List<string> boardTabs = new();
+        /// <summary>Each tone's Toneboard tabs as they are saved, by tone ID.</summary>
+        private readonly Dictionary<string, List<string>> savedBoardTabs = new();
+        private readonly Action<string, string> changeSavedBoardTab;
         private const int TOOLBAR_BUTTON_COUNT = 6;
         public const int MAX_TAB_NAME_LENGTH = 40;
         private readonly Func<string, CancellationToken, Task> preview;
@@ -278,9 +280,11 @@ namespace dvmconsole
             IEnumerable<SettingsManager.AlertToneScheduleConfig> schedules,
             IEnumerable<AlertToneTargetItem> targetResources,
             Action<IReadOnlyList<AlertToneManagerItem>, IReadOnlyList<AlertToneScheduleManagerItem>> saveCallback,
+            Action<string, string> changeSavedBoardTab,
             Func<string, CancellationToken, Task> preview = null)
         {
             InitializeComponent();
+            this.changeSavedBoardTab = changeSavedBoardTab;
             this.preview = preview;
             Closed += (_, _) => previewCancellation?.Cancel();
             this.saveCallback = saveCallback;
@@ -319,15 +323,9 @@ namespace dvmconsole
                 .ThenBy(schedule => schedule.DisplayName, StringComparer.OrdinalIgnoreCase)
                 .Select(CreateScheduleManagerItem));
 
-            AlertTones.CollectionChanged += AlertTones_CollectionChanged;
-            foreach (AlertToneManagerItem item in AlertTones)
-                item.PropertyChanged += AlertToneItem_PropertyChanged;
-
-            Schedules.CollectionChanged += Schedules_CollectionChanged;
-            foreach (AlertToneScheduleManagerItem schedule in Schedules)
-                schedule.PropertyChanged += AlertToneItem_PropertyChanged;
-
             DataContext = this;
+            KeepSavedBoardTabs();
+            Buttons.Edit(Edits, Save, CommitGridEdits);
         }
 
         private void Tabs_DropDownOpened(object sender, EventArgs e)
@@ -404,7 +402,7 @@ namespace dvmconsole
             string name = NewTabName.Text.Trim();
             if (AlertToneGrid.SelectedItem is not AlertToneManagerItem item || name.Length == 0)
             {
-                ShowError("Select a tone and enter a toneboard tab name.");
+                Buttons.ShowError("Select a tone and enter a toneboard tab name.");
                 return;
             }
 
@@ -429,8 +427,24 @@ namespace dvmconsole
 
         private void ManageBoardTabs_Click(object sender, RoutedEventArgs e)
         {
-            HideStatus();
-            new ToneboardTabsWindow(AlertTones, boardTabs) { Owner = this }.ShowDialog();
+            new ToneboardTabsWindow(AlertTones, boardTabs, ChangeBoardTab) { Owner = this }.ShowDialog();
+        }
+
+        /// <summary>
+        /// Renames a Toneboard tab on every tone, or takes the tones off it when the new name is null. This is saved at once,
+        /// without the window's other edits.
+        /// </summary>
+        private void ChangeBoardTab(string name, string newName)
+        {
+            List<string> Change(IEnumerable<string> tabs) => tabs
+                .Select(tab => string.Equals(tab, name, StringComparison.OrdinalIgnoreCase) ? newName : tab)
+                .Where(tab => tab != null).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+            foreach (AlertToneManagerItem item in AlertTones)
+                item.SetTabs(true, Change(item.BoardTabs));
+            foreach (string id in savedBoardTabs.Keys.ToList())
+                savedBoardTabs[id] = Change(savedBoardTabs[id]);
+            changeSavedBoardTab?.Invoke(name, newName);
         }
 
         /// <summary>
@@ -441,7 +455,6 @@ namespace dvmconsole
             if (AlertToneGrid.SelectedItem is not AlertToneManagerItem item || preview == null)
                 return;
 
-            HideStatus();
             previewCancellation?.Cancel();
             using CancellationTokenSource cancellation = previewCancellation = new CancellationTokenSource();
             try
@@ -454,7 +467,7 @@ namespace dvmconsole
             }
             catch (Exception ex)
             {
-                ShowError($"Can't play '{item.DisplayName}': {ex.Message}");
+                Buttons.ShowError($"Can't play '{item.DisplayName}': {ex.Message}");
             }
             finally
             {
@@ -493,21 +506,12 @@ namespace dvmconsole
                     row.SetTabs(board, board ? source.BoardTabs : source.MainTabs);
         }
 
-        private void ShowError(string message)
-        {
-            StatusTextBlock.Foreground = System.Windows.Media.Brushes.IndianRed;
-            StatusTextBlock.Text = message;
-            StatusTextBlock.Visibility = Visibility.Visible;
-        }
-
         /// <summary>WAV alert tones and raw P25 tone captures (.imbe), together and separately.</summary>
         private const string ALERT_TONE_FILE_FILTER =
             "Alert Tones (*.wav;*.imbe)|*.wav;*.imbe|WAV Files (*.wav)|*.wav|Raw P25 Captures (*.imbe)|*.imbe|All Files (*.*)|*.*";
 
         private void Add_Click(object sender, RoutedEventArgs e)
         {
-            HideStatus();
-
             OpenFileDialog openFileDialog = new OpenFileDialog
             {
                 Filter = ALERT_TONE_FILE_FILTER,
@@ -551,11 +555,7 @@ namespace dvmconsole
             }
 
             if (addedCount > 1)
-            {
-                StatusTextBlock.Text = $"Added {addedCount} alert tones.";
-                StatusTextBlock.ClearValue(TextBlock.ForegroundProperty);
-                StatusTextBlock.Visibility = Visibility.Visible;
-            }
+                Buttons.ShowInfo($"Added {addedCount} alert tones.");
         }
 
         private void Delete_Click(object sender, RoutedEventArgs e)
@@ -563,16 +563,12 @@ namespace dvmconsole
             if (AlertToneGrid.SelectedItem is not AlertToneManagerItem item)
                 return;
 
-            HideStatus();
-
             if (ConfirmWindow.Ask(this, $"Delete alert tone '{item.DisplayName}'?", null, "Delete"))
                 AlertTones.Remove(item);
         }
 
         private void AddSchedule_Click(object sender, RoutedEventArgs e)
         {
-            HideStatus();
-
             if (AlertTones.Count == 0)
             {
                 MessageBox.Show("Add a custom alert tone before scheduling an announcement.", "Timed Announcements", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -609,8 +605,6 @@ namespace dvmconsole
             if (ScheduleGrid.SelectedItem is not AlertToneScheduleManagerItem item)
                 return;
 
-            HideStatus();
-
             if (ConfirmWindow.Ask(this, $"Delete timed announcement '{item.DisplayName}'?", null, "Delete"))
                 Schedules.Remove(item);
         }
@@ -619,8 +613,6 @@ namespace dvmconsole
         {
             if ((sender as FrameworkElement)?.DataContext is not AlertToneManagerItem item)
                 return;
-
-            HideStatus();
 
             OpenFileDialog openFileDialog = new OpenFileDialog
             {
@@ -636,14 +628,45 @@ namespace dvmconsole
                 item.DisplayName = Path.GetFileNameWithoutExtension(item.FilePath);
         }
 
-        private void Save_Click(object sender, RoutedEventArgs e)
+        /// <summary>
+        /// What Save keeps. A target that isn't in this codeplug counts as none, and the time is as exact as it is shown.
+        /// </summary>
+        private object Edits() => new
         {
-            HideStatus();
-            if (!CommitGridEdits())
+            Tones = AlertTones.Select(item => new
             {
-                ShowError("Changes not saved. Correct the highlighted field.");
-                return;
-            }
+                item.Id,
+                item.DisplayName,
+                item.FilePath,
+                item.MainTabs,
+                BoardTabs = savedBoardTabs.TryGetValue(item.Id, out List<string> tabs) && tabs.SequenceEqual(item.BoardTabs) ? null : item.BoardTabs,
+                item.ToolbarButton
+            }),
+            Schedules = Schedules.Select(schedule => new
+            {
+                schedule.Id,
+                schedule.DisplayName,
+                schedule.AlertToneId,
+                Target = TargetResources.Any(target => string.Equals(target.Key, schedule.TargetResourceKey, StringComparison.OrdinalIgnoreCase))
+                    ? schedule.TargetResourceKey : null,
+                schedule.Enabled,
+                schedule.Mode,
+                NextRun = schedule.NextRunLocal.ToString("yyyy-MM-dd HH:mm"),
+                schedule.RepeatMinutes
+            })
+        };
+
+        private void KeepSavedBoardTabs()
+        {
+            savedBoardTabs.Clear();
+            foreach (AlertToneManagerItem item in AlertTones)
+                savedBoardTabs[item.Id] = item.BoardTabs.ToList();
+        }
+
+        private string Save()
+        {
+            if (!CommitGridEdits())
+                return "Not saved. Correct the highlighted field first.";
 
             List<AlertToneManagerItem> sanitizedItems = AlertTones
                 .Where(item => !string.IsNullOrWhiteSpace(item.FilePath))
@@ -687,44 +710,24 @@ namespace dvmconsole
 
             saveCallback?.Invoke(sanitizedItems, sanitizedSchedules);
 
-            Close();
-        }
-
-        private void Cancel_Click(object sender, RoutedEventArgs e)
-        {
-            Close();
-        }
-
-        private void AlertTones_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
-        {
-            if (e.OldItems != null)
+            // The window stays open, so it shows what was saved: with what announcements did meanwhile, and without those
+            // that lost their tone or target.
+            foreach (AlertToneManagerItem item in AlertTones)
+                item.DisplayName = sanitizedItems.FirstOrDefault(saved => saved.Id == item.Id)?.DisplayName ?? item.DisplayName;
+            foreach (AlertToneScheduleManagerItem schedule in Schedules.ToList())
             {
-                foreach (AlertToneManagerItem item in e.OldItems.OfType<AlertToneManagerItem>())
-                    item.PropertyChanged -= AlertToneItem_PropertyChanged;
+                if (sanitizedSchedules.FirstOrDefault(saved => saved.Id == schedule.Id) is not AlertToneScheduleManagerItem saved)
+                {
+                    Schedules.Remove(schedule);
+                    continue;
+                }
+                schedule.DisplayName = saved.DisplayName;
+                schedule.Enabled = saved.Enabled;
+                schedule.NextRunLocal = saved.NextRunLocal;
+                schedule.LastRunUtc = saved.LastRunUtc;
             }
-
-            if (e.NewItems != null)
-            {
-                foreach (AlertToneManagerItem item in e.NewItems.OfType<AlertToneManagerItem>())
-                    item.PropertyChanged += AlertToneItem_PropertyChanged;
-            }
-        }
-
-        private void Schedules_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
-        {
-            if (e.OldItems != null)
-            {
-                foreach (AlertToneScheduleManagerItem item in e.OldItems.OfType<AlertToneScheduleManagerItem>())
-                    item.PropertyChanged -= AlertToneItem_PropertyChanged;
-            }
-
-            if (e.NewItems != null)
-            {
-                foreach (AlertToneScheduleManagerItem item in e.NewItems.OfType<AlertToneScheduleManagerItem>())
-                    item.PropertyChanged += AlertToneItem_PropertyChanged;
-            }
-
-            HideStatus();
+            KeepSavedBoardTabs();
+            return null;
         }
 
         private static AlertToneScheduleManagerItem CreateScheduleManagerItem(SettingsManager.AlertToneScheduleConfig config)
@@ -756,14 +759,6 @@ namespace dvmconsole
         {
             DateTime withoutSeconds = new DateTime(value.Year, value.Month, value.Day, value.Hour, value.Minute, 0, DateTimeKind.Local);
             return withoutSeconds < value ? withoutSeconds.AddMinutes(1) : withoutSeconds;
-        }
-
-        private void AlertToneItem_PropertyChanged(object sender, PropertyChangedEventArgs e) => HideStatus();
-
-        private void HideStatus()
-        {
-            StatusTextBlock.Text = string.Empty;
-            StatusTextBlock.Visibility = Visibility.Collapsed;
         }
     }
 }

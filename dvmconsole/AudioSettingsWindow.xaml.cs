@@ -35,6 +35,9 @@ namespace dvmconsole
         private readonly Action<bool, double, double, double, double> microphoneProcessingPreviewChanged;
         private readonly Action microphoneProcessingPreviewCanceled;
         private readonly Dictionary<string, List<ComboBox>> outputSelectorsByTalkgroup = new Dictionary<string, List<ComboBox>>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>The talkgroup ID by which older settings know a resource, by its key.</summary>
+        private readonly Dictionary<string, string> legacyOutputKeys = new(StringComparer.OrdinalIgnoreCase);
+        private bool devicesWereListed;
         private bool synchronizingOutputSelectors;
         private List<AudioDeviceOption> cachedInputDeviceOptions;
         private List<AudioDeviceOption> cachedOutputDeviceOptions;
@@ -43,7 +46,6 @@ namespace dvmconsole
         private bool loadingMicProcessingControls;
         private bool loadingAudioDeviceLists;
         private bool audioDeviceListsLoaded;
-        private bool settingsSaved;
         private AudioBackendKind deviceListBackend = AudioBackendKind.Wasapi;
         private int audioDeviceLoadVersion;
 
@@ -114,7 +116,36 @@ namespace dvmconsole
             InitializeDeviceBackendFilter();
             LoadMicProcessingControls();
             ShowAudioDeviceLoadingState();
+            Buttons.Edit(Edits, Save);
         }
+
+        /// <summary>
+        /// What Save keeps. Until the devices are listed, the choices of devices are the saved ones.
+        /// </summary>
+        private object Edits() => new
+        {
+            Input = ShownDevice(InputDeviceComboBox, settingsManager.AudioInputDeviceKey),
+            Output = ShownDevice(MasterOutputComboBox, settingsManager.MasterOutputDeviceKey),
+            Agc = AgcToggle.IsChecked,
+            MicGain = MicGainSlider.Value,
+            LowEq = MicLowEqSlider.Value,
+            MidEq = MicMidEqSlider.Value,
+            HighEq = MicHighEqSlider.Value,
+            Preset = MicPresetNameTextBox.Text.Trim(),
+            Boost = ReceiveBoostSlider.Value,
+            // The resources change with the codeplug, so only the outputs that differ from the saved ones count.
+            Outputs = CaptureOutputSelections().Where(output => !SameDevice(output.Value, SavedOutput(output.Key)))
+        };
+
+        private string ShownDevice(ComboBox selector, string savedKey) =>
+            ResolveSavedDeviceKey(devicesWereListed && selector.SelectedValue is string shown ? shown : savedKey);
+
+        private static bool SameDevice(string left, string right) =>
+            string.Equals(ResolveSavedDeviceKey(left), ResolveSavedDeviceKey(right), StringComparison.OrdinalIgnoreCase);
+
+        private string SavedOutput(string resourceKey) =>
+            TryResolveSelectedOutputDevice(resourceKey, legacyOutputKeys.GetValueOrDefault(resourceKey), null, out SelectedOutputDevice saved)
+                ? saved.DeviceKey : AudioDeviceResolver.INHERIT_MASTER_OUTPUT_KEY;
 
         /// <summary>
         /// Populates the input/master selectors on the UI thread using the loaded device snapshot.
@@ -159,8 +190,10 @@ namespace dvmconsole
                 cachedOutputDeviceOptions = snapshot.OutputDevices;
                 audioDeviceListsLoaded = true;
 
+                devicesWereListed = false;
                 LoadAudioDevices(selectedInputDeviceKey, selectedMasterOutputDeviceKey, loadMicProcessing);
                 LoadZoneOutputSettings(selectedOutputDeviceKeys, selectedZoneIndex);
+                devicesWereListed = true;
             }
             catch (Exception ex)
             {
@@ -240,7 +273,7 @@ namespace dvmconsole
             InputDeviceComboBox.IsEnabled = !isLoading;
             MasterOutputComboBox.IsEnabled = !isLoading;
             ZoneRoutingTabs.IsEnabled = !isLoading;
-            SaveButton.IsEnabled = !isLoading && audioDeviceListsLoaded;
+            Buttons.CanSave = !isLoading && audioDeviceListsLoaded;
         }
 
         private void InitializeDeviceBackendFilter()
@@ -582,6 +615,7 @@ namespace dvmconsole
             row.Children.Add(selector);
             panel.Children.Add(row);
 
+            legacyOutputKeys[resourceKey] = channel.Tgid;
             RegisterOutputSelector(resourceKey, selector);
         }
 
@@ -1010,7 +1044,7 @@ namespace dvmconsole
             string presetName = MicPresetNameTextBox.Text?.Trim() ?? string.Empty;
             if (string.IsNullOrWhiteSpace(presetName))
             {
-                MessageBox.Show("Enter a preset name before saving.", "Mic Preset", MessageBoxButton.OK, MessageBoxImage.Information);
+                Buttons.ShowError("Enter a preset name first.");
                 return;
             }
 
@@ -1023,9 +1057,20 @@ namespace dvmconsole
             else
                 micPresetDrafts.Add(preset);
 
-            micPresetDrafts = SettingsManager.NormalizeAudioInputPresets(micPresetDrafts);
+            SaveMicPresets(micPresetDrafts);
             RefreshMicPresetCombo(preset.Name);
             PreviewCurrentMicProcessing();
+            Buttons.ShowSaved("Preset saved");
+        }
+
+        /// <summary>
+        /// Presets are kept by themselves, without the window's Save.
+        /// </summary>
+        private void SaveMicPresets(IEnumerable<SettingsManager.AudioInputPresetConfig> presets)
+        {
+            micPresetDrafts = SettingsManager.NormalizeAudioInputPresets(presets);
+            settingsManager.AudioInputPresets = SettingsManager.NormalizeAudioInputPresets(micPresetDrafts);
+            settingsManager.SaveSettings();
         }
 
         private void DeleteMicPreset_Click(object sender, RoutedEventArgs e)
@@ -1033,12 +1078,11 @@ namespace dvmconsole
             string presetName = (MicPresetComboBox.SelectedItem as SettingsManager.AudioInputPresetConfig)?.Name
                 ?? MicPresetNameTextBox.Text?.Trim()
                 ?? string.Empty;
-            if (string.IsNullOrWhiteSpace(presetName))
+            if (!micPresetDrafts.Any(preset => string.Equals(preset.Name, presetName, StringComparison.OrdinalIgnoreCase)) ||
+                !ConfirmWindow.Ask(this, $"Delete microphone preset '{presetName}'?", "The current gain and EQ don't change.", "Delete"))
                 return;
 
-            micPresetDrafts = micPresetDrafts
-                .Where(preset => !string.Equals(preset.Name, presetName, StringComparison.OrdinalIgnoreCase))
-                .ToList();
+            SaveMicPresets(micPresetDrafts.Where(preset => !string.Equals(preset.Name, presetName, StringComparison.OrdinalIgnoreCase)));
 
             loadingMicProcessingControls = true;
             MicPresetNameTextBox.Text = string.Empty;
@@ -1061,15 +1105,14 @@ namespace dvmconsole
             PreviewCurrentMicProcessing();
         }
 
-        protected override void OnClosing(CancelEventArgs e)
+        /// <summary>
+        /// Ends the previews: the microphone and the received audio go back to what is saved.
+        /// </summary>
+        protected override void OnClosed(EventArgs e)
         {
-            if (!settingsSaved)
-            {
-                microphoneProcessingPreviewCanceled?.Invoke();
-                audioManager.SetReceiveBoost(settingsManager.ReceiveBoostDb);
-            }
-
-            base.OnClosing(e);
+            microphoneProcessingPreviewCanceled?.Invoke();
+            audioManager.SetReceiveBoost(settingsManager.ReceiveBoostDb);
+            base.OnClosed(e);
         }
 
         private void FillOutputSelectors(object sender, bool fillDown)
@@ -1101,13 +1144,11 @@ namespace dvmconsole
         /// <summary>
         /// Saves audio routing settings.
         /// </summary>
-        private void SaveButton_Click(object sender, RoutedEventArgs e)
+        /// <returns>Why they can't be saved, or null.</returns>
+        private string Save()
         {
             if (!audioDeviceListsLoaded)
-            {
-                MessageBox.Show("Audio devices are still loading. Try again in a moment.", "Audio Settings", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
+                return "The audio devices are still loading. Try again in a moment.";
 
             string selectedInputKey = InputDeviceComboBox.SelectedValue as string ?? AudioDeviceResolver.WINDOWS_DEFAULT_DEVICE_KEY;
             string selectedMasterOutputKey = MasterOutputComboBox.SelectedValue as string ?? AudioDeviceResolver.WINDOWS_DEFAULT_DEVICE_KEY;
@@ -1126,7 +1167,6 @@ namespace dvmconsole
             settingsManager.AudioInputEqMidGainDb = SettingsManager.NormalizeAudioInputEqGainDb(MicMidEqSlider.Value);
             settingsManager.AudioInputEqHighGainDb = SettingsManager.NormalizeAudioInputEqGainDb(MicHighEqSlider.Value);
             settingsManager.AudioInputPresetName = MicPresetNameTextBox.Text?.Trim() ?? string.Empty;
-            settingsManager.AudioInputPresets = SettingsManager.NormalizeAudioInputPresets(micPresetDrafts);
             settingsManager.ReceiveBoostDb = SettingsManager.NormalizeReceiveBoostDb(ReceiveBoostSlider.Value);
 
             foreach (KeyValuePair<string, List<ComboBox>> entry in outputSelectorsByTalkgroup)
@@ -1150,22 +1190,8 @@ namespace dvmconsole
             settingsManager.SaveSettings();
             audioManager.ReloadOutputDevices();
             inputDeviceChanged?.Invoke();
-            RestoreSavedMicProcessingPreview();
-            settingsSaved = true;
-            Close();
-        }
-
-        /// <summary>
-        /// Cancels any pending audio setting changes.
-        /// </summary>
-        private void CancelButton_Click(object sender, RoutedEventArgs e)
-        {
-            Close();
-        }
-
-        private void RestoreSavedMicProcessingPreview()
-        {
             microphoneProcessingPreviewCanceled?.Invoke();
+            return null;
         }
     } // public partial class AudioSettingsWindow : Window
 } // namespace dvmconsole

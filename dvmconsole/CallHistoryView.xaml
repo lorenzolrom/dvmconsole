@@ -13,7 +13,7 @@
                     Style="{StaticResource MaterialDesignOutlinedButton}" />
             <TextBlock Text="{Binding FilterText}" VerticalAlignment="Center" FontSize="14" />
         </DockPanel>
-        <DockPanel DockPanel.Dock="Bottom" Margin="10,4,10,6">
+        <DockPanel x:Name="PlaybackRow" DockPanel.Dock="Bottom" Margin="10,4,10,6">
             <Button x:Name="StopPlaybackButton" DockPanel.Dock="Right" Content="Stop Playback" Height="28" Padding="14,0" Margin="10,0,0,0"
                     IsEnabled="False" Click="StopPlayback_Click" Style="{StaticResource MaterialDesignOutlinedButton}" />
             <TextBlock x:Name="PlaybackStatusText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="12" Opacity="0.7" />

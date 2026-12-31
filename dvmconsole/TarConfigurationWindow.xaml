@@ -1,8 +1,9 @@
 <Window x:Class="dvmconsole.TarConfigurationWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:dvmconsole.Controls"
         xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
-        Title="Recording Setup"
+        Title="Talkgroup Audio Recorder Configuration"
         Width="980"
         Height="620"
         MinWidth="840"
@@ -286,17 +287,12 @@
             </TabControl.ContentTemplate>
         </TabControl>
 
-        <DockPanel Grid.Row="6" LastChildFill="False">
+        <DockPanel Grid.Row="6">
             <Button Content="Enable All in Tab" Height="34" Padding="14,0" Margin="0,0,10,0" Tag="On" Click="SetAllInTab_Click"
                     Style="{StaticResource MaterialDesignOutlinedButton}" />
             <Button Content="Disable All in Tab" Height="34" Padding="14,0" Tag="Off" Click="SetAllInTab_Click"
                     Style="{StaticResource MaterialDesignOutlinedButton}" />
-            <Button x:Name="SaveButton" DockPanel.Dock="Right" Content="Save" Width="90" Height="34" Click="Save_Click"
-                    Style="{StaticResource MaterialDesignRaisedButton}" />
-            <Button DockPanel.Dock="Right" Content="Close" Width="90" Height="34" Margin="0,0,10,0" IsCancel="True" Click="Close_Click"
-                    Style="{StaticResource MaterialDesignOutlinedButton}" />
-            <TextBlock x:Name="StatusTextBlock" DockPanel.Dock="Right" Text="Saved" Foreground="#4CAF50" VerticalAlignment="Center" Margin="0,0,12,0"
-                       Visibility="Collapsed" />
+            <controls:WindowButtons x:Name="Buttons" />
         </DockPanel>
     </Grid>
 </Window>

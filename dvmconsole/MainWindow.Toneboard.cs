@@ -51,29 +51,29 @@ namespace dvmconsole
                 return;
 
             var codeplug = Codeplug;
-            var editor = new ToneboardPageWindow(settingsManager, codeplug.Systems,
+            new ToneboardPageWindow(settingsManager, codeplug.Systems,
                 ToneboardResources().Select(card => card.ConfiguredChannel), toneboardWindow.TabNames.ToList(),
-                toneboardWindow.SelectedTab, page) { Owner = toneboardWindow };
-            if (editor.ShowDialog() != true || !ReferenceEquals(codeplug, Codeplug) || isShuttingDown || isReloadingResources)
-                return;
+                toneboardWindow.SelectedTab, page, saved =>
+                {
+                    if (!ReferenceEquals(codeplug, Codeplug) || isShuttingDown || isReloadingResources || (page != null && !IsCurrentPage(page)))
+                        return "Not saved. The codeplug or the page has changed since this window was opened.";
 
-            var saved = editor.Page;
-            saved.CodeplugPath = ToneboardPath;
-            if (page == null)
-                settingsManager.ToneboardPages.Add(saved);
-            else if (IsCurrentPage(page))
-                settingsManager.ToneboardPages[settingsManager.ToneboardPages.IndexOf(page)] = saved;
-            else
-                return;
+                    saved.CodeplugPath = ToneboardPath;
+                    if (page == null)
+                        settingsManager.ToneboardPages.Add(saved);
+                    else
+                        settingsManager.ToneboardPages[settingsManager.ToneboardPages.IndexOf(page)] = saved;
+                    page = saved;
 
-            settingsManager.SaveSettings();
-            RefreshToneboard(selected: saved.TabName);
+                    settingsManager.SaveSettings();
+                    RefreshToneboard(selected: saved.TabName);
+                    return null;
+                }) { Owner = toneboardWindow }.ShowDialog();
         }
 
         private void RemoveToneboardPage(ToneboardPage page)
         {
-            if (MessageBox.Show(toneboardWindow, $"Remove \"{page.DisplayName}\" from the Toneboard?", "Remove page",
-                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes || !IsCurrentPage(page))
+            if (!ConfirmWindow.Ask(toneboardWindow, $"Remove '{page.DisplayName}' from the Toneboard?", null, "Remove") || !IsCurrentPage(page))
                 return;
 
             settingsManager.ToneboardPages.Remove(page);

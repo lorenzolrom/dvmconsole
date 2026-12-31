@@ -125,7 +125,7 @@ Tools > Talkgroup Audio Recorder Viewer
 
 Used to configure per-talkgroup recording, review saved recordings, filter results, and manage TAR playback or deletion.
 
-## FNE Connections
+## FNE Connection Manager
 
 Open from:
 

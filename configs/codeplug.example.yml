@@ -63,7 +63,7 @@ systems:
     #aliasPath: 'alias.yml'
     # Download and cache RID aliases after connecting to an FNE with alias-sync support.
     # Downloaded aliases take priority; aliasPath is the fallback for missing RIDs.
-    # Set true to enable automatic sync and the FNE Connections window's Sync Aliases action.
+    # Set true to enable automatic sync and the FNE Connection Manager's Sync Aliases action.
     syncRadioAliases: false
     
 # Optional groups (each group becomes a tab in the Groups window)

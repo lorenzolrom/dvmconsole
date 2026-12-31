@@ -217,12 +217,8 @@ namespace dvmconsole
                 return;
             }
 
-            MessageBoxResult confirm = MessageBox.Show(
-                "Importing settings will overwrite the selected categories in this console profile. Continue?",
-                "Import Settings",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Question);
-            if (confirm != MessageBoxResult.Yes)
+            if (!ConfirmWindow.Ask(Window.GetWindow(this), $"Replace the chosen settings with those in {System.IO.Path.GetFileName(importFilePath)}?",
+                "The current ones are overwritten. This can't be undone.", "Import"))
                 return;
 
             try

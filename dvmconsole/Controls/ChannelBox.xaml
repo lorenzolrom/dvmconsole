@@ -258,7 +258,7 @@
                         </Canvas>
                     </Viewbox>
                 </Button>
-                <Button x:Name="ChannelCallHistoryBtn" Width="38" Height="40" Click="ChannelCallHistoryBtn_Click" Margin="5,0,0,0" ToolTip="Channel Call History" Padding="0"
+                <Button x:Name="ChannelCallHistoryBtn" Width="38" Height="40" Click="ChannelCallHistoryBtn_Click" Margin="5,0,0,0" ToolTip="Channel Event History" Padding="0"
                         Style="{StaticResource MaterialDesignPaperDarkButton}">
                     <Image Source="/dvmconsole;component/Assets/history_card.png" Width="32" Height="32" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" SnapsToDevicePixels="True" Margin="0"/>
                 </Button>

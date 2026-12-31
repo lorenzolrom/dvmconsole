@@ -33,11 +33,11 @@ If the startup codeplug is missing or cannot be used, open a corrected file or a
 
 **File > Edit Codeplug** changes the open codeplug without writing YAML: FNE systems, tabs, channels, web streams and groups. **File > New Codeplug** starts an empty one.
 
-- Select a system, tab or group on the left to change it. Press **+** beside a heading to add one, right-click one to duplicate or delete it, and drag it or press **Alt+Up** or **Alt+Down** to move it.
+- Select a system, tab or group on the left to change it. Press **+** beside a heading to add one, right-click one to duplicate or delete it (Console asks before deleting), and drag it or press **Alt+Up** or **Alt+Down** to move it.
 - Select several channels with **Ctrl** or **Shift** to change them together.
 - Mistakes are marked at the setting and listed at the bottom; click one to go to it. New errors have to be corrected before you can save. An error that was already in the file, and that Console can load, does not stop you from saving something else.
-- **Save** (**Ctrl+S**) reconnects to every FNE system. Console asks first if you are transmitting, or a tone or patch is. **Revert** goes back to the saved codeplug, and **Discard** gives up a new one.
-- **Ctrl+Z** and **Ctrl+Y** undo and redo. Closing the editor keeps unsaved changes until you save, revert, open another codeplug or quit; Console asks about them first.
+- **Save** (**Ctrl+S**) reconnects to every FNE system. Console asks first if you are transmitting, or a tone or patch is. **Revert** goes back to the saved codeplug and asks first; a new one that was never saved is removed.
+- **Ctrl+Z** and **Ctrl+Y** undo and redo. Console asks about unsaved changes before you close the editor, open another codeplug or quit.
 - Renamed systems, tabs, channels and groups keep their positions, volumes, patch members, tones and PTT keys. The previous version is kept in the codeplug's `History` folder.
 - Card positions, patch members, tones and volumes are not in the editor. Change them where you use them.
 - PTT keys do not transmit while you type in the editor.

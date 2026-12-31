@@ -29,6 +29,6 @@ The system `rid` and channel `tgid` must each be between 1 and 16777215. Provisi
 
 Set `selectable_encryption: true` on a channel with `scrambler_code` to show the card's encryption button. It starts in scrambled mode and can be switched to clear mode between calls. The choice is saved for that system/talkgroup and controls both TX and local RX decoding; RX changes take effect on the next call. Analog frames have no scramble-state signaling, so each receiver must select the same mode as the transmitter. A clear/raw monitor resource on the same talkgroup can be used to compare undecoded scrambled audio; select only one of those resources at a time.
 
-Use a distinct talkgroup ID for each protocol on the same system because Console resource settings, patches, and audio routing are keyed by system/talkgroup. Normal PTT, generated tones, audio routing, RID aliases, Event/Call History, and TAR use the same controls as digital resources.
+Use a distinct talkgroup ID for each protocol on the same system because Console resource settings, patches, and audio routing are keyed by system/talkgroup. Normal PTT, generated tones, audio routing, RID aliases, Event History, and TAR use the same controls as digital resources.
 
 This is network analog transport, not an RF channel configuration. Any RF-side analog gateway or hotspot must separately support the intended air interface.

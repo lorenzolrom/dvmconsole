@@ -255,40 +255,28 @@ namespace dvmconsole
             {
                 dialog = new PttKeybindWindow(settingsManager.GlobalPTTShortcut, fixedPttBindings,
                     Codeplug?.Zones?.SelectMany(zone => zone.Channels ?? new()).Where(channel => !channel.RxOnly) ?? Enumerable.Empty<Codeplug.Channel>(),
-                    settingsManager.PttKeysWorkInBackground)
+                    settingsManager.PttKeysWorkInBackground, SavePttKeybinds)
                 { Owner = this };
                 while (!isShuttingDown)
                 {
-                    bool save = dialog.ShowDialog() == true;
-                    if (dialog.RequestedResourceSlot is int slot)
-                    {
-                        Codeplug.Channel channel;
-                        pttPickText.Text = $"Choose {PttBindingPalette.Names[slot - 1]} PTT resource: click a card, Esc to cancel";
-                        pttPickSwatch.Fill = PttBindingPalette.BrushFor(slot);
-                        pttPickTint.Background = PttBindingPalette.BrushFor(slot);
-                        pttPickBanner.Visibility = Visibility.Visible;
-                        try
-                        {
-                            channel = await PickPttBindingResourceAsync(this, slot);
-                        }
-                        finally
-                        {
-                            pttPickBanner.Visibility = Visibility.Collapsed;
-                        }
-                        dialog.CompleteResourcePick(channel);
-                        continue;
-                    }
-                    if (!save)
+                    dialog.ShowDialog();
+                    if (dialog.RequestedResourceSlot is not int slot)
                         break;
-                    settingsManager.GlobalPTTShortcut = dialog.PrimaryKey;
-                    settingsManager.PttKeysWorkInBackground = dialog.WorkInBackground;
-                    if (!string.IsNullOrEmpty(PttKeybindContext))
+
+                    Codeplug.Channel channel;
+                    pttPickText.Text = $"Choose {PttBindingPalette.Names[slot - 1]} PTT resource: click a card, Esc to cancel";
+                    pttPickSwatch.Fill = PttBindingPalette.BrushFor(slot);
+                    pttPickTint.Background = PttBindingPalette.BrushFor(slot);
+                    pttPickBanner.Visibility = Visibility.Visible;
+                    try
                     {
-                        settingsManager.FixedPttBindingsByCodeplug ??= new(StringComparer.OrdinalIgnoreCase);
-                        settingsManager.FixedPttBindingsByCodeplug[PttKeybindContext] = dialog.FixedBindings;
+                        channel = await PickPttBindingResourceAsync(this, slot);
                     }
-                    settingsManager.SaveSettings();
-                    break;
+                    finally
+                    {
+                        pttPickBanner.Visibility = Visibility.Collapsed;
+                    }
+                    dialog.CompleteResourcePick(channel);
                 }
             }
             finally
@@ -298,6 +286,18 @@ namespace dvmconsole
                 if (!isShuttingDown)
                     InitializeKeyboardShortcuts();
             }
+        }
+
+        private void SavePttKeybinds(Keys primaryKey, List<PttKeyBinding> bindings, bool workInBackground)
+        {
+            settingsManager.GlobalPTTShortcut = primaryKey;
+            settingsManager.PttKeysWorkInBackground = workInBackground;
+            if (!string.IsNullOrEmpty(PttKeybindContext))
+            {
+                settingsManager.FixedPttBindingsByCodeplug ??= new(StringComparer.OrdinalIgnoreCase);
+                settingsManager.FixedPttBindingsByCodeplug[PttKeybindContext] = bindings;
+            }
+            settingsManager.SaveSettings();
         }
 
         /// <summary>

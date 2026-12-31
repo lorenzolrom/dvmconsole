@@ -98,17 +98,17 @@ namespace dvmconsole
         }
 
         /// <summary>
-        /// Lets Esc release PTT from the windows an operator transmits from.
+        /// For Esc in the other windows, which closes them unless there is PTT to release.
         /// </summary>
-        private void ReleasePttOnEscape(Window window)
+        /// <returns>False when nothing was keyed.</returns>
+        internal bool ReleasePttIfKeyed()
         {
-            window.KeyDown += (_, e) =>
-            {
-                if (e.Handled || e.Key != Key.Escape || Keyboard.Modifiers != ModifierKeys.None)
-                    return;
+            bool isKeyed = globalPttState || patchGroupsWindow?.IsAnyPttActive == true || GetPttResourceCards().Any(card => card.PttState);
+            lock (patchPttSync)
+                isKeyed |= activePatchPttTargets.Count > 0;
+            if (isKeyed)
                 ReleaseAllPtt();
-                e.Handled = true;
-            };
+            return isKeyed;
         }
 
         /// <summary>

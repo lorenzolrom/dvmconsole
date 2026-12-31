@@ -19,7 +19,7 @@ namespace dvmconsole
     internal static class EditorPages
     {
         /// <param name="editor">The editor.</param>
-        /// <param name="chooseMembers">Opens Groups and Patches.</param>
+        /// <param name="chooseMembers">Opens Groups.</param>
         internal static List<EditorSection> Build(CodeplugEditor editor, Action chooseMembers) => editor.Page.Kind switch
         {
             EditorPageKind.System => System(editor, new[] { editor.Page.Id }),
@@ -149,8 +149,8 @@ namespace dvmconsole
                     Rows =
                     {
                         new ValueRow { Get = () => editor.Members(id[0]) is { Count: > 0 } members ? string.Join("\n", members) : "None yet" },
-                        new ButtonRow { Button = "Choose in Groups & Patches...", Press = chooseMembers, When = () => editor.IsOpenInConsole },
-                        new NoteRow { Text = "Members are chosen in Groups & Patches while the codeplug is open in the console.", When = () => !editor.IsOpenInConsole }
+                        new ButtonRow { Button = "Choose in Groups", Press = chooseMembers, When = () => editor.IsOpenInConsole },
+                        new NoteRow { Text = "Members are chosen in Groups while the codeplug is open in the console.", When = () => !editor.IsOpenInConsole }
                     }
                 }
             };

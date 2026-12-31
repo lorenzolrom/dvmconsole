@@ -55,7 +55,7 @@
             <MenuItem Header="_Settings" SubmenuOpened="SettingsMenu_SubmenuOpened">
                 <MenuItem Header="_Audio Settings" Click="AudioSettings_Click"
                           ToolTip="Input and output devices, receive boost, microphone gain, EQ and AGC, and each resource's output." />
-                <MenuItem Header="PTT _Keybinds..." Click="SetGlobalPTTKeybind"
+                <MenuItem Header="PTT _Keybinds" Click="SetGlobalPTTKeybind"
                           ToolTip="Set the global PTT key and up to four color-coded keys that each transmit on one resource." />
                 <MenuItem Header="Console _GPIO" Click="ConsoleGpioSettings_Click"
                           ToolTip="USB relay outputs (tower light) and switch inputs on an Arduino running the Console GPIO firmware." />
@@ -128,14 +128,14 @@
                 <MenuItem Header="_Deselect All on Tab" InputGestureText="Ctrl+Shift+D" Click="DeselectAllOnTab_Click" x:Name="menuDeselectAll"
                           ToolTip="Deselect every channel on the current tab; deselected cards go gray and silent." />
                 <Separator />
-                <MenuItem Header="Page Subsc_riber" InputGestureText="Ctrl+Shift+P" Click="PageRID_Click" x:Name="menuPageSubscriber"
+                <MenuItem Header="Page Subsc_riber..." InputGestureText="Ctrl+Shift+P" Click="PageRID_Click" x:Name="menuPageSubscriber"
                           ToolTip="Send a P25 call alert (digital page) to a radio ID." />
-                <MenuItem Header="Radio _Check Subscriber" Click="RadioCheckRID_Click" x:Name="menuRadioCheckSubscriber"
+                <MenuItem Header="Radio _Check Subscriber..." Click="RadioCheckRID_Click" x:Name="menuRadioCheckSubscriber"
                           ToolTip="Send a P25 radio check to a radio ID." />
                 <Separator />
-                <MenuItem Header="_Inhibit Subscriber" Click="InhibitRID_Click" x:Name="menuInhibitSubscriber"
+                <MenuItem Header="_Inhibit Subscriber..." Click="InhibitRID_Click" x:Name="menuInhibitSubscriber"
                           ToolTip="Remotely disable a radio (P25 extended function, asks for confirmation)." />
-                <MenuItem Header="_Uninhibit Subscriber" Click="UninhibitRID_Click" x:Name="menuUninhibitSubscriber"
+                <MenuItem Header="_Uninhibit Subscriber..." Click="UninhibitRID_Click" x:Name="menuUninhibitSubscriber"
                           ToolTip="Re-enable a previously inhibited radio." />
                 <MenuItem Header="RX _muted by GPIO - click to unmute" Click="ClearConsoleGpioMute_Click" x:Name="menuClearGpioMute" Visibility="Collapsed"
                           ToolTip="A Console GPIO switch input muted live local RX and web-stream audio." />
@@ -281,8 +281,8 @@
 
                 <Separator />
 
-                <!-- Call History -->
-                <Button x:Name="btnCallHistory" Height="42" Width="42" Click="CallHist_Click" ToolTip="Call History" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
+                <!-- Event History -->
+                <Button x:Name="btnCallHistory" Height="42" Width="42" Click="CallHist_Click" ToolTip="Event History" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                         Style="{StaticResource ConsoleToolbarButton}">
                     <Control Style="{StaticResource ConsoleToolbarIcon}" Template="{StaticResource ConsoleIcon.History}" />
@@ -291,7 +291,7 @@
                 <Separator />
 
                 <!-- Groups -->
-                <Button x:Name="btnPatchGroups" Height="42" Width="42" Click="PatchGroups_Click" ToolTip="Groups &amp; Patches" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
+                <Button x:Name="btnPatchGroups" Height="42" Width="42" Click="PatchGroups_Click" ToolTip="Groups" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                         Style="{StaticResource ConsoleToolbarButton}">
                     <Control Style="{StaticResource ConsoleToolbarIcon}" Template="{StaticResource ConsoleIcon.Groups}" />

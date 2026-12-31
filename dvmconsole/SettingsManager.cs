@@ -661,7 +661,7 @@ namespace dvmconsole
             new SettingsTransferCategoryDefinition
             {
                 Id = "groups",
-                DisplayName = "Groups and Patches",
+                DisplayName = "Groups",
                 Description = "Patch/multi-select memberships, one-way patch modes, and retained patch enabled state.",
                 PropertyNames = new List<string>
                 {
@@ -691,7 +691,7 @@ namespace dvmconsole
             new SettingsTransferCategoryDefinition
             {
                 Id = "clocks",
-                DisplayName = "Toolbar Clocks",
+                DisplayName = "Clock Manager",
                 Description = "Enabled clocks, UTC offsets, colors, 12/24-hour mode, and seconds display.",
                 PropertyNames = new List<string>
                 {
@@ -738,7 +738,7 @@ namespace dvmconsole
             new SettingsTransferCategoryDefinition
             {
                 Id = "call-history",
-                DisplayName = "Call History Window",
+                DisplayName = "Event History Window",
                 Description = "Event history window size, position, column order, and visible columns.",
                 PropertyNames = new List<string>
                 {
@@ -750,7 +750,7 @@ namespace dvmconsole
             new SettingsTransferCategoryDefinition
             {
                 Id = "keys-security",
-                DisplayName = "PTT Keys and Selectable Encryption",
+                DisplayName = "Keybinds and Selectable Encryption",
                 Description = "PTT keybinds and per-resource selectable encryption state.",
                 PropertyNames = new List<string>
                 {

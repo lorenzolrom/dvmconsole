@@ -96,7 +96,7 @@ namespace dvmconsole
             new(TransmitGroup, ConsoleGpioTrigger.DtmfTx, "DTMF TX", "A transmitted DTMF preset."),
             new(ReceiveGroup, ConsoleGpioTrigger.Rx, "Any RX", "A live incoming channel call."),
             new(ReceiveGroup, ConsoleGpioTrigger.RxSecure, "Secure RX", "A live incoming call using digital encryption."),
-            new(ReceiveGroup, ConsoleGpioTrigger.PageReceived, "Page Received", "An incoming page is still unacknowledged in Call History."),
+            new(ReceiveGroup, ConsoleGpioTrigger.PageReceived, "Page Received", "An incoming page is still unacknowledged in Event History."),
             new(SystemGroup, ConsoleGpioTrigger.TransmitError, "Transmit Error", "On for 3 seconds when the Console refuses to transmit and shows why."),
             new(SystemGroup, ConsoleGpioTrigger.PttDenied, "PTT Denied Without Popup", "A one-second pulse when PTT is blocked without a popup."),
             new(SystemGroup, ConsoleGpioTrigger.FneDisconnected, "FNE Disconnected", "On while any configured FNE is stopped or disconnected."),
@@ -107,15 +107,18 @@ namespace dvmconsole
         private readonly InputRow[] inputRows;
         private readonly List<Codeplug.System> systems;
         private readonly Func<string, int, CancellationToken, Task> testRelay;
+        private readonly Func<ConsoleGpioSettings, string> save;
         private readonly CancellationTokenSource closing = new();
         private readonly DispatcherTimer statusTimer;
 
         internal ConsoleGpioSettingsWindow(ConsoleGpioSettings settings, Func<string, int, CancellationToken, Task> testRelay,
-            Func<string, string> getStatus, IEnumerable<Codeplug.System> systems = null, Func<string, string> getInputStatus = null)
+            Func<string, string> getStatus, Func<ConsoleGpioSettings, string> save, IEnumerable<Codeplug.System> systems = null,
+            Func<string, string> getInputStatus = null)
         {
             InitializeComponent();
 
             this.testRelay = testRelay;
+            this.save = save;
             this.systems = systems?.ToList() ?? new();
             settings = ConsoleGpioSettings.Normalize(settings);
             inputRows = settings.Inputs.Select((input, index) => new InputRow(index, input, this.systems)).ToArray();
@@ -125,6 +128,7 @@ namespace dvmconsole
             RelayList.SelectedIndex = 0;
             StartupTestCheckBox.IsChecked = settings.TestOnStartup;
             RefreshPorts(settings.PortName);
+            Buttons.Edit(ShownSettings, Save, savedText: "Saved. Switch inputs work again when you close this window.");
             ConnectionText.Text = getStatus(SelectedPort);
             statusTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background,
                 (_, _) =>
@@ -134,8 +138,6 @@ namespace dvmconsole
                 }, Dispatcher);
             statusTimer.Start();
         }
-
-        internal ConsoleGpioSettings Result { get; private set; }
 
         private string SelectedPort => (string)PortComboBox.SelectedValue ?? string.Empty;
 
@@ -178,7 +180,7 @@ namespace dvmconsole
             }
 
             SettingsPanel.IsEnabled = false;
-            SaveButton.IsEnabled = false;
+            Buttons.CanSave = false;
             StatusText.Text = $"Testing relay {relay.Number} on {port}…";
             CancellationToken cancellation = closing.Token;
             try
@@ -200,38 +202,33 @@ namespace dvmconsole
                 if (!cancellation.IsCancellationRequested)
                 {
                     SettingsPanel.IsEnabled = true;
-                    SaveButton.IsEnabled = true;
+                    Buttons.CanSave = true;
                 }
             }
         }
 
-        private void Save_Click(object sender, RoutedEventArgs e)
+        private ConsoleGpioSettings ShownSettings() => ConsoleGpioSettings.Normalize(new ConsoleGpioSettings
+        {
+            PortName = SelectedPort,
+            TestOnStartup = StartupTestCheckBox.IsChecked == true,
+            RelayTriggers = rows.Select(relay => relay.SelectedTriggers).ToArray(),
+            Inputs = inputRows.Select(input => input.ToSettings()).ToArray()
+        });
+
+        private string Save()
         {
             foreach (InputRow input in inputRows.Where(row => row.TargetVisibility == Visibility.Visible))
             {
                 var targets = input.Target?.AllSystems == true ? systems : systems
                     .Where(system => ResourceIdentity.SystemMatches(system.Name, input.Target?.SystemName)).ToList();
                 if (input.Target == null || targets.Count == 0)
-                {
-                    StatusText.Text = $"{input.Label}: choose an available target system.";
-                    return;
-                }
+                    return $"{input.Label}: choose an available target system.";
                 if (input.Action == ConsoleGpioInputAction.SendPage)
                     foreach (Codeplug.System system in targets)
                         if (!SubscriberCommandLog.TryValidateRequest(system, input.DestinationRid, out _, out _, out string error))
-                        {
-                            StatusText.Text = $"{input.Label}: {error}";
-                            return;
-                        }
+                            return $"{input.Label}: {error}";
             }
-            Result = ConsoleGpioSettings.Normalize(new ConsoleGpioSettings
-            {
-                PortName = SelectedPort,
-                TestOnStartup = StartupTestCheckBox.IsChecked == true,
-                RelayTriggers = rows.Select(relay => relay.SelectedTriggers).ToArray(),
-                Inputs = inputRows.Select(input => input.ToSettings()).ToArray()
-            });
-            DialogResult = true;
+            return save(ShownSettings());
         }
 
         protected override void OnClosed(EventArgs e)

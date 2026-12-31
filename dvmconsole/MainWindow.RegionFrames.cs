@@ -113,13 +113,20 @@ namespace dvmconsole
                     return;
 
                 var frame = new RegionFrame { X = rect.Left, Y = rect.Top, Width = rect.Width, Height = rect.Height };
-                if (!EditRegionLabel(canvas, frame))
-                    return;
-                if (!settingsManager.RegionFrames.TryGetValue(name, out var frames))
-                    settingsManager.RegionFrames[name] = frames = new();
-                frames.Add(frame);
-                AddRegionView(canvas, name, frame);
-                settingsManager.SaveSettings();
+                RegionFrameView added = null;
+                EditRegionLabel(canvas, frame, () =>
+                {
+                    // Save keeps the window open, so it can come again for the region it added.
+                    if (added != null)
+                    {
+                        added.UpdateCaption();
+                        return;
+                    }
+                    if (!settingsManager.RegionFrames.TryGetValue(name, out var frames))
+                        settingsManager.RegionFrames[name] = frames = new();
+                    frames.Add(frame);
+                    added = AddRegionView(canvas, name, frame);
+                });
             };
             layer.MouseRightButtonUp += (_, e) =>
             {
@@ -154,19 +161,25 @@ namespace dvmconsole
             (layer.Parent as Canvas)?.Children.Remove(layer);
         }
 
-        private bool EditRegionLabel(Canvas canvas, RegionFrame frame)
+        /// <summary>
+        /// Shows the window for a region's name and color.
+        /// </summary>
+        /// <param name="saved">Shows on the tab what Save put into the frame.</param>
+        private void EditRegionLabel(Canvas canvas, RegionFrame frame, Action saved)
         {
             if (settingsManager.LockWidgets || canvas != GetActiveCanvas())
-                return false;
+                return;
             editingRegionLabel = true;
             try
             {
-                var dialog = new RegionFrameWindow(frame) { Owner = this };
-                if (dialog.ShowDialog() != true || canvas != GetActiveCanvas() || settingsManager.LockWidgets)
-                    return false;
-                frame.Label = dialog.RegionName;
-                frame.Color = dialog.RegionColor;
-                return true;
+                new RegionFrameWindow(frame, () =>
+                {
+                    if (canvas != GetActiveCanvas() || settingsManager.LockWidgets)
+                        return "Not saved. The tab is no longer shown, or its widgets are locked.";
+                    saved();
+                    settingsManager.SaveSettings();
+                    return null;
+                }) { Owner = this }.ShowDialog();
             }
             finally
             {
@@ -174,24 +187,18 @@ namespace dvmconsole
             }
         }
 
-        private void AddRegionView(Canvas canvas, string name, RegionFrame frame)
+        private RegionFrameView AddRegionView(Canvas canvas, string name, RegionFrame frame)
         {
             var view = new RegionFrameView(frame, settingsManager.SaveSettings);
             view.MoveHandle.DragStarted += (_, _) => ClearLayoutSelection();
             view.ResizeHandle.DragStarted += (_, _) => ClearLayoutSelection();
             var edit = new MenuItem { Header = "Edit Region..." };
-            edit.Click += (_, _) =>
-            {
-                if (EditRegionLabel(canvas, frame))
-                {
-                    view.UpdateCaption();
-                    settingsManager.SaveSettings();
-                }
-            };
+            edit.Click += (_, _) => EditRegionLabel(canvas, frame, view.UpdateCaption);
             var delete = new MenuItem { Header = "Delete Region" };
             delete.Click += (_, _) =>
             {
-                if (settingsManager.LockWidgets || !settingsManager.RegionFrames.TryGetValue(name, out var frames))
+                if (settingsManager.LockWidgets || !ConfirmWindow.Ask(this, $"Delete region '{frame.Label}'?", "The resources inside it stay.", "Delete") ||
+                    !settingsManager.RegionFrames.TryGetValue(name, out var frames))
                     return;
                 if (layoutSelectedElements.Contains(view))
                     ClearLayoutSelection();
@@ -204,6 +211,7 @@ namespace dvmconsole
             view.ContextMenu = new ContextMenu { Items = { edit, delete } };
             view.SetLocked(settingsManager.LockWidgets);
             canvas.Children.Add(view);
+            return view;
         }
     }
 }

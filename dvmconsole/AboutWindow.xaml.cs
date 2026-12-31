@@ -87,10 +87,6 @@ namespace dvmconsole
             txtVersion.Text = $"{releaseVersion} ({shortHash})\nBuilt: {buildTime}";
         }
 
-        private void Close_Click(object sender, RoutedEventArgs e)
-        {
-            Close();
-        }
         private void Repository_Click(object sender, RoutedEventArgs e)
         {
             Process.Start(new ProcessStartInfo

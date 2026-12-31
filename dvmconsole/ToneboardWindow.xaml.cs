@@ -102,18 +102,12 @@ namespace dvmconsole
         private ContextMenu BuildTabMenu(string name, int pages)
         {
             MenuItem rename = new MenuItem { Header = "Rename Tab..." };
-            rename.Click += (_, _) =>
-            {
-                TabNameWindow dialog = new TabNameWindow(name) { Owner = this };
-                if (dialog.ShowDialog() == true)
-                    renameTab(name, dialog.TabName);
-            };
+            rename.Click += (_, _) => new TabNameWindow(name, renameTab) { Owner = this }.ShowDialog();
             MenuItem remove = new MenuItem { Header = "Remove Tab" };
             remove.Click += (_, _) =>
             {
-                if (MessageBox.Show(this, $"Remove the tab '{name}'? Its tones are kept." +
-                    (pages == 0 ? string.Empty : pages == 1 ? " Its page button is deleted." : $" Its {pages} page buttons are deleted."), "Toneboard",
-                    MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK)
+                if (ConfirmWindow.Ask(this, $"Remove the tab '{name}'?", "Its tones are kept." +
+                    (pages == 0 ? string.Empty : pages == 1 ? " Its page button is deleted." : $" Its {pages} page buttons are deleted."), "Remove"))
                     renameTab(name, null);
             };
             return new ContextMenu { Items = { rename, remove } };
@@ -126,8 +120,8 @@ namespace dvmconsole
                 Margin = new Thickness(3),
                 ContextMenu = new ContextMenu()
             };
-            var edit = new MenuItem { Header = "Edit page..." };
-            var remove = new MenuItem { Header = "Remove page" };
+            var edit = new MenuItem { Header = "Edit Page..." };
+            var remove = new MenuItem { Header = "Remove Page" };
             edit.Click += (_, _) => EditPage?.Invoke(page);
             remove.Click += (_, _) => RemovePage?.Invoke(page);
             button.ContextMenu.Items.Add(edit);

@@ -128,7 +128,6 @@ namespace dvmconsole
 
                 recordingFolderPath = value ?? string.Empty;
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RecordingFolderPath)));
-                HideStatus();
             }
         }
 
@@ -157,6 +156,12 @@ namespace dvmconsole
             }
 
             DataContext = this;
+            Buttons.Edit(() => new
+            {
+                RecordingFolderPath,
+                Channels = ZoneGroups.SelectMany(group => group.Channels)
+                    .Select(item => new { item.ResourceKey, item.Enabled, item.RetentionDays, item.IgnoredSubscriberIdsText })
+            }, Save, CommitPendingEdits);
 
             Loaded += TarConfigurationWindow_Loaded;
             ZoneTabs.SelectionChanged += ZoneTabs_SelectionChanged;
@@ -316,8 +321,6 @@ namespace dvmconsole
 
         private void TarChannelConfigItem_PropertyChanged(object sender, PropertyChangedEventArgs e)
         {
-            HideStatus();
-
             if (synchronizingTalkgroupItems ||
                 sender is not TarChannelConfigItem changedItem ||
                 string.IsNullOrWhiteSpace(changedItem.ResourceKey) ||
@@ -352,8 +355,6 @@ namespace dvmconsole
 
         private void BrowseRecordingFolder_Click(object sender, RoutedEventArgs e)
         {
-            HideStatus();
-
             using FolderBrowserDialog dialog = new FolderBrowserDialog
             {
                 Description = "Select TAR recording folder",
@@ -369,18 +370,11 @@ namespace dvmconsole
             RecordingFolderPath = dialog.SelectedPath;
         }
 
-        private void Save_Click(object sender, RoutedEventArgs e)
+        private string Save()
         {
-            CommitPendingEdits();
-
             if (!TarManager.TryEnsureRecordingRoot(RecordingFolderPath, out string normalizedPath, out string errorMessage))
             {
-                System.Windows.MessageBox.Show(
-                    $"Unable to use the selected TAR recordings folder. {errorMessage}",
-                    "Recording Setup",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
-                return;
+                return $"Can't use this recording folder. {errorMessage}";
             }
 
             Dictionary<string, TarChannelConfig> configs = new Dictionary<string, TarChannelConfig>(StringComparer.OrdinalIgnoreCase);
@@ -389,12 +383,7 @@ namespace dvmconsole
                 List<uint> ignoredSubscriberIds = new List<uint>();
                 if (!TryParseIgnoredSubscriberIds(item.IgnoredSubscriberIdsText, ignoredSubscriberIds, out string parseError))
                 {
-                    System.Windows.MessageBox.Show(
-                        $"Invalid ignored RID list for channel '{item.ChannelName}'. {parseError}",
-                        "Recording Setup",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Error);
-                    return;
+                    return $"Ignore RIDs of '{item.ChannelName}': {parseError}";
                 }
 
                 if (string.IsNullOrWhiteSpace(item.ResourceKey))
@@ -410,8 +399,8 @@ namespace dvmconsole
 
             settingsManager.SaveTarSettings(normalizedPath, configs);
             savedCallback?.Invoke();
-
-            StatusTextBlock.Visibility = Visibility.Visible;
+            RecordingFolderPath = normalizedPath;
+            return null;
         }
 
         private void RecordCell_Loaded(object sender, RoutedEventArgs e)
@@ -508,14 +497,14 @@ namespace dvmconsole
                 item.RetentionDays = Math.Clamp(item.RetentionDays + int.Parse(step), 0, MAX_KEEP_DAYS);
         }
 
-        private void CommitPendingEdits()
+        private bool CommitPendingEdits()
         {
-            Keyboard.ClearFocus();
             foreach (DataGrid grid in FindVisualChildren<DataGrid>(this))
             {
                 grid.CommitEdit(DataGridEditingUnit.Cell, true);
                 grid.CommitEdit(DataGridEditingUnit.Row, true);
             }
+            return true;
         }
 
         private static IEnumerable<T> FindVisualChildren<T>(DependencyObject parent) where T : DependencyObject
@@ -533,16 +522,6 @@ namespace dvmconsole
                 foreach (T descendant in FindVisualChildren<T>(child))
                     yield return descendant;
             }
-        }
-
-        private void Close_Click(object sender, RoutedEventArgs e)
-        {
-            Close();
-        }
-
-        private void HideStatus()
-        {
-            StatusTextBlock.Visibility = Visibility.Collapsed;
         }
 
         private static bool TryParseIgnoredSubscriberIds(string text, List<uint> output, out string errorMessage)

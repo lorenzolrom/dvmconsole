@@ -170,7 +170,7 @@ namespace dvmconsole
                 Log.StackTrace(ex, false);
                 if (showError && IsCurrentFneConnectionOperation(entry, version))
                 {
-                    MessageBox.Show($"Unable to {operation.ToString().ToLowerInvariant()} FNE system '{entry.SystemName}'. {ex.Message}", "FNE Connections", MessageBoxButton.OK, MessageBoxImage.Error);
+                    MessageBox.Show($"Unable to {operation.ToString().ToLowerInvariant()} FNE system '{entry.SystemName}'. {ex.Message}", "FNE Connection Manager", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
                 else if (!showError && IsCurrentFneConnectionOperation(entry, version))
                 {

@@ -1,6 +1,6 @@
 # Groups and Patching
 
-Patch groups and multi-select groups are managed from the Groups & Patches window.
+Patch groups and multi-select groups are managed from the Groups window.
 
 Open it from:
 

@@ -1,6 +1,15 @@
 # Settings Reference
 
-This page lists the console's menus and what each command does.
+This page lists the console's menus and what each command does. An item ending in "..." needs something from you first, such as a file or a radio ID.
+
+# Save and Close
+
+Buttons do the same in every window.
+
+- **Save** (**Enter**) keeps the window open and shows **Saved** in green, or in red why it could not save. The Codeplug Editor saves with **Ctrl+S** instead of Enter.
+- **Close** (**Esc**) closes the window. If something in it is not saved, Console asks first: save it, close without saving, or stay. Quitting asks the same.
+- While you are transmitting, **Esc** releases PTT and leaves the window open. Press it again to close the window.
+- Deleting, resetting and importing settings ask first, and **Enter** never confirms them.
 
 ---
 
@@ -39,11 +48,11 @@ The transfer file is a portable JSON file. You can choose which categories to ex
 - TAR configuration
 - patch and multi-select group state
 - custom alert tones
-- toolbar clocks
+- the clocks of Clock Manager
 - startup restore state
 - user preferences
-- call history window preferences
-- PTT keys and selectable encryption state
+- Event History window preferences
+- PTT keybinds and selectable encryption state
 
 Press `Ctrl+A` in the transfer window to select all categories and zone tabs.
 
@@ -69,7 +78,7 @@ Microphone, speakers, and Receive Boost. See **Audio Settings** for details.
 
 ## PTT Keybinds
 
-Sets five single-key PTT keys and whether they work while the console is in the background. Green follows the Ctrl + left-click primary resource; blue, amber, violet, and cyan each key one resource. Several keys can be held at once. See [Console Operation](01-Console%20Operation.md) for selection and release behavior.
+Sets five single-key PTT keys and whether they work while the console is in the background. PTT keys are off while this window is open, also after **Save**. Green follows the Ctrl + left-click primary resource; blue, amber, violet, and cyan each key one resource. Several keys can be held at once. See [Console Operation](01-Console%20Operation.md) for selection and release behavior.
 
 ## Console GPIO
 
@@ -85,7 +94,7 @@ actions include momentary PTT bindings 1-5, acknowledge received pages, reconnec
 one/all FNEs, send a P25 page to an explicit system/RID, mute local RX, and cancel
 active outgoing tones. PTT never latches; reconnect interrupts calls. Local RX mute
 does not affect TAR, patch forwarding, or alert sounds, and can be cleared with
-**Radio > RX muted by GPIO - click to unmute**. Input actions are suspended while this dialog is open.
+**Radio > RX muted by GPIO - click to unmute**. Input actions are suspended while this window is open, also after **Save**.
 
 One-shot actions require release and another press, with a five-second cooldown
 per action shared across inputs. Holding a switch never repeats an action, and
@@ -148,7 +157,7 @@ Clears the saved window layout, card positions, audio routing, selected channels
 
 ## Event History
 
-Opens the call history. The shortcut is **Ctrl+Y**. See [Console Operation](01-Console%20Operation.md).
+Opens the list of calls, pages and console events. The shortcut is **Ctrl+Y**. See [Console Operation](01-Console%20Operation.md).
 
 ## Go to Tab
 
@@ -159,7 +168,7 @@ Lists the tabs. **Ctrl+1** to **Ctrl+9** go to the first nine.
 Shows, hides, and reorders tabs. Changes apply at once.
 
 - Clear a tab's box to hide it. Hidden zones move behind the **More** tab. Their resources and web streams stay off, but their layout and settings are kept. One tab always stays visible.
-- Drag a tab to move it, or select it and press **Alt+Up** or **Alt+Down**. **Reset Order** returns to the codeplug's order.
+- Drag a tab to move it, or select it and press **Alt+Up** or **Alt+Down**. **Reset Order** returns to the codeplug's order and asks first.
 
 You can also right-click a tab and choose **Hide Tab** or **Show All Tabs**.
 
@@ -187,11 +196,11 @@ Scales each tab down so that everything on it fits the window. Turned off, a tab
 
 ## Reset Tab Layout
 
-Puts the current tab's cards back in a grid.
+Puts the current tab's cards back in a grid. Console asks first, because it cannot be undone.
 
 ## Snap Event History To Window
 
-Keeps the call history at the bottom of the main window.
+Keeps the Event History at the bottom of the main window.
 
 ## Dark Mode
 
@@ -211,7 +220,7 @@ Keeps the console above other windows.
 
 ## Groups
 
-Opens the Groups & Patches window. The shortcut is **Ctrl+G**.
+Opens the Groups window. The shortcut is **Ctrl+G**.
 
 ## Release All PTT
 
@@ -227,7 +236,7 @@ Select or deselect every resource on the current tab. The shortcuts are **Ctrl+S
 
 ## Page, Radio Check, Inhibit, and Uninhibit Subscriber
 
-Open the Radio Command window. See [Console Operation](01-Console%20Operation.md).
+Open one window for all four commands. See [Console Operation](01-Console%20Operation.md).
 
 ## RX Muted by GPIO
 

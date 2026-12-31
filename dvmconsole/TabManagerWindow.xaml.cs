@@ -94,6 +94,8 @@ namespace dvmconsole
 
         private async void ResetOrder_Click(object sender, RoutedEventArgs e)
         {
+            if (!ConfirmWindow.Ask(this, "Reset the order of the tabs?", "The tabs go back to the codeplug's order.", "Reset"))
+                return;
             await console.SetZoneOrderAsync(Array.Empty<string>());
             Reload();
         }

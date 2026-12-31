@@ -90,7 +90,7 @@ This setting is saved.
 
 ## Microphone Gain, EQ, and Presets
 
-Microphone controls include input gain, low/mid/high EQ, and saved processing presets. Processing changes are previewed while this window is open, so they can affect microphone transmissions during the preview. **Save** keeps the settings; **Cancel** or closing the window restores the saved processing. Device routing changes are applied on Save, not during the processing preview.
+Microphone controls include input gain, low/mid/high EQ, and saved processing presets. Processing changes are previewed while this window is open, so they can affect microphone transmissions during the preview. **Save** keeps the settings; closing the window without saving restores the saved processing. **Save Preset** and **Delete** change the list of presets at once, without **Save**. Device routing changes are applied on Save, not during the processing preview.
 
 Per-resource routing identifies channels by system and talkgroup. Copies of the same resource share a route; identical TGIDs on different systems remain separate. Right-click a routing selector to fill the device choice up or down within the current zone.
 

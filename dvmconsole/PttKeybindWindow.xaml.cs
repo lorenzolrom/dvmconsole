@@ -34,12 +34,16 @@ namespace dvmconsole
         private BindingRow capturing;
         private BindingRow pickingResource;
         internal int? RequestedResourceSlot => pickingResource?.Slot;
-        public Keys PrimaryKey { get; private set; }
-        public List<PttKeyBinding> FixedBindings { get; private set; } = new();
-        public bool WorkInBackground => BackgroundKeys.IsChecked == true;
+        private readonly Action<Keys, List<PttKeyBinding>, bool> save;
 
-        public PttKeybindWindow(Keys primaryKey, IEnumerable<PttKeyBinding> bindings, IEnumerable<Codeplug.Channel> channels, bool workInBackground)
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PttKeybindWindow"/> class.
+        /// </summary>
+        /// <param name="save">Saves the primary key, the fixed bindings, and whether the keys work in the background.</param>
+        public PttKeybindWindow(Keys primaryKey, IEnumerable<PttKeyBinding> bindings, IEnumerable<Codeplug.Channel> channels, bool workInBackground,
+            Action<Keys, List<PttKeyBinding>, bool> save)
         {
+            this.save = save;
             InitializeComponent();
             var resources = channels.ToList();
             BackgroundKeys.IsChecked = workInBackground;
@@ -86,6 +90,8 @@ namespace dvmconsole
                 }
                 rows.Add(row); BindingRows.Children.Add(grid);
             }
+            Buttons.Edit(() => new { Rows = rows.Select(row => new { row.Key, row.Target?.TargetKey }), BackgroundKeys.IsChecked }, Save,
+                savedText: "Saved. PTT keys work again when you close this window.");
         }
 
         private static void UpdateResourceButton(BindingRow row, Codeplug.Channel channel)
@@ -106,7 +112,6 @@ namespace dvmconsole
                 pickingResource.Target = new PttKeyBinding { SystemName = channel.System, Tgid = channel.Tgid,
                     Mode = channel.GetChannelMode(), Timeslot = Math.Max(1, channel.Slot) };
                 UpdateResourceButton(pickingResource, channel);
-                ValidationMessage.Text = string.Empty;
                 CaptureStatus.Text = "Resource selected. Save to apply changes.";
             }
             else
@@ -151,7 +156,7 @@ namespace dvmconsole
             CaptureStatus.Text = "Key captured. Save to apply changes.";
         }
 
-        private void Save_Click(object sender, RoutedEventArgs e)
+        private string Save()
         {
             CancelCapture();
             var usedKeys = new HashSet<Keys>();
@@ -162,29 +167,26 @@ namespace dvmconsole
                 if (row.Key == Keys.None)
                     continue;
                 if (!PttBindingPalette.IsValidKey(row.Key) || !usedKeys.Add(row.Key))
-                {
-                    ValidationMessage.Text = "Each slot needs a different, valid single key.";
-                    return;
-                }
+                    return "Each slot needs a different, valid single key.";
                 if (row.Slot == 1)
                     continue;
                 if (row.Target == null)
-                {
-                    ValidationMessage.Text = $"Choose a resource for slot {row.Slot}, or clear its key.";
-                    return;
-                }
+                    return $"Choose a resource for slot {row.Slot}, or clear its key.";
                 if (!targets.Add(row.Target.TargetKey))
-                {
-                    ValidationMessage.Text = "A resource can only have one fixed binding. Green selection may still overlap it.";
-                    return;
-                }
+                    return "A resource can only have one fixed binding. Green selection may still overlap it.";
                 PttKeyBinding binding = row.Target.Copy();
                 binding.Slot = row.Slot; binding.Key = row.Key;
                 result.Add(binding);
             }
-            PrimaryKey = rows[0].Key;
-            FixedBindings = result;
-            DialogResult = true;
+            save(rows[0].Key, result, BackgroundKeys.IsChecked == true);
+            // A resource without a key isn't saved.
+            foreach (BindingRow row in rows.Where(row => row.Key == Keys.None && row.Target != null))
+            {
+                row.Target = null;
+                UpdateResourceButton(row, null);
+            }
+            CaptureStatus.Text = string.Empty;
+            return null;
         }
     }
 }

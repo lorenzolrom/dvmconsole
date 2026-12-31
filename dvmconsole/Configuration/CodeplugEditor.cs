@@ -28,7 +28,7 @@ namespace dvmconsole
 
     /// <summary>
     /// The codeplug in the editor window and its unsaved changes: the one the console has open, or a new one that isn't
-    /// finished. It outlives the window, so closing the window doesn't lose them.
+    /// finished. It outlives the window: they are kept while another part of the console asks about them.
     /// </summary>
     internal sealed class CodeplugEditor
     {
@@ -637,7 +637,7 @@ namespace dvmconsole
         */
 
         /// <summary>
-        /// Who is in a group, by channel name, from the saved setup. Members are chosen in Groups and Patches.
+        /// Who is in a group, by channel name, from the saved setup. Members are chosen in Groups.
         /// </summary>
         internal List<string> Members(Guid group)
         {

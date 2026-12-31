@@ -26,7 +26,7 @@ Busy, receiving, disabled, and RX-only resources are skipped. Turning hold off o
 
 ---
 
-# Custom Tones & Announcements
+# Manage Custom Alert Tones
 
 Open from:
 
@@ -45,7 +45,7 @@ The window lets you:
 - schedule one-time or recurring timed announcements
 - delete a custom alert tone
 
-**Save** keeps the changes and closes the window. **Close** discards them.
+**Save** keeps the changes, and the window stays open. **Close** asks first if something is not saved.
 
 ---
 
@@ -62,7 +62,7 @@ Each scheduled announcement stores:
 - next run time using the PC's local time
 - repeat interval in minutes for recurring announcements
 
-If more than one resource uses the target's system and talkgroup, for example on two DMR slots, the announcement is turned off instead of choosing one. An announcement goes out at its time or not at all: if it is more than a minute late, for example because the console was closed or the PC was asleep, it is skipped. Both are shown in the status bar and Call History.
+If more than one resource uses the target's system and talkgroup, for example on two DMR slots, the announcement is turned off instead of choosing one. An announcement goes out at its time or not at all: if it is more than a minute late, for example because the console was closed or the PC was asleep, it is skipped. Both are shown in the status bar and Event History.
 
 One-time announcements disable themselves after they run or are skipped. Recurring announcements then advance to the next future run time.
 
@@ -125,7 +125,7 @@ Use the confirmation prompt to avoid accidental removal.
 
 Open **Tones > Toneboard**, press **Ctrl+T**, or use the toolbar button. The board stays open while you use Console. Its bell buttons transmit to the same targets as the main window. They are not a local preview.
 
-In **Custom Tones & Announcements**, check one or more **Main tabs** or **Toneboard tabs** for each tone. For a board-only tone, clear the main tabs. A tone can also be on no tab, for example when only a toolbar button or a timed announcement uses it. To create a group, select a tone, enter a new tab name and click **Add to selected tone**. Tabs appear on the board when they contain tones or pages. **Toneboard Tabs** creates, renames, and deletes tabs and shows how many tones each has. Renaming a tab to the name of another merges the two. You can also right-click a tab on the board to rename or remove it. Removing a tab keeps its tones but deletes its page buttons. To rename a tab that has pages, right-click it on the board; **Toneboard Tabs** changes only the tones.
+In **Manage Custom Alert Tones**, check one or more **Main tabs** or **Toneboard tabs** for each tone. For a board-only tone, clear the main tabs. A tone can also be on no tab, for example when only a toolbar button or a timed announcement uses it. To create a group, select a tone, enter a new tab name and click **Add to selected tone**. Tabs appear on the board when they contain tones or pages. **Toneboard Tabs** creates, renames, and deletes tabs and shows how many tones each has. Renaming and deleting take effect at once, without saving the other changes in the window. Renaming a tab to the name of another merges the two. You can also right-click a tab on the board to rename or remove it. Removing a tab keeps its tones but deletes its page buttons. To rename a tab that has pages, right-click it on the board; **Toneboard Tabs** changes only the tones.
 
 Right-click either selector and choose **Fill Up** or **Fill Down** to replace that column's assignments in all rows above or below. Click **Save** to apply your changes.
 
@@ -133,12 +133,12 @@ Main-window copies can be positioned independently. They share one name, file an
 
 ## One-click pages
 
-With a codeplug open, click **Add page**, enter a button label and choose a tab or type a new tab name.
+With a codeplug open, click **Add Page**, enter a button label and choose a tab or type a new tab name.
 
 - **QCII / DTMF:** Choose a saved preset and a fixed resource. Create presets under **Tones > QCII** or **Tones > DTMF**. Changes to the preset's tones carry over, but its default target does not. Only the saved resource transmits, even when other resources or groups are armed. Enable that resource before paging.
 - **RID:** Choose one system and enter one decimal radio ID or a comma-separated group, such as **101, 102, 103**. Console checks the entire list before sending, skips duplicate IDs and pages each radio in order. If a send fails, Console stops and reports the affected RID.
 
-**Save** adds the card without transmitting. Hover over it to check the destination. **Clicking the button below the label sends the page immediately.** An **RID (3)** button pages three radios. Right-click the card to edit or remove it without sending. Removing a card does not delete its preset.
+**Save** adds the card without transmitting. Saving again in the same window changes that card. Hover over it to check the destination. **Clicking the button below the label sends the page immediately.** An **RID (3)** button pages three radios. Right-click the card to edit or remove it without sending. Removing a card does not delete its preset.
 
 Pages are saved with the open codeplug. If a preset or destination disappears, edit the button to select a replacement. Console will not substitute another target.
 

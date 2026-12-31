@@ -40,18 +40,18 @@ A red banner above it warns about a missing microphone or speaker, or a codeplug
 
 | Keys | Action |
 | --- | --- |
-| Esc | Release all PTT, including group PTT |
+| Esc | Release all PTT, including group PTT; in another window with nothing to release, close it |
 | Ctrl+1 to Ctrl+9 | Go to a tab |
-| Ctrl+G | Groups & Patches |
-| Ctrl+L | Console log |
+| Ctrl+G | Groups |
+| Ctrl+L | Debug Logs |
 | Ctrl+R | Reload the codeplug |
 | Ctrl+T | Toneboard |
-| Ctrl+Y | Call history |
+| Ctrl+Y | Event History |
 | Ctrl+Shift+A | Select all resources on the tab |
 | Ctrl+Shift+D | Deselect all resources on the tab |
 | Ctrl+Shift+K | Lock or unlock the layout |
 | Ctrl+Shift+P | Page a radio |
-| Ctrl+Shift+Y | Recordings |
+| Ctrl+Shift+Y | Talkgroup Audio Recorder Viewer |
 | F1 | Help |
 
 These work while the console window is in front. The PTT keys work from any application unless you turn that off in **Settings > PTT Keybinds**, but not together with Ctrl, Alt or the Windows key, so another program's shortcuts cannot transmit.
@@ -108,7 +108,7 @@ Global PTT keys the current primary selected channel.
 
 If no green primary channel is selected, global PTT does nothing. This applies to the toolbar, keyboard, and GPIO PTT 1; old all-channel settings are ignored. Use an explicit multi-select or patch group when you need to transmit to multiple resources.
 
-## PTT Keys
+## PTT Keybinds
 
 Open **Settings > PTT Keybinds** to configure five single-key shortcuts:
 
@@ -127,7 +127,7 @@ Turn off **PTT keys work while the console is in the background** if the keys sh
 
 A PTT key pressed while **Ctrl**, **Alt**, or **Win** is held is ignored, so shortcuts such as Ctrl+C do not key up. A modifier can still be a PTT key itself, and holding it does not block the other PTT keys.
 
-Keyboard PTT is suspended throughout editing and resource picking. Use **Set Key** to capture a key, **Esc** to cancel capture, **Clear** to disable a slot, and **Save** to apply. Cancelling the editor discards unsaved changes. Existing global shortcuts remain in slot 1 without a settings migration.
+Keyboard PTT is suspended throughout editing and resource picking. Use **Set Key** to capture a key, **Esc** to cancel capture, **Clear** to disable a slot, and **Save** to apply. The keys work again when you close the window. Existing global shortcuts remain in slot 1 without a settings migration.
 
 ---
 
@@ -171,7 +171,7 @@ Tabs show a speaker icon when a resource on that tab is receiving or transmittin
 
 ---
 
-# Call History
+# Event History
 
 **View > Event History** lists the last 500 calls, pages, and console events, newest first. A card's history button opens the same list for that channel only; **Show All** returns to every call.
 
@@ -191,7 +191,7 @@ When a radio keys up on a P25 talkgroup in emergency mode:
 - The card's tab flashes red with a warning sign. **More** flashes for a hidden zone.
 - An alarm beeps twice a second on this computer. It is never transmitted, patched, or recorded.
 - **Clear Emergency**, the stop sign at the end of the toolbar, flashes red. Its tooltip counts the talkgroups with an emergency.
-- **Call History** records the talkgroup and the caller.
+- **Event History** records the talkgroup and the caller.
 
 This works whether or not the card is selected, but you only hear the call on a selected card. The alarm continues after the call ends, until you click **Clear Emergency** or choose **Radio > Clear All Emergencies**. Clearing only affects this console: it sends nothing to the radio or to other consoles. If the radio keys up again and is still in emergency mode, the alarm starts again.
 
@@ -202,7 +202,7 @@ DMR, NXDN, and analog emergencies are not detected.
 # Receiving Pages
 
 P25 pages addressed to the receiving system's configured Console RID play a local
-alert three times and appear in **Call History**, even when no resources are selected.
+alert three times and appear in **Event History**, even when no resources are selected.
 The row shows the time, system name in the Channel column, and the sender's RID
 and alias. Other fields stay blank. Its solid blue highlight clears after about
 60 seconds; the entry remains in history. Pages arriving while the alert is
@@ -223,7 +223,7 @@ a page to that system's Console RID.
 
 **Inhibit** disables a radio over the air until it is uninhibited, so the console asks before sending it.
 
-When you page a radio, the window and Call History show whether it answered. The console waits 30 seconds and plays a short sound when the radio acknowledges. No answer can mean the radio is off, out of range, or does not support acknowledgements.
+When you page a radio, the window and Event History show whether it answered. The console waits 30 seconds and plays a short sound when the radio acknowledges. No answer can mean the radio is off, out of range, or does not support acknowledgements.
 
 Choose a specific system to send only through that FNE connection. **All Systems**
 explicitly sends the page to the entered RID through every configured system,

@@ -17,7 +17,7 @@ Settings > Talkgroup Audio Recorder Configuration
 
 Use **Recordings** to review and play recordings.
 
-Use **Recording Setup** to choose the recording folder and decide which talkgroups TAR records.
+Use **Talkgroup Audio Recorder Configuration** to choose the recording folder and decide which talkgroups TAR records.
 
 ---
 
@@ -36,7 +36,7 @@ It can record:
 
 TAR only records when both of these are true:
 
-- TAR is enabled for the talkgroup in Recording Setup
+- TAR is enabled for the talkgroup in Talkgroup Audio Recorder Configuration
 - the resource is selected in the main console so the console is actively monitoring or using that path
 
 If a talkgroup is TAR-enabled but the resource is not selected, TAR does not capture live call audio for that resource.
@@ -65,7 +65,7 @@ If the folder does not exist, the console creates it when TAR settings are saved
 
 # Enable Recording
 
-In the Recording Setup window:
+In the Talkgroup Audio Recorder Configuration window:
 
 - channels are grouped by console tab
 - each row is keyed by system and TGID; the same TGID on another system is separate
@@ -74,7 +74,7 @@ In the Recording Setup window:
 - use **Enable All in Tab** or **Disable All in Tab** to change every talkgroup in the tab
 - optionally enter ignored subscriber IDs in **Ignore RIDs**
 
-Right-click a **Record** cell and choose **Fill Up** or **Fill Down** to copy its checked or unchecked value to the rows above or below in the current tab. This follows the displayed sort order and leaves retention and ignored RIDs unchanged. Matching resources in other tabs stay synchronized. Click **Save** to apply the changes.
+Right-click a **Record** cell and choose **Fill Up** or **Fill Down** to copy its checked or unchecked value to the rows above or below in the current tab. This follows the displayed sort order and leaves retention and ignored RIDs unchanged. Matching resources in other tabs stay synchronized. Click **Save** to apply the changes. The recording folder is also kept only by **Save**.
 
 After TAR is enabled for a talkgroup, you must still select that resource on the main console for TAR to record live activity on it.
 
@@ -104,9 +104,9 @@ If TAR is not enabled for that talkgroup, nothing is shown.
 
 ---
 
-# Recordings Window
+# Talkgroup Audio Recorder Viewer
 
-The Recordings window opens with the newest recordings first and shows how many match the filters.
+The viewer opens with the newest recordings first and shows how many match the filters.
 
 - Double-click a recording to play it, or select it and click **Play**.
 - Right-click a recording to play it, show it in its folder, or delete it. Deleting cannot be undone.
@@ -117,20 +117,20 @@ The Recordings window opens with the newest recordings first and shows how many 
 
 # Playback From History
 
-Double-click a call in **Call History** to play that call's recording without opening the Recordings window.
+Double-click a call in **Event History** to play that call's recording without opening the viewer.
 
 - TAR must have captured the call while recording was enabled for that talkgroup.
 - Playback is available after the call ends and its recording is saved.
-- Console transmit calls in Call History can also be played when TAR recorded them.
+- Console transmit calls in Event History can also be played when TAR recorded them.
 - Use **Stop Playback** to stop. Playing another call in the same history window replaces the current playback, and closing the window stops it.
 - Calls without saved audio, ignored RIDs, and recordings removed by retention or deletion cannot be played. The history window shows a status message when audio is unavailable.
-- Playback uses local system audio output, like the Recordings window.
+- Playback uses local system audio output, like the viewer.
 
 ---
 
 # Advanced Filters
 
-Search all fields, or filter by direction, protocol, or encryption, at the top of the Recordings window. Expand **Advanced Filters** to narrow results further.
+Search all fields, or filter by direction, protocol, or encryption, at the top of the viewer. Expand **Advanced Filters** to narrow results further.
 
 Available filters include:
 
@@ -218,7 +218,7 @@ TAR\
         20260502T221530.125Z_RX_System1_Dispatch1_TG3100_SRC1001_ab12cd34.json
 ```
 
-The Recordings window shows timestamps in the local system timezone, but TAR filenames and metadata timestamps are stored in UTC.
+The viewer shows timestamps in the local system timezone, but TAR filenames and metadata timestamps are stored in UTC.
 
 ---
 
@@ -248,7 +248,7 @@ Metadata includes:
 - file size
 - sample rate / bit depth / channel count
 
-This metadata is used by the Recordings window and also makes the raw archive easier to search or process outside the app if needed.
+This metadata is used by the viewer and also makes the raw archive easier to search or process outside the app if needed.
 
 ---
 

@@ -13,7 +13,6 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Collections.Specialized;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
@@ -156,6 +155,8 @@ namespace dvmconsole
         private readonly Action<IReadOnlyList<TonePresetManagerItem>> saveCallback;
         private readonly Func<TonePresetManagerItem, TonePresetTargetItem, Task<bool>> sendCallback;
 
+        private const string FIELD_NOT_VALID = "Not saved or sent. Correct the highlighted field first.";
+
         public ObservableCollection<TonePresetManagerItem> Presets { get; }
         public List<TonePresetTargetItem> Targets { get; }
 
@@ -218,17 +219,12 @@ namespace dvmconsole
             if (Presets.Count == 0 && SelectedTarget == null && Targets.Count > 0)
                 SelectedTarget = Targets[0];
 
-            Presets.CollectionChanged += Presets_CollectionChanged;
-            foreach (TonePresetManagerItem preset in Presets)
-                AttachPresetEvents(preset);
-
             DataContext = this;
+            Buttons.Edit(() => Presets, Save, CommitGridEdits);
         }
 
         private void AddPreset_Click(object sender, RoutedEventArgs e)
         {
-            HideStatus();
-
             TonePresetManagerItem item = new TonePresetManagerItem
             {
                 Id = Guid.NewGuid().ToString("N"),
@@ -248,15 +244,7 @@ namespace dvmconsole
             if (SelectedPreset == null)
                 return;
 
-            HideStatus();
-
-            MessageBoxResult result = MessageBox.Show(
-                $"Delete tone preset '{SelectedPreset.DisplayName}'?",
-                "Delete Tone Preset",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Question);
-
-            if (result != MessageBoxResult.Yes)
+            if (!ConfirmWindow.Ask(this, $"Delete preset '{SelectedPreset.DisplayName}'?", null, "Delete"))
                 return;
 
             int removedIndex = Presets.IndexOf(SelectedPreset);
@@ -267,8 +255,6 @@ namespace dvmconsole
         private void ImportFile_Click(object sender, RoutedEventArgs e)
         {
             CommitGridEdits();
-            HideStatus();
-
             OpenFileDialog dialog = new OpenFileDialog
             {
                 Title = "Import Tone File",
@@ -292,12 +278,11 @@ namespace dvmconsole
                 ToneStepGrid.SelectedIndex = item.Steps.Count > 0 ? 0 : -1;
 
                 string warningText = importedPreset.Warnings.Count > 0 ? $" {importedPreset.Warnings[0]}" : string.Empty;
-                StatusTextBlock.Text = $"Imported {item.Steps.Count} steps from {Path.GetFileName(dialog.FileName)}.{warningText}";
-                StatusTextBlock.Visibility = Visibility.Visible;
+                Buttons.ShowInfo($"Imported {item.Steps.Count} steps from {Path.GetFileName(dialog.FileName)}.{warningText}");
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Failed to import tone file: {ex.Message}", "Tone Presets", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"Failed to import tone file: {ex.Message}", "QCII", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -306,7 +291,6 @@ namespace dvmconsole
             if (SelectedPreset == null)
                 AddPreset_Click(sender, e);
 
-            HideStatus();
             SelectedPreset?.Steps.Add(new TonePresetStepItem { Kind = "Tone", FrequencyHz = 1000, DurationSeconds = 1 });
         }
 
@@ -315,7 +299,6 @@ namespace dvmconsole
             if (SelectedPreset == null)
                 AddPreset_Click(sender, e);
 
-            HideStatus();
             SelectedPreset?.Steps.Add(new TonePresetStepItem { Kind = "Hold", FrequencyHz = 0, DurationSeconds = 0.75 });
         }
 
@@ -324,8 +307,8 @@ namespace dvmconsole
             if (SelectedPreset == null || ToneStepGrid.SelectedItem is not TonePresetStepItem step)
                 return;
 
-            HideStatus();
-            SelectedPreset.Steps.Remove(step);
+            if (ConfirmWindow.Ask(this, "Delete the selected step?", null, "Delete"))
+                SelectedPreset.Steps.Remove(step);
         }
 
         private void MoveToneUp_Click(object sender, RoutedEventArgs e)
@@ -338,50 +321,49 @@ namespace dvmconsole
             MoveSelectedTone(1);
         }
 
-        private void Save_Click(object sender, RoutedEventArgs e)
+        private string Save()
         {
             if (!CommitGridEdits())
-                return;
-            IReadOnlyList<TonePresetManagerItem> sanitized = SanitizePresets();
-            saveCallback?.Invoke(sanitized);
-
-            StatusTextBlock.Text = "Changes saved.";
-            StatusTextBlock.Visibility = Visibility.Visible;
+                return FIELD_NOT_VALID;
+            if (Presets.FirstOrDefault(preset => SanitizePreset(preset) == null) is TonePresetManagerItem empty)
+                return $"Not saved. '{empty.DisplayName}' has no steps.";
+            saveCallback?.Invoke(SanitizePresets());
+            return null;
         }
 
         private async void Send_Click(object sender, RoutedEventArgs e)
         {
             if (!CommitGridEdits())
+            {
+                Buttons.ShowError(FIELD_NOT_VALID);
                 return;
-            HideStatus();
+            }
+            Buttons.HideNote();
 
             if (SelectedPreset == null || SanitizePreset(SelectedPreset) == null)
             {
-                MessageBox.Show("Select or create a tone preset first.", "Tone Presets", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("Select or create a tone preset first.", "QCII", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
             if (SelectedTarget == null || SelectedTarget.Channels == null || SelectedTarget.Channels.Count == 0)
             {
-                MessageBox.Show("Select at least one resource before sending a tone preset.", "Tone Presets", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("Select at least one resource before sending a tone preset.", "QCII", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
             try
             {
                 bool sent = await sendCallback(SelectedPreset, SelectedTarget);
-                StatusTextBlock.Text = sent ? "Tone preset sent." : "Not sent. No eligible resource completed the transmission.";
-                StatusTextBlock.Visibility = Visibility.Visible;
+                if (sent)
+                    Buttons.ShowInfo("Preset sent.");
+                else
+                    Buttons.ShowError("Not sent. No eligible resource completed the transmission.");
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Failed to send tone preset: {ex.Message}", "Tone Presets", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"Failed to send tone preset: {ex.Message}", "QCII", MessageBoxButton.OK, MessageBoxImage.Error);
             }
-        }
-
-        private void Close_Click(object sender, RoutedEventArgs e)
-        {
-            Close();
         }
 
         private void MoveSelectedTone(int direction)
@@ -394,7 +376,6 @@ namespace dvmconsole
             if (oldIndex < 0 || newIndex < 0 || newIndex >= SelectedPreset.Steps.Count)
                 return;
 
-            HideStatus();
             SelectedPreset.Steps.Move(oldIndex, newIndex);
             ToneStepGrid.SelectedItem = step;
         }
@@ -524,73 +505,10 @@ namespace dvmconsole
 
         private bool CommitGridEdits()
         {
-            if (PresetGrid.CommitEdit(DataGridEditingUnit.Cell, true) &&
-                PresetGrid.CommitEdit(DataGridEditingUnit.Row, true) &&
-                ToneStepGrid.CommitEdit(DataGridEditingUnit.Cell, true) &&
-                ToneStepGrid.CommitEdit(DataGridEditingUnit.Row, true))
-                return true;
-
-            StatusTextBlock.Text = "Not saved or sent. Correct the highlighted field first.";
-            StatusTextBlock.Visibility = Visibility.Visible;
-            return false;
-        }
-
-        private void Presets_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
-        {
-            if (e.OldItems != null)
-            {
-                foreach (TonePresetManagerItem item in e.OldItems.OfType<TonePresetManagerItem>())
-                    DetachPresetEvents(item);
-            }
-
-            if (e.NewItems != null)
-            {
-                foreach (TonePresetManagerItem item in e.NewItems.OfType<TonePresetManagerItem>())
-                    AttachPresetEvents(item);
-            }
-        }
-
-        private void AttachPresetEvents(TonePresetManagerItem preset)
-        {
-            preset.PropertyChanged += Preset_PropertyChanged;
-            preset.Steps.CollectionChanged += Steps_CollectionChanged;
-            foreach (TonePresetStepItem step in preset.Steps)
-                step.PropertyChanged += Step_PropertyChanged;
-        }
-
-        private void DetachPresetEvents(TonePresetManagerItem preset)
-        {
-            preset.PropertyChanged -= Preset_PropertyChanged;
-            preset.Steps.CollectionChanged -= Steps_CollectionChanged;
-            foreach (TonePresetStepItem step in preset.Steps)
-                step.PropertyChanged -= Step_PropertyChanged;
-        }
-
-        private void Steps_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
-        {
-            if (e.OldItems != null)
-            {
-                foreach (TonePresetStepItem step in e.OldItems.OfType<TonePresetStepItem>())
-                    step.PropertyChanged -= Step_PropertyChanged;
-            }
-
-            if (e.NewItems != null)
-            {
-                foreach (TonePresetStepItem step in e.NewItems.OfType<TonePresetStepItem>())
-                    step.PropertyChanged += Step_PropertyChanged;
-            }
-
-            HideStatus();
-        }
-
-        private void Preset_PropertyChanged(object sender, PropertyChangedEventArgs e) => HideStatus();
-
-        private void Step_PropertyChanged(object sender, PropertyChangedEventArgs e) => HideStatus();
-
-        private void HideStatus()
-        {
-            StatusTextBlock.Text = string.Empty;
-            StatusTextBlock.Visibility = Visibility.Collapsed;
+            return PresetGrid.CommitEdit(DataGridEditingUnit.Cell, true) &&
+                   PresetGrid.CommitEdit(DataGridEditingUnit.Row, true) &&
+                   ToneStepGrid.CommitEdit(DataGridEditingUnit.Cell, true) &&
+                   ToneStepGrid.CommitEdit(DataGridEditingUnit.Row, true);
         }
     }
 }

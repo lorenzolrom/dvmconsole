@@ -261,6 +261,7 @@ namespace dvmconsole
             DataContext = ViewModel;
 
             ApplyWindowPlacement();
+            HistoryView.PlaybackRow.Margin = new Thickness(12, 13, 112, 13);
             HistoryView.Attach(this, settingsManager);
         }
 

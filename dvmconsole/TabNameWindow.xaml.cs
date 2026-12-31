@@ -12,30 +12,38 @@
 */
 
 using System.Windows;
-using System.Windows.Controls;
 
 namespace dvmconsole
 {
     /// <summary>
-    /// Asks for a Toneboard tab's name.
+    /// Changes a Toneboard tab's name.
     /// </summary>
     public partial class TabNameWindow : Window
     {
-        public string TabName => NameBox.Text.Trim();
-
-        public TabNameWindow(string name)
+        /// <summary>
+        /// Initializes a new instance of the <see cref="TabNameWindow"/> class.
+        /// </summary>
+        /// <param name="name">The tab's name.</param>
+        /// <param name="rename">Gives the tab with the first name the second one.</param>
+        public TabNameWindow(string name, Action<string, string> rename)
         {
             InitializeComponent();
             NameBox.Text = name;
+            Buttons.Edit(() => NameBox.Text.Trim(), () =>
+            {
+                string newName = NameBox.Text.Trim();
+                if (newName.Length == 0)
+                    return "Enter a name.";
+                if (newName != name)
+                    rename(name, newName);
+                name = newName;
+                return null;
+            });
             Loaded += (_, _) =>
             {
                 NameBox.Focus();
                 NameBox.SelectAll();
             };
         }
-
-        private void NameBox_TextChanged(object sender, TextChangedEventArgs e) => SaveButton.IsEnabled = TabName.Length > 0;
-
-        private void Save_Click(object sender, RoutedEventArgs e) => DialogResult = true;
     }
 }

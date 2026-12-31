@@ -24,12 +24,15 @@ namespace dvmconsole
         private readonly SettingsManager settings;
         private readonly List<TargetChoice> resources;
         private readonly List<TargetChoice> systems;
-        internal ToneboardPage Page { get; private set; }
+        private readonly Func<ToneboardPage, string> savePage;
 
-        internal ToneboardPageWindow(SettingsManager settings, IEnumerable<Codeplug.System> systems,
-            IEnumerable<Codeplug.Channel> channels, IEnumerable<string> tabs, string selectedTab, ToneboardPage page)
+        /// <param name="page">The page to edit; null for a new one.</param>
+        /// <param name="savePage">Puts the page on the Toneboard, in place of what this window saved before. Returns why it can't.</param>
+        internal ToneboardPageWindow(SettingsManager settings, IEnumerable<Codeplug.System> systems, IEnumerable<Codeplug.Channel> channels,
+            IEnumerable<string> tabs, string selectedTab, ToneboardPage page, Func<ToneboardPage, string> savePage)
         {
             InitializeComponent();
+            this.savePage = savePage;
             this.settings = settings;
             this.systems = systems.Select(s => new TargetChoice(s.Name, s, null)).OrderBy(s => s.Name).ToList();
             resources = channels.Select(c =>
@@ -44,16 +47,25 @@ namespace dvmconsole
             PageKind.ItemsSource = new[] { ToneboardPage.Qcii, ToneboardPage.Dtmf, ToneboardPage.Radio };
             PageKind.SelectionChanged += (_, _) => LoadChoices();
             PageKind.SelectedItem = page?.Kind ?? ToneboardPage.Qcii;
-            if (page == null)
-                return;
-
-            Title = "Edit Toneboard page";
-            PageLabel.Text = page.DisplayName;
-            RadioId.Text = page.Rid;
-            Preset.SelectedValue = page.PresetId;
-            Target.SelectedItem = page.Kind == ToneboardPage.Radio
-                ? this.systems.FirstOrDefault(s => ResourceIdentity.SystemMatches(page.SystemName, s.System.Name))
-                : resources.FirstOrDefault(c => page.Matches(c.Channel));
+            if (page != null)
+            {
+                Title = "Edit Page";
+                PageLabel.Text = page.DisplayName;
+                RadioId.Text = page.Rid;
+                Preset.SelectedValue = page.PresetId;
+                Target.SelectedItem = page.Kind == ToneboardPage.Radio
+                    ? this.systems.FirstOrDefault(s => ResourceIdentity.SystemMatches(page.SystemName, s.System.Name))
+                    : resources.FirstOrDefault(c => page.Matches(c.Channel));
+            }
+            Buttons.Edit(() => new
+            {
+                Label = PageLabel.Text.Trim(),
+                Tab = TabName.Text.Trim(),
+                Kind = PageKind.SelectedItem,
+                Preset = Preset.SelectedValue,
+                Target = (Target.SelectedItem as TargetChoice)?.Name,
+                RadioId = RadioId.Text.Trim()
+            }, Save);
         }
 
         private void LoadChoices()
@@ -78,7 +90,7 @@ namespace dvmconsole
                 : "One click sends the current preset to this resource only. The resource must be enabled.";
         }
 
-        private void Save_Click(object sender, RoutedEventArgs e)
+        private string Save()
         {
             string kind = PageKind.SelectedItem as string;
             var target = Target.SelectedItem as TargetChoice;
@@ -96,12 +108,9 @@ namespace dvmconsole
                 ToneboardPage.TryParseRadioIds(target.System, RadioId.Text, out ids, out error);
 
             if (error != null)
-            {
-                MessageBox.Show(this, error, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
+                return error;
 
-            Page = new ToneboardPage
+            error = savePage(new ToneboardPage
             {
                 TabName = TabName.Text.Trim(),
                 DisplayName = PageLabel.Text.Trim(),
@@ -112,8 +121,10 @@ namespace dvmconsole
                 Tgid = target.Channel?.Tgid,
                 Mode = target.Channel?.GetChannelMode(),
                 Timeslot = target.Channel == null ? 0 : Math.Max(1, target.Channel.Slot)
-            };
-            DialogResult = true;
+            });
+            if (error == null)
+                Title = "Edit Page";
+            return error;
         }
     }
 }

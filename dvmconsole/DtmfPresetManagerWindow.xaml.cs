@@ -13,7 +13,6 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
 using System.Threading.Tasks;
@@ -158,6 +157,8 @@ namespace dvmconsole
         private readonly Action<IReadOnlyList<DtmfPresetManagerItem>> saveCallback;
         private readonly Func<DtmfPresetManagerItem, DtmfPresetTargetItem, Task<bool>> sendCallback;
 
+        private const string FIELD_NOT_VALID = "Not saved or sent. Correct the highlighted field first.";
+
         public ObservableCollection<DtmfPresetManagerItem> Presets { get; }
         public List<DtmfPresetTargetItem> Targets { get; }
 
@@ -220,17 +221,12 @@ namespace dvmconsole
             if (Presets.Count == 0 && SelectedTarget == null && Targets.Count > 0)
                 SelectedTarget = Targets[0];
 
-            Presets.CollectionChanged += Presets_CollectionChanged;
-            foreach (DtmfPresetManagerItem preset in Presets)
-                AttachPresetEvents(preset);
-
             DataContext = this;
+            Buttons.Edit(() => Presets, Save, CommitGridEdits);
         }
 
         private void AddPreset_Click(object sender, RoutedEventArgs e)
         {
-            HideStatus();
-
             DtmfPresetManagerItem item = new DtmfPresetManagerItem
             {
                 Id = Guid.NewGuid().ToString("N"),
@@ -250,15 +246,7 @@ namespace dvmconsole
             if (SelectedPreset == null)
                 return;
 
-            HideStatus();
-
-            MessageBoxResult result = MessageBox.Show(
-                $"Delete DTMF preset '{SelectedPreset.DisplayName}'?",
-                "Delete DTMF Preset",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Question);
-
-            if (result != MessageBoxResult.Yes)
+            if (!ConfirmWindow.Ask(this, $"Delete preset '{SelectedPreset.DisplayName}'?", null, "Delete"))
                 return;
 
             int removedIndex = Presets.IndexOf(SelectedPreset);
@@ -271,7 +259,6 @@ namespace dvmconsole
             if (SelectedPreset == null)
                 AddPreset_Click(sender, e);
 
-            HideStatus();
             SelectedPreset?.Steps.Add(new DtmfPresetStepItem { Kind = SettingsManager.DTMF_PRESET_STEP_KIND_DIGIT, Digit = "1", DurationSeconds = SettingsManager.TONE_PRESET_MIN_DURATION_SECONDS });
         }
 
@@ -280,7 +267,6 @@ namespace dvmconsole
             if (SelectedPreset == null)
                 AddPreset_Click(sender, e);
 
-            HideStatus();
             SelectedPreset?.Steps.Add(new DtmfPresetStepItem { Kind = SettingsManager.TONE_PRESET_STEP_KIND_HOLD, Digit = string.Empty, DurationSeconds = 0.75 });
         }
 
@@ -289,8 +275,8 @@ namespace dvmconsole
             if (SelectedPreset == null || DtmfStepGrid.SelectedItem is not DtmfPresetStepItem step)
                 return;
 
-            HideStatus();
-            SelectedPreset.Steps.Remove(step);
+            if (ConfirmWindow.Ask(this, "Delete the selected step?", null, "Delete"))
+                SelectedPreset.Steps.Remove(step);
         }
 
         private void MoveStepUp_Click(object sender, RoutedEventArgs e)
@@ -303,50 +289,49 @@ namespace dvmconsole
             MoveSelectedStep(1);
         }
 
-        private void Save_Click(object sender, RoutedEventArgs e)
+        private string Save()
         {
             if (!CommitGridEdits())
-                return;
-            IReadOnlyList<DtmfPresetManagerItem> sanitized = SanitizePresets();
-            saveCallback?.Invoke(sanitized);
-
-            StatusTextBlock.Text = "Changes saved.";
-            StatusTextBlock.Visibility = Visibility.Visible;
+                return FIELD_NOT_VALID;
+            if (Presets.FirstOrDefault(preset => SanitizePreset(preset) == null) is DtmfPresetManagerItem empty)
+                return $"Not saved. '{empty.DisplayName}' has no steps.";
+            saveCallback?.Invoke(SanitizePresets());
+            return null;
         }
 
         private async void Send_Click(object sender, RoutedEventArgs e)
         {
             if (!CommitGridEdits())
+            {
+                Buttons.ShowError(FIELD_NOT_VALID);
                 return;
-            HideStatus();
+            }
+            Buttons.HideNote();
 
             if (SelectedPreset == null || SanitizePreset(SelectedPreset) == null)
             {
-                MessageBox.Show("Select or create a DTMF preset first.", "DTMF Presets", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("Select or create a DTMF preset first.", "DTMF", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
             if (SelectedTarget == null || SelectedTarget.Channels == null || SelectedTarget.Channels.Count == 0)
             {
-                MessageBox.Show("Select at least one resource before sending a DTMF preset.", "DTMF Presets", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("Select at least one resource before sending a DTMF preset.", "DTMF", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
             try
             {
                 bool sent = await sendCallback(SelectedPreset, SelectedTarget);
-                StatusTextBlock.Text = sent ? "DTMF preset sent." : "Not sent. No eligible resource completed the transmission.";
-                StatusTextBlock.Visibility = Visibility.Visible;
+                if (sent)
+                    Buttons.ShowInfo("Preset sent.");
+                else
+                    Buttons.ShowError("Not sent. No eligible resource completed the transmission.");
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Failed to send DTMF preset: {ex.Message}", "DTMF Presets", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"Failed to send DTMF preset: {ex.Message}", "DTMF", MessageBoxButton.OK, MessageBoxImage.Error);
             }
-        }
-
-        private void Close_Click(object sender, RoutedEventArgs e)
-        {
-            Close();
         }
 
         private void MoveSelectedStep(int direction)
@@ -359,7 +344,6 @@ namespace dvmconsole
             if (oldIndex < 0 || newIndex < 0 || newIndex >= SelectedPreset.Steps.Count)
                 return;
 
-            HideStatus();
             SelectedPreset.Steps.Move(oldIndex, newIndex);
             DtmfStepGrid.SelectedItem = step;
         }
@@ -451,63 +435,10 @@ namespace dvmconsole
 
         private bool CommitGridEdits()
         {
-            if (PresetGrid.CommitEdit(DataGridEditingUnit.Cell, true) &&
-                PresetGrid.CommitEdit(DataGridEditingUnit.Row, true) &&
-                DtmfStepGrid.CommitEdit(DataGridEditingUnit.Cell, true) &&
-                DtmfStepGrid.CommitEdit(DataGridEditingUnit.Row, true))
-                return true;
-
-            StatusTextBlock.Text = "Not saved or sent. Correct the highlighted field first.";
-            StatusTextBlock.Visibility = Visibility.Visible;
-            return false;
-        }
-
-        private void Presets_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
-        {
-            if (e.OldItems != null)
-            {
-                foreach (DtmfPresetManagerItem item in e.OldItems.OfType<DtmfPresetManagerItem>())
-                    DetachPresetEvents(item);
-            }
-
-            if (e.NewItems != null)
-            {
-                foreach (DtmfPresetManagerItem item in e.NewItems.OfType<DtmfPresetManagerItem>())
-                    AttachPresetEvents(item);
-            }
-        }
-
-        private void AttachPresetEvents(DtmfPresetManagerItem preset)
-        {
-            preset.PropertyChanged += Preset_PropertyChanged;
-            preset.Steps.CollectionChanged += Steps_CollectionChanged;
-            foreach (DtmfPresetStepItem step in preset.Steps)
-                step.PropertyChanged += Step_PropertyChanged;
-        }
-
-        private void DetachPresetEvents(DtmfPresetManagerItem preset)
-        {
-            preset.PropertyChanged -= Preset_PropertyChanged;
-            preset.Steps.CollectionChanged -= Steps_CollectionChanged;
-            foreach (DtmfPresetStepItem step in preset.Steps)
-                step.PropertyChanged -= Step_PropertyChanged;
-        }
-
-        private void Steps_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
-        {
-            if (e.OldItems != null)
-            {
-                foreach (DtmfPresetStepItem step in e.OldItems.OfType<DtmfPresetStepItem>())
-                    step.PropertyChanged -= Step_PropertyChanged;
-            }
-
-            if (e.NewItems != null)
-            {
-                foreach (DtmfPresetStepItem step in e.NewItems.OfType<DtmfPresetStepItem>())
-                    step.PropertyChanged += Step_PropertyChanged;
-            }
-
-            HideStatus();
+            return PresetGrid.CommitEdit(DataGridEditingUnit.Cell, true) &&
+                   PresetGrid.CommitEdit(DataGridEditingUnit.Row, true) &&
+                   DtmfStepGrid.CommitEdit(DataGridEditingUnit.Cell, true) &&
+                   DtmfStepGrid.CommitEdit(DataGridEditingUnit.Row, true);
         }
 
         private static string NormalizeDtmfDigit(string digit)
@@ -519,16 +450,6 @@ namespace dvmconsole
             return normalizedDigit.Length == 1 && "0123456789*#ABCD".Contains(normalizedDigit)
                 ? normalizedDigit
                 : "1";
-        }
-
-        private void Preset_PropertyChanged(object sender, PropertyChangedEventArgs e) => HideStatus();
-
-        private void Step_PropertyChanged(object sender, PropertyChangedEventArgs e) => HideStatus();
-
-        private void HideStatus()
-        {
-            StatusTextBlock.Text = string.Empty;
-            StatusTextBlock.Visibility = Visibility.Collapsed;
         }
     }
 }

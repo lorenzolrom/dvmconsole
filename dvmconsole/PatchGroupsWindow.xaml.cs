@@ -177,6 +177,11 @@ namespace dvmconsole
         public bool IsAnyGroupEditing => tabContexts.Values.Any(c => c.IsEditing);
 
         /// <summary>
+        /// Whether a group PTT button is on, also after its transmission timed out.
+        /// </summary>
+        internal bool IsAnyPttActive => tabContexts.Values.Any(context => context.IsPttActive);
+
+        /// <summary>
         /// Gets the in-memory memberships for the current session.
         /// </summary>
         public Dictionary<string, List<SettingsManager.PatchTalkgroupMember>> GetCurrentMemberships()

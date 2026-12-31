@@ -106,6 +106,7 @@ namespace dvmconsole
         private void UpdateForm()
         {
             SystemChoice choice = SystemBox.SelectedItem as SystemChoice;
+            Title = $"{SubscriberCommandLog.NameOf(Command)} Subscriber";
             SendButton.Content = $"Send {SubscriberCommandLog.NameOf(Command)}";
             SendButton.IsEnabled = choice != null && SubscriberCommandLog.TryParseRid(TargetBox.Text, out _);
             DescriptionText.Text = Command switch

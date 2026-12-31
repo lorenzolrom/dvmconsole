@@ -2099,12 +2099,12 @@ namespace dvmconsole
         {
             if (toneboardWindow == null)
             {
-                toneboardWindow = new ToneboardWindow(SendAlertTone, ManageAlertTones_Click, RenameToneboardTab) { Owner = this };
+                toneboardWindow = new ToneboardWindow(SendAlertTone, ManageAlertTones_Click,
+                    (name, newName) => RenameToneboardTab(name, newName)) { Owner = this };
                 toneboardWindow.EditPage += EditToneboardPage;
                 toneboardWindow.RemovePage += RemoveToneboardPage;
                 toneboardWindow.SendPage += SendToneboardPageAsync;
                 toneboardWindow.Closed += (_, _) => toneboardWindow = null;
-                ReleasePttOnEscape(toneboardWindow);
                 RefreshToneboard();
                 toneboardWindow.Show();
             }
@@ -3462,7 +3462,7 @@ namespace dvmconsole
             List<SettingsManager.TonePresetStep> toneSteps = NormalizeToneStackSteps(steps);
             if (toneSteps.Count == 0)
             {
-                MessageBox.Show("Tone preset has no valid steps.", "Tone Presets", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("Tone preset has no valid steps.", "QCII", MessageBoxButton.OK, MessageBoxImage.Information);
                 return false;
             }
 
@@ -3473,7 +3473,7 @@ namespace dvmconsole
                 logLabel,
                 clearPageStateAfterSend,
                 sendStartSignal,
-                "Tone Presets",
+                "QCII",
                 ConsoleGpioTrigger.QciiTx,
                 includeArmedGroups: clearPageStateAfterSend);
         }
@@ -3728,7 +3728,7 @@ namespace dvmconsole
             List<SettingsManager.DtmfPresetStep> dtmfSteps = NormalizeDtmfStackSteps(steps);
             if (dtmfSteps.Count == 0)
             {
-                MessageBox.Show("DTMF preset has no valid steps.", "DTMF Presets", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("DTMF preset has no valid steps.", "DTMF", MessageBoxButton.OK, MessageBoxImage.Information);
                 return false;
             }
 
@@ -3739,7 +3739,7 @@ namespace dvmconsole
                 logLabel,
                 clearPageStateAfterSend,
                 sendStartSignal,
-                "DTMF Presets",
+                "DTMF",
                 ConsoleGpioTrigger.DtmfTx,
                 includeArmedGroups: clearPageStateAfterSend);
         }
@@ -4907,7 +4907,6 @@ namespace dvmconsole
             StartStatusBar();
             RefreshToolbarAlertTones();
             audioManager.SetReceiveBoost(settingsManager.ReceiveBoostDb);
-            ReleasePttOnEscape(patchGroupsWindow);
             StartSleepWakeHandling();
             AddConsoleEventHistoryEntry("Console started");
             await ConfigureConsoleGpioAsync(testOnStartup: true);
@@ -5244,9 +5243,8 @@ namespace dvmconsole
         /// <param name="e"></param>
         private void ResetSettings_Click(object sender, RoutedEventArgs e)
         {
-            var confirmResult = MessageBox.Show("Reset all console settings?\n\nVolumes, selections, layout, keybinds, presets and devices return to defaults. " +
-                "The codeplug is not changed, and other codeplugs keep their own layouts, patches and tones.", "Reset Settings", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            if (confirmResult == MessageBoxResult.Yes)
+            if (ConfirmWindow.Ask(this, "Reset all console settings?", "Volumes, selections, layout, keybinds, presets and devices return to defaults. " +
+                "The codeplug is not changed, and other codeplugs keep their own layouts, patches and tones.", "Reset"))
             {
                 try
                 {
@@ -5378,17 +5376,23 @@ namespace dvmconsole
                     {
                         originalSchedules.TryGetValue(schedule.Id, out var original);
                         currentSchedules.TryGetValue(schedule.Id, out var current);
-                        var merged = MergeAlertToneScheduleEdit(schedule, original, current);
-                        schedule.Enabled = merged.Enabled;
-                        schedule.NextRunLocal = merged.NextRunLocal;
-                        schedule.LastRunUtc = merged.LastRunUtc;
-                        return merged;
+                        return MergeAlertToneScheduleEdit(schedule, original, current);
                     }).ToList();
                 settingsManager.SaveAlertToneScheduleConfigs(mergedSchedules);
                 originalSchedules = settingsManager.GetAlertToneScheduleConfigs()
                     .ToDictionary(schedule => schedule.Id, StringComparer.OrdinalIgnoreCase);
+                // The window goes on from what was saved. Otherwise its next Save would take this for a new time.
+                foreach (AlertToneManagerWindow.AlertToneScheduleManagerItem schedule in schedules)
+                {
+                    if (!originalSchedules.TryGetValue(schedule.Id, out var stored))
+                        continue;
+                    schedule.Enabled = stored.Enabled;
+                    schedule.NextRunLocal = stored.NextRunLocal;
+                    schedule.LastRunUtc = stored.LastRunUtc;
+                }
                 RefreshAlertToneWidgets();
             },
+                (name, newName) => RenameToneboardTab(name, newName, keepPages: true),
                 PreviewAlertToneAsync)
             {
                 Owner = this
@@ -5775,7 +5779,8 @@ namespace dvmconsole
             const double spacingY = 10;
 
             Canvas canvas = GetActiveCanvas();
-            if (canvas == null)
+            if (canvas == null || !ConfirmWindow.Ask(this, $"Reset the layout of \"{GetTabDisplayName(resourceTabs.SelectedItem as TabItem)}\"?",
+                "Everything on this tab goes back to the default grid. This can't be undone.", "Reset") || canvas != GetActiveCanvas())
                 return;
 
             double layoutWidth = canvas.Parent is ScrollViewer viewer ? viewer.ViewportWidth : canvas.ActualWidth;

@@ -2,7 +2,7 @@
 
 NXDN resources use 4800-bit/s (6.25 kHz) NXDN group voice through the FNE. They can share a codeplug and FNE connection with P25 and DMR resources.
 
-Normal PTT, global/multi-select PTT, patches, generated/custom tones, channel hold, audio routing, RID aliases, Call History, and TAR use the same console controls. NXDN encryption has its own wire format and key limits.
+Normal PTT, global/multi-select PTT, patches, generated/custom tones, channel hold, audio routing, RID aliases, Event History, and TAR use the same console controls. NXDN encryption has its own wire format and key limits.
 
 ---
 
