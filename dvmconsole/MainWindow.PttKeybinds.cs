@@ -66,15 +66,15 @@ namespace dvmconsole
             keyboardManager.OnKeyEvent += KeyboardManagerOnKeyEvent;
             if (ignoredHeldPttKeys.Count > 0)
                 StartKeyboardPttWatchdog();
-            RefreshPttBindingBorders();
+            RefreshPttKeyLabels();
         }
 
-        private void RefreshPttBindingBorders()
+        private void RefreshPttKeyLabels()
         {
             foreach (ChannelBox card in GetPttResourceCards())
             {
                 PttKeyBinding binding = fixedPttBindings.FirstOrDefault(item => item.Matches(card.ConfiguredChannel));
-                card.FixedPttBorder = binding == null ? null : PttBindingPalette.BrushFor(binding.Slot);
+                card.SetPttKeys(binding, settingsManager.GlobalPTTShortcut);
             }
         }
 

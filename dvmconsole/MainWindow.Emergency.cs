@@ -14,6 +14,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
@@ -35,7 +36,6 @@ namespace dvmconsole
         // Longer than the pause between two voice frames, shorter than the time before anyone reuses a stream.
         private const int EMERGENCY_CALL_EXPIRY_MS = 30000;
 
-        private static readonly SolidColorBrush EMERGENCY_RED = new(Color.FromRgb(0xDB, 0x14, 0x14));
         private static readonly Lazy<byte[]> EMERGENCY_CLIP_PCM = new(BuildEmergencyClip);
 
         /// <summary>
@@ -47,6 +47,7 @@ namespace dvmconsole
         private readonly Dictionary<string, ActiveEmergency> activeEmergencies = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<(string Resource, uint StreamId, uint SourceId), long> reportedEmergencyCalls = new();
         private readonly Dictionary<TabItem, (object Mode, object Background)> emergencyTabColors = new();
+        private readonly Dictionary<TabItem, TabFrameAdorner> emergencyTabFrames = new();
         private DispatcherTimer emergencyFlashTimer;
         private CancellationTokenSource emergencyAlarmCancellation;
         private bool emergencyLit;
@@ -162,6 +163,8 @@ namespace dvmconsole
             List<TabItem> tabs = resourceTabs.Items.OfType<TabItem>().ToList();
             foreach (TabItem removed in emergencyTabColors.Keys.Except(tabs).ToList())
                 emergencyTabColors.Remove(removed);
+            foreach (TabItem removed in emergencyTabFrames.Keys.Except(tabs).ToList())
+                SetTabFrame(removed, false);
             foreach (TabItem tab in tabs)
             {
                 bool active = activeEmergencies.Count > 0 && (IsHiddenZonesOverflowTab(tab)
@@ -178,7 +181,7 @@ namespace dvmconsole
             menuClearEmergencies.IsEnabled = count > 0;
             if (count > 0 && lit)
             {
-                btnClearEmergency.Background = btnClearEmergency.BorderBrush = EMERGENCY_RED;
+                btnClearEmergency.Background = btnClearEmergency.BorderBrush = ChannelBox.EMERGENCY_RED;
                 btnClearEmergency.Foreground = iconClearEmergency.Background = Brushes.White;
             }
             else
@@ -197,6 +200,7 @@ namespace dvmconsole
 
         /// <summary>
         /// Shows a warning sign on a tab while it holds an emergency, and turns the tab red on the lit half of the flash.
+        /// The other half has a white frame, so the flash shows on a red tab too.
         /// </summary>
         private void SetTabEmergency(TabItem tab, bool active, bool lit)
         {
@@ -205,7 +209,7 @@ namespace dvmconsole
                 if (emergencyTabColors.TryAdd(tab, (tab.ReadLocalValue(ColorZoneAssist.ModeProperty), tab.ReadLocalValue(ColorZoneAssist.BackgroundProperty))))
                 {
                     ColorZoneAssist.SetMode(tab, ColorZoneMode.Custom);
-                    ColorZoneAssist.SetBackground(tab, EMERGENCY_RED);
+                    ColorZoneAssist.SetBackground(tab, ChannelBox.EMERGENCY_RED);
                 }
             }
             else if (emergencyTabColors.Remove(tab, out var original))
@@ -213,6 +217,8 @@ namespace dvmconsole
                 RestoreLocalValue(tab, ColorZoneAssist.ModeProperty, original.Mode);
                 RestoreLocalValue(tab, ColorZoneAssist.BackgroundProperty, original.Background);
             }
+
+            SetTabFrame(tab, active && !lit);
 
             if (!tabHeaders.TryGetValue(tab, out Grid header))
                 return;
@@ -226,6 +232,43 @@ namespace dvmconsole
             // The name is centered, so on a narrow tab it has to make room for the sign.
             if (header.Children.OfType<TextBlock>().FirstOrDefault() is TextBlock name)
                 name.Margin = new Thickness(active ? 20 : 4, 0, name.Margin.Right, 0);
+        }
+
+        private void SetTabFrame(TabItem tab, bool shown)
+        {
+            if (shown == emergencyTabFrames.ContainsKey(tab))
+                return;
+            if (!shown)
+            {
+                emergencyTabFrames.Remove(tab, out TabFrameAdorner old);
+                (VisualTreeHelper.GetParent(old) as AdornerLayer)?.Remove(old);
+            }
+            else if (AdornerLayer.GetAdornerLayer(tab) is AdornerLayer layer)
+            {
+                TabFrameAdorner frame = new(tab);
+                emergencyTabFrames[tab] = frame;
+                layer.Add(frame);
+            }
+        }
+
+        /// <summary>
+        /// A white frame drawn over a tab, whatever its template and color.
+        /// </summary>
+        private sealed class TabFrameAdorner : Adorner
+        {
+            private const double THICKNESS = 3;
+            private static readonly Pen PEN = new(Brushes.White, THICKNESS);
+
+            public TabFrameAdorner(TabItem tab) : base(tab) => IsHitTestVisible = false;
+
+            protected override void OnRender(DrawingContext drawing)
+            {
+                Rect edge = new(AdornedElement.RenderSize);
+                if (edge.Width <= THICKNESS || edge.Height <= THICKNESS)
+                    return;
+                edge.Inflate(-THICKNESS / 2, -THICKNESS / 2);
+                drawing.DrawRectangle(null, PEN, edge);
+            }
         }
 
         private static void RestoreLocalValue(DependencyObject target, DependencyProperty property, object value)

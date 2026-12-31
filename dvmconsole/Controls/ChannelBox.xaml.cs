@@ -62,11 +62,7 @@ namespace dvmconsole.Controls
         private static readonly Brush KEY_LOADED_BRUSH = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#5CF08A"));
         private static readonly Brush KEY_MISSING_BRUSH = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FF5A5A"));
         private static readonly Brush KEY_IDLE_BRUSH = Brushes.White;
-        // The same colors, dark enough for the amber background of an encrypted call.
-        private static readonly Brush KEY_LOADED_DARK_BRUSH = new SolidColorBrush(Color.FromRgb(0x00, 0x55, 0x20));
-        private static readonly Brush KEY_MISSING_DARK_BRUSH = new SolidColorBrush(Color.FromRgb(0xA8, 0x00, 0x00));
-        private static readonly Brush SMALL_MODE_BRUSH = new SolidColorBrush(Color.FromArgb(0xD9, 0xFF, 0xFF, 0xFF));
-        private static readonly Brush TAR_BRUSH = new SolidColorBrush(Color.FromRgb(0xD7, 0xB2, 0xFF));
+        private static readonly Brush SMALL_ENCRYPTED_ID_BRUSH = new SolidColorBrush(Color.FromArgb(0xCC, 0x00, 0x00, 0x00));
 
         public readonly static Border BORDER_DEFAULT;
         public readonly static Border BORDER_GREEN;
@@ -76,12 +72,10 @@ namespace dvmconsole.Controls
         public readonly static LinearGradientBrush DARK_GRAY_GRADIENT;      // Delected/Disconnected Color
         public readonly static LinearGradientBrush BLUE_GRADIENT;           // Selected Channel Color
         public readonly static LinearGradientBrush RED_GRADIENT;            // Playback Selected Color
-        public readonly static LinearGradientBrush GREEN_GRADIENT;
-        public readonly static LinearGradientBrush ORANGE_GRADIENT;
+        public readonly static LinearGradientBrush GREEN_GRADIENT;          // Clear Rx Color
+        public readonly static LinearGradientBrush ORANGE_GRADIENT;         // Encrypted Rx Color
 
-        // Keep receive colors independent of the shared PTT, page and status brushes.
-        private static readonly LinearGradientBrush CLEAR_RX_GRADIENT;
-        private static readonly LinearGradientBrush SECURE_RX_GRADIENT;
+        internal static readonly SolidColorBrush EMERGENCY_RED = new SolidColorBrush(Color.FromRgb(0xDB, 0x14, 0x14));
 
         private const string ERR_NO_LOADED_ENC_KEY = "does not have a loaded encryption key";
 
@@ -102,6 +96,7 @@ namespace dvmconsole.Controls
         private string channelMode = "P25";
         private string cardToolTip = string.Empty;
         private double keyIndicatorOpacity = 1.0;
+        private Visibility speakerIndicatorVisibility = Visibility.Collapsed;
         private Visibility lockIndicatorVisibility = Visibility.Collapsed;
         private Visibility lockIndicatorStrokeVisibility = Visibility.Collapsed;
         private Brush lockIndicatorBrush = Brushes.Yellow;
@@ -389,7 +384,7 @@ namespace dvmconsole.Controls
                 Dispatcher.Invoke(() =>
                 {
                     UpdateBackground();
-                    UpdateLockIndicator();
+                    UpdateCallIndicators();
                     UpdateCardText();
                 });
             }
@@ -450,15 +445,20 @@ namespace dvmconsole.Controls
         }
 
         private volatile bool pttTimedOut;
-        private Brush fixedPttBorder;
+        private PttKeyBinding fixedPttKey;
+        private System.Windows.Forms.Keys primaryPttKey;
+        private System.Windows.Size pttImageSize;
 
         /// <summary>
-        /// Fixed shortcut border. The primary Ctrl-click selection takes precedence.
+        /// Sets the shortcuts that transmit on this card, which its PTT button names.
         /// </summary>
-        internal Brush FixedPttBorder
+        /// <param name="binding">The fixed shortcut bound to this resource, or null.</param>
+        /// <param name="primaryKey">The key that transmits on the primary Ctrl-click selection, or None.</param>
+        internal void SetPttKeys(PttKeyBinding binding, System.Windows.Forms.Keys primaryKey)
         {
-            get => fixedPttBorder;
-            set { fixedPttBorder = value; UpdateBackground(); }
+            fixedPttKey = binding;
+            primaryPttKey = primaryKey;
+            UpdatePttKeyLabels();
         }
 
         /// <summary>
@@ -471,7 +471,7 @@ namespace dvmconsole.Controls
             {
                 pttTimedOut = value;
                 UpdatePTTColor();
-                PttButton.ToolTip = value ? "Transmit timed out. Release PTT before rekeying." : "Push To Talk";
+                UpdatePttToolTip();
             }
         }
 
@@ -831,6 +831,15 @@ namespace dvmconsole.Controls
         }
 
         /// <summary>
+        /// Visibility for the icon of a call that is heard.
+        /// </summary>
+        public Visibility SpeakerIndicatorVisibility
+        {
+            get => speakerIndicatorVisibility;
+            private set => SetCardProperty(ref speakerIndicatorVisibility, value);
+        }
+
+        /// <summary>
         /// Visibility for the encrypted call icon.
         /// </summary>
         public Visibility LockIndicatorVisibility
@@ -1104,14 +1113,6 @@ namespace dvmconsole.Controls
             ORANGE_GRADIENT.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#F0FFAF00"), 0.535));
             ORANGE_GRADIENT.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#F0C68700"), 0.567));
 
-            CLEAR_RX_GRADIENT = GREEN_GRADIENT.Clone();
-            CLEAR_RX_GRADIENT.GradientStops[0].Color = Color.FromRgb(0x00, 0x70, 0x2A);
-            CLEAR_RX_GRADIENT.GradientStops[1].Color = Color.FromRgb(0x00, 0x55, 0x20);
-
-            SECURE_RX_GRADIENT = ORANGE_GRADIENT.Clone();
-            SECURE_RX_GRADIENT.GradientStops[0].Color = Color.FromRgb(0xFF, 0xC9, 0x33);
-            SECURE_RX_GRADIENT.GradientStops[1].Color = Color.FromRgb(0xD8, 0x98, 0x0B);
-
             BORDER_DEFAULT = new Border
             {
                 BorderBrush = new SolidColorBrush(Colors.LightGray),
@@ -1327,9 +1328,10 @@ namespace dvmconsole.Controls
             ControlsRow.Height = new GridLength(32.25);
             BottomSpacerRow.Height = new GridLength(7.75);
 
-            VolumeMeter.Width = 260;
+            // Clear of the border.
+            VolumeMeter.Width = 252;
             VolumeMeter.Height = 10;
-            VolumeMeter.Margin = new Thickness(0, -58, 0, 0);
+            VolumeMeter.Margin = new Thickness(0, 1, 0, 0);
 
             InfoPanel.Width = 147;
             InfoPanel.Margin = new Thickness(4, 5, 0, 4);
@@ -1342,7 +1344,7 @@ namespace dvmconsole.Controls
             PttButton.Width = 42;
             PttButton.Height = 42;
             PttButton.Margin = new Thickness(0, 9, 0, 0);
-            SetButtonImageSize(PttButton, 39, 40);
+            pttImageSize = new System.Windows.Size(39, 40);
 
             Grid.SetColumn(VolumeSliderBackground, 0);
             Grid.SetColumnSpan(VolumeSliderBackground, 2);
@@ -1379,10 +1381,6 @@ namespace dvmconsole.Controls
             ControlsRow.Height = new GridLength(18);
             BottomSpacerRow.Height = new GridLength(0);
 
-            VolumeMeter.Width = 150;
-            VolumeMeter.Height = 4;
-            VolumeMeter.Margin = new Thickness(0, -21, 0, 0);
-
             // The name gets the whole first line; everything else sits beside the PTT button below it.
             Grid.SetColumn(InfoPanel, 0);
             Grid.SetColumnSpan(InfoPanel, 3);
@@ -1398,7 +1396,7 @@ namespace dvmconsole.Controls
             PttButton.Height = 40;
             PttButton.Margin = new Thickness(0, 20, 0, 0);
             Grid.SetRowSpan(PttButton, 3);
-            SetButtonImageSize(PttButton, 30, 34);
+            pttImageSize = new System.Windows.Size(30, 34);
 
             Grid.SetColumn(VolumeSliderBackground, 0);
             Grid.SetColumnSpan(VolumeSliderBackground, 3);
@@ -1422,9 +1420,9 @@ namespace dvmconsole.Controls
             ControlsRow.Height = new GridLength(46);
             BottomSpacerRow.Height = new GridLength(8);
 
-            VolumeMeter.Width = 372;
-            VolumeMeter.Height = 12;
-            VolumeMeter.Margin = new Thickness(0, -88, 0, 0);
+            VolumeMeter.Width = 364;
+            VolumeMeter.Height = 10;
+            VolumeMeter.Margin = new Thickness(0, 2, 0, 0);
 
             InfoPanel.Width = 210;
             InfoPanel.Margin = new Thickness(8, 8, 0, 6);
@@ -1437,7 +1435,7 @@ namespace dvmconsole.Controls
             PttButton.Width = 60;
             PttButton.Height = 60;
             PttButton.Margin = new Thickness(0, 12, 0, 0);
-            SetButtonImageSize(PttButton, 56, 58);
+            pttImageSize = new System.Windows.Size(56, 58);
 
             Grid.SetColumn(VolumeSliderBackground, 0);
             Grid.SetColumnSpan(VolumeSliderBackground, 2);
@@ -1468,6 +1466,7 @@ namespace dvmconsole.Controls
             FneConnectionWarningTextBlock.FontSize = metadataFontSize;
             KeyIndicator.Width = channelFontSize * 0.7;
             KeyIndicator.Height = channelFontSize * 1.05;
+            SpeakerIndicator.Width = SpeakerIndicator.Height = channelFontSize * 1.2;
             LockIndicator.Width = channelFontSize;
             LockIndicator.Height = channelFontSize * 1.1;
         }
@@ -1546,13 +1545,13 @@ namespace dvmconsole.Controls
                 PttButton.IsEnabled = false;
                 PageSelectButton.IsEnabled = false;
                 ChannelMarkerBtn.IsEnabled = false;
-                PttButton.ToolTip = "RX-only resource";
+                UpdatePttKeyLabels();
                 PageSelectButton.ToolTip = "RX-only resource";
                 ChannelMarkerBtn.ToolTip = "RX-only resource";
                 return;
             }
 
-            PttButton.ToolTip = "Push To Talk";
+            UpdatePttKeyLabels();
             PageSelectButton.ToolTip = "Select for Alert Tone";
             ChannelMarkerBtn.ToolTip = "Transmit Channel Marker";
             if (IsSelected)
@@ -1634,17 +1633,15 @@ namespace dvmconsole.Controls
             if (ConfiguredChannel?.HasEncryptionConfig() != true)
             {
                 KeyIndicatorVisibility = Visibility.Collapsed;
-                UpdateLockIndicator();
+                UpdateCallIndicators();
                 return;
             }
 
-            UpdateLockIndicator();
+            UpdateCallIndicators();
             bool loaded = HasLoadedTransmitKey();
             string key = $"{ConfiguredChannel.Algo?.Trim().ToUpperInvariant()} key {ConfiguredChannel.GetKeyId():X}";
             KeyIndicatorVisibility = Visibility.Visible;
-            bool dark = HasSecureBackground;
-            KeyIndicatorBrush = !IsTxEncrypted ? (dark ? Brushes.Black : KEY_IDLE_BRUSH)
-                : loaded ? (dark ? KEY_LOADED_DARK_BRUSH : KEY_LOADED_BRUSH) : (dark ? KEY_MISSING_DARK_BRUSH : KEY_MISSING_BRUSH);
+            KeyIndicatorBrush = !IsTxEncrypted ? KEY_IDLE_BRUSH : loaded ? KEY_LOADED_BRUSH : KEY_MISSING_BRUSH;
             KeyIndicatorOpacity = IsTxEncrypted ? 1.0 : 0.4;
             KeyIndicatorToolTip = $"{key} is {(loaded ? "loaded" : "not loaded")}." +
                 (!IsTxEncrypted ? " Transmitting clear; the key is only used for encrypted receive." :
@@ -1663,25 +1660,26 @@ namespace dvmconsole.Controls
         }
 
         /// <summary>
-        /// Updates the lock shown beside the name while an encrypted call comes in.
+        /// Updates the icons shown beside the name during a call: a speaker while it is heard, and a lock if it is
+        /// encrypted.
         /// </summary>
-        private void UpdateLockIndicator()
+        private void UpdateCallIndicators()
         {
             bool locked = IsReceivingEncrypted && !IsLocalPlayback;
             bool muted = locked && IsReceiveKeyMissing?.Invoke() == true;
             string algorithm = locked ? DescribeReceiveAlgorithm?.Invoke() : null;
+            SpeakerIndicatorVisibility = HasReceiveBackground && !muted ? Visibility.Visible : Visibility.Collapsed;
             LockIndicatorVisibility = locked ? Visibility.Visible : Visibility.Collapsed;
             LockIndicatorStrokeVisibility = muted ? Visibility.Visible : Visibility.Collapsed;
-            bool dark = HasSecureBackground;
-            LockIndicatorBrush = muted ? (dark ? KEY_MISSING_DARK_BRUSH : KEY_MISSING_BRUSH) : dark ? Brushes.Black : Brushes.Yellow;
+            LockIndicatorBrush = muted ? Brushes.White : Brushes.Yellow;
             LockIndicatorToolTip = "Encrypted call" + (string.IsNullOrWhiteSpace(algorithm) ? string.Empty : $" ({algorithm})") +
                 (muted ? " \u2014 no key, muted" : string.Empty);
         }
 
         /// <summary>
-        /// Whether the card shows the amber of an encrypted call, where light text and icons are lost.
+        /// Whether the card shows the green or orange of a call.
         /// </summary>
-        private bool HasSecureBackground => IsReceivingEncrypted && !emergencyLit && !IsLocalPlayback;
+        private bool HasReceiveBackground => (IsReceiving || IsReceivingEncrypted) && !IsLocalPlayback;
 
         /// <summary>
         /// Updates the card's name, last ID and tags, which are arranged differently on small cards.
@@ -1698,12 +1696,7 @@ namespace dvmconsole.Controls
 
             bool small = CardSize == ResourceCardSize.Small;
             string last = LastSrcId ?? string.Empty;
-            bool dark = HasSecureBackground;
-            ChannelTextBlock.Foreground = dark ? Brushes.Black : Brushes.White;
-            LastSrcIdTextBlock.Foreground = SystemTextBlock.Foreground = dark ? Brushes.Black : Brushes.Gold;
-            TarTextBlock.Foreground = SmallTarTextBlock.Foreground = dark ? Brushes.Indigo : TAR_BRUSH;
-            SmallModeTextBlock.Foreground = dark ? Brushes.Black : SMALL_MODE_BRUSH;
-            InactiveTextBlock.Foreground = dark ? Brushes.Black : Brushes.Orange;
+            LastSrcIdTextBlock.Foreground = small && IsReceivingEncrypted ? SMALL_ENCRYPTED_ID_BRUSH : Brushes.Gold;
             ChannelTextBlock.Text = small ? ChannelName : $"{ChannelName} ({ChannelMode})";
             CardToolTip = small ? $"{ChannelName} ({ChannelMode}) \u00B7 {SystemName}\n{last}" : ChannelName;
             // The icons follow the name, or on small cards sit at the end of the line, before the patch icon.
@@ -1731,7 +1724,7 @@ namespace dvmconsole.Controls
                 }
             }
             LastSrcIdTextBlock.Text = talkgroupInactive ? "TG inactive" : last;
-            if (talkgroupInactive && !dark)
+            if (talkgroupInactive && !IsReceivingEncrypted)
                 LastSrcIdTextBlock.Foreground = Brushes.Orange;
             LayoutSmallTags();
         }
@@ -1808,11 +1801,12 @@ namespace dvmconsole.Controls
             EmergencyTextBlock.Visibility = active && !small ? Visibility.Visible : Visibility.Collapsed;
             SmallEmergencyBox.Visibility = active && small ? Visibility.Visible : Visibility.Collapsed;
             LastSrcIdTextBlock.Visibility = active && small ? Visibility.Hidden : Visibility.Visible;
+            bool changed = hasEmergency != active;
             hasEmergency = active;
             UpdateCardText();
 
             bool isLit = active && lit;
-            if (emergencyLit == isLit)
+            if (!changed && emergencyLit == isLit)
                 return;
             emergencyLit = isLit;
             UpdateBackground();
@@ -1835,23 +1829,88 @@ namespace dvmconsole.Controls
             {
                 SetCardBackground(RED_GRADIENT);
             }
-            else if (IsReceivingEncrypted)
+            else if (HasReceiveBackground)
             {
-                SetCardBackground(SECURE_RX_GRADIENT);
-            }
-            else if (IsReceiving)
-            {
-                SetCardBackground(CLEAR_RX_GRADIENT);
+                SetCardBackground(IsReceivingEncrypted ? ORANGE_GRADIENT : GREEN_GRADIENT);
             }
             else
             {
                 SetCardBackground(IsSelected ? ConfiguredIdleBackground : DARK_GRAY_GRADIENT);
             }
 
-            ControlBorder.BorderBrush = IsSelected && IsPrimary
-                ? BORDER_GREEN.BorderBrush
-                : FixedPttBorder ?? BORDER_DEFAULT.BorderBrush;
+            // Between the red flashes of an emergency the border is red, so it shows on a red card too.
+            ControlBorder.BorderBrush = hasEmergency && !emergencyLit ? EMERGENCY_RED : BORDER_DEFAULT.BorderBrush;
+            UpdatePttKeyLabels();
+        }
 
+        /// <summary>
+        /// Names the keys that transmit on this card on its PTT button: PTT for the primary Ctrl-click selection, and the
+        /// fixed shortcut. With both, PTT is at the top of the button.
+        /// </summary>
+        private void UpdatePttKeyLabels()
+        {
+            if (PttButton == null)
+                return;
+
+            bool shown = !IsRxOnly && !forceHidePttButton && !IsLocalPlayback;
+            bool primary = shown && IsSelected && IsPrimary;
+            bool bound = shown && fixedPttKey != null;
+            SetPttKeyLabel(PttPrimaryLabel, PttPrimaryText, primary, 1, "PTT");
+            SetPttKeyLabel(PttKeyLabel, PttKeyText, bound, fixedPttKey?.Slot ?? 1, PttBindingPalette.ShortKeyName(fixedPttKey?.Key ?? default));
+
+            // The labels hang off the button's edge.
+            double top = PttButton.Margin.Top;
+            double bottom = top + PttButton.Height + (CardSize == ResourceCardSize.Small ? 1 : 4) - PttKeyLabel.Height;
+            PttKeyLabel.Margin = new Thickness(0, bottom, 0, 0);
+            PttPrimaryLabel.Margin = new Thickness(0, bound ? top : bottom, 0, 0);
+
+            // Keep the bolt clear of them.
+            double scale = primary && bound ? 0.5 : primary || bound ? 0.75 : 1;
+            SetButtonImageSize(PttButton, pttImageSize.Width * scale, pttImageSize.Height * scale);
+            if (PttButton.Content is Image bolt)
+                bolt.Margin = new Thickness(0, 0, 0, primary != bound ? 8 : 0);
+            UpdatePttToolTip();
+        }
+
+        /// <summary>
+        /// Shows or hides one key label in its slot color.
+        /// </summary>
+        private void SetPttKeyLabel(Border label, TextBlock text, bool visible, int slot, string name)
+        {
+            label.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            if (!visible)
+                return;
+            bool large = CardSize == ResourceCardSize.Large;
+            label.Height = large ? 16 : 13;
+            label.Opacity = IsSelected ? 1 : 0.45;
+            label.Background = PttBindingPalette.BrushFor(slot);
+            text.FontSize = large ? 11 : 9;
+            text.Foreground = PttBindingPalette.NeedsDarkText(slot) ? Brushes.Black : Brushes.White;
+            text.Text = name;
+        }
+
+        /// <summary>
+        /// Updates the PTT button's tooltip, which gives the full names of its keys.
+        /// </summary>
+        private void UpdatePttToolTip()
+        {
+            if (IsRxOnly)
+            {
+                PttButton.ToolTip = "RX-only resource";
+                return;
+            }
+            if (PttTimedOut)
+            {
+                PttButton.ToolTip = "Transmit timed out. Release PTT before rekeying.";
+                return;
+            }
+
+            string text = "Push To Talk";
+            if (IsSelected && IsPrimary)
+                text += "\nPrimary for Global PTT" + (PttBindingPalette.IsValidKey(primaryPttKey) ? $" (key: {PttBindingPalette.KeyName(primaryPttKey)})" : string.Empty);
+            if (fixedPttKey != null)
+                text += $"\nPTT key: {PttBindingPalette.KeyName(fixedPttKey.Key)}";
+            PttButton.ToolTip = text;
         }
 
         /// <summary>

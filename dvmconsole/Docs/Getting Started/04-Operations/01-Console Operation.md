@@ -115,7 +115,7 @@ Open **Settings > PTT Keybinds** to configure five single-key shortcuts:
 - **1 / Green:** the existing Ctrl + left-click primary-resource selection.
 - **2 / Blue, 3 / Amber, 4 / Violet, 5 / Cyan:** one fixed codeplug resource per shortcut.
 
-Colors belong to the slots and cannot be changed. Fixed bindings appear as colored resource borders. Green takes precedence when the primary selection overlaps a fixed binding; moving the primary selection restores its fixed color. There are no extra labels on the cards.
+Colors belong to the slots and cannot be changed. A resource's PTT button shows the name of its key in the slot color, shortened if needed (`PgDn`), and a green **PTT** on the primary resource. A primary resource with its own key shows both. Hover over the button for the full names.
 
 Each shortcut needs a unique key, and each resource can have only one fixed binding. Resources are identified by system, talkgroup, mode, and DMR timeslot, not their display name. Fixed assignments are saved in the user profile separately for each codeplug path. A missing resource does not fall back to another target.
 
@@ -165,7 +165,7 @@ FNE's own ACL enforcement remains authoritative.
 
 # RX Activity
 
-When selected resources receive traffic, the card shows RX activity and source information.
+When selected resources receive traffic, the card shows RX activity and source information. It turns green for a clear call and orange, with a lock, for an encrypted one. A speaker beside the name shows that you can hear the call; without the key, the lock is struck through and there is no speaker.
 
 Tabs show a speaker icon when a resource on that tab is receiving or transmitting. Long tab names are trimmed so the activity icon remains visible.
 
@@ -187,7 +187,7 @@ Tabs show a speaker icon when a resource on that tab is receiving or transmittin
 
 When a radio keys up on a P25 talkgroup in emergency mode:
 
-- Every card for that talkgroup flashes red and shows **EMERGENCY** with the radio's ID. Hover over the text for the alias and time.
+- Every card for that talkgroup flashes red, with a red border in between, and shows **EMERGENCY** with the radio's ID. Hover over the text for the alias and time.
 - The card's tab flashes red with a warning sign. **More** flashes for a hidden zone.
 - An alarm beeps twice a second on this computer. It is never transmitted, patched, or recorded.
 - **Clear Emergency**, the stop sign at the end of the toolbar, flashes red. Its tooltip counts the talkgroups with an emergency.

@@ -24,7 +24,7 @@
             </Grid.RowDefinitions>
 
             <!-- Volume Meter -->
-            <local:VuMeterControl x:Name="VolumeMeter" HorizontalAlignment="Center" Width="260" Height="10" Grid.RowSpan="2" Grid.ColumnSpan="3" Margin="0,-56,0,0" Visibility="Collapsed" />
+            <local:VuMeterControl x:Name="VolumeMeter" HorizontalAlignment="Center" VerticalAlignment="Top" Width="252" Height="10" Grid.RowSpan="4" Grid.ColumnSpan="3" Margin="0,1,0,0" Visibility="Collapsed" />
 
             <!-- Main Info Section -->
             <StackPanel x:Name="InfoPanel" Grid.Column="1" HorizontalAlignment="Left" Width="147" Margin="22,5,0,4" Grid.ColumnSpan="2" Grid.Row="1">
@@ -57,6 +57,10 @@
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="{Binding LockIndicatorStrokeVisibility}" />
                         </Canvas>
                     </Viewbox>
+                    <!-- A call is coming in and can be heard. -->
+                    <materialDesign:PackIcon x:Name="SpeakerIndicator" Kind="VolumeHigh" DockPanel.Dock="Right" Width="15" Height="15" Margin="4,0,0,0"
+                                             Foreground="White" VerticalAlignment="Center" ToolTip="Receiving a call"
+                                             Visibility="{Binding SpeakerIndicatorVisibility}" />
                     <TextBlock x:Name="ChannelTextBlock" FontWeight="Bold" Foreground="White" FontSize="12" TextTrimming="CharacterEllipsis"
                                ToolTip="{Binding CardToolTip}" />
                 </DockPanel>
@@ -133,7 +137,8 @@
                    Margin="0,6,6,0"
                    HorizontalAlignment="Right"
                    VerticalAlignment="Top"
-                   Grid.Column="2"
+                   Grid.Column="1"
+                   Grid.ColumnSpan="2"
                    Grid.Row="0"
                    Grid.RowSpan="2"
                    Visibility="{Binding IndicatorIconVisibility}"
@@ -149,6 +154,16 @@
                 </Button.Resources>
                 <Image Source="/dvmconsole;component/Assets/instantptt.png" Width="39" Height="40" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" SnapsToDevicePixels="True" Margin="0"/>
             </Button>
+
+            <!-- The keys that transmit on this card, over the PTT button. -->
+            <Border x:Name="PttPrimaryLabel" Grid.Column="0" Grid.Row="1" Grid.RowSpan="3" Height="13" HorizontalAlignment="Center" VerticalAlignment="Top"
+                    BorderBrush="White" BorderThickness="1" CornerRadius="3" Padding="3,0" IsHitTestVisible="False" Visibility="Collapsed">
+                <TextBlock x:Name="PttPrimaryText" FontSize="9" FontWeight="ExtraBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <Border x:Name="PttKeyLabel" Grid.Column="0" Grid.Row="1" Grid.RowSpan="3" Height="13" HorizontalAlignment="Center" VerticalAlignment="Top"
+                    BorderBrush="White" BorderThickness="1" CornerRadius="3" Padding="3,0" IsHitTestVisible="False" Visibility="Collapsed">
+                <TextBlock x:Name="PttKeyText" FontSize="9" FontWeight="ExtraBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
 
             <!-- Volume Slider Background -->
             <Rectangle x:Name="VolumeSliderBackground" Grid.ColumnSpan="2" HorizontalAlignment="Left" Height="40" Margin="6,-4,0,0"

@@ -103,7 +103,7 @@ namespace dvmconsole
                     SynchronizeActivePatchReceiveStreams();
                     RefreshAllChannelConnectionVisuals();
                     RefreshTalkgroupAvailability();
-                    RefreshPttBindingBorders();
+                    RefreshPttKeyLabels();
                     ShowEmergencies(emergencyLit);
                     ApplyCurrentBackgroundToAllTabs();
                 }

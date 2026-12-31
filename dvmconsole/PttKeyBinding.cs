@@ -43,7 +43,7 @@ namespace dvmconsole
     }
 
     /// <summary>
-    /// Shared slot colors for the shortcut editor and resource borders.
+    /// Shared slot colors for the shortcut editor and the key labels on resource cards.
     /// </summary>
     internal static class PttBindingPalette
     {
@@ -57,6 +57,77 @@ namespace dvmconsole
             brush.Freeze();
             return brush;
         }
+
+        /// <summary>
+        /// Whether a slot's color (amber or cyan) is too light for white text.
+        /// </summary>
+        internal static bool NeedsDarkText(int slot) => slot is 3 or 5;
+
+        /// <summary>
+        /// Gets a key's full name, where Windows' own name for it is not the one on the key.
+        /// </summary>
+        internal static string KeyName(Keys key) => key switch
+        {
+            >= Keys.D0 and <= Keys.D9 => ((char)key).ToString(),
+            Keys.PageUp => "Page Up",
+            Keys.PageDown => "Page Down",
+            Keys.Capital => "Caps Lock",
+            Keys.Return => "Enter",
+            Keys.Back => "Backspace",
+            Keys.Scroll => "Scroll Lock",
+            >= Keys.Oem1 and <= Keys.Oem102 => ShortKeyName(key),
+            _ => key.ToString()
+        };
+
+        /// <summary>
+        /// Gets a key name short enough for the PTT button of a small card.
+        /// </summary>
+        internal static string ShortKeyName(Keys key) => key switch
+        {
+            >= Keys.D0 and <= Keys.D9 => ((char)key).ToString(),
+            >= Keys.NumPad0 and <= Keys.NumPad9 => $"Num{key - Keys.NumPad0}",
+            Keys.Space => "Spc",
+            Keys.Return => "Ret",
+            Keys.Back => "Bksp",
+            Keys.Delete => "Del",
+            Keys.Insert => "Ins",
+            Keys.PageUp => "PgUp",
+            Keys.PageDown => "PgDn",
+            Keys.Capital => "Caps",
+            Keys.Scroll => "ScrL",
+            Keys.Pause => "Paus",
+            Keys.Left => "\u2190",
+            Keys.Up => "\u2191",
+            Keys.Right => "\u2192",
+            Keys.Down => "\u2193",
+            Keys.ShiftKey => "Shft",
+            Keys.LShiftKey => "LSft",
+            Keys.RShiftKey => "RSft",
+            Keys.ControlKey => "Ctrl",
+            Keys.LControlKey => "LCtl",
+            Keys.RControlKey => "RCtl",
+            Keys.Menu => "Alt",
+            Keys.LMenu => "LAlt",
+            Keys.RMenu => "RAlt",
+            Keys.LWin or Keys.RWin => "Win",
+            Keys.Multiply => "Num*",
+            Keys.Add => "Num+",
+            Keys.Subtract => "Num-",
+            Keys.Decimal => "Num.",
+            Keys.Divide => "Num/",
+            Keys.OemSemicolon => ";",
+            Keys.Oemplus => "=",
+            Keys.Oemcomma => ",",
+            Keys.OemMinus => "-",
+            Keys.OemPeriod => ".",
+            Keys.OemQuestion => "/",
+            Keys.Oemtilde => "`",
+            Keys.OemOpenBrackets => "[",
+            Keys.OemPipe => "\\",
+            Keys.OemCloseBrackets => "]",
+            Keys.OemQuotes => "'",
+            _ => key.ToString() is { Length: > 4 } name ? name[..4] : key.ToString()
+        };
 
         internal static bool IsValidKey(Keys key) => (int)key >= 1 && (int)key <= 254;
 
