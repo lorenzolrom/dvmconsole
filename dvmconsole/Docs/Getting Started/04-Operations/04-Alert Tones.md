@@ -62,9 +62,9 @@ Each scheduled announcement stores:
 - next run time using the PC's local time
 - repeat interval in minutes for recurring announcements
 
-If more than one resource uses the target's system and talkgroup, for example on two DMR slots, the announcement is turned off instead of choosing one. Announcements that come due while the PC is asleep are skipped. Both are shown in the status bar and Call History.
+If more than one resource uses the target's system and talkgroup, for example on two DMR slots, the announcement is turned off instead of choosing one. An announcement goes out at its time or not at all: if it is more than a minute late, for example because the console was closed or the PC was asleep, it is skipped. Both are shown in the status bar and Call History.
 
-One-time announcements disable themselves after they run. Recurring announcements advance to the next future run time after each send.
+One-time announcements disable themselves after they run or are skipped. Recurring announcements then advance to the next future run time.
 
 Choose the date and time in **Next Run**. It is local time, using a 24-hour clock. **Repeat Min** applies only to recurring announcements.
 

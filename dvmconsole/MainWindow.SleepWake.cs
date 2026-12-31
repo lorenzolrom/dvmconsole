@@ -58,6 +58,7 @@ namespace dvmconsole
                 return;
             isAsleep = true;
             holdAnnouncements = true;
+            announcementsHeldUpSince = null;
             sleepWakeGeneration++;
             Log.WriteLine("PC is going to sleep: ending all transmissions.");
 
@@ -83,8 +84,6 @@ namespace dvmconsole
 
             try
             {
-                SkipMissedAnnouncements();
-
                 List<FneConnectionEntry> entries;
                 lock (fneConnectionEntries)
                     entries = fneConnectionEntries.Values.Where(entry => entry.DesiredStarted).ToList();
@@ -127,24 +126,6 @@ namespace dvmconsole
                 return;
             audioManager.ReloadOutputDevices();
             ApplyConfiguredInputDevice();
-        }
-
-        /// <summary>
-        /// Announcements that came due during sleep are out of date, so they are skipped instead of all being sent now.
-        /// </summary>
-        private void SkipMissedAnnouncements()
-        {
-            DateTime now = DateTime.Now;
-            List<SettingsManager.AlertToneScheduleConfig> schedules = settingsManager.GetAlertToneScheduleConfigs();
-            List<SettingsManager.AlertToneScheduleConfig> missed = schedules.Where(schedule => schedule.Enabled && schedule.NextRunLocal <= now).ToList();
-            if (missed.Count == 0)
-                return;
-            foreach (SettingsManager.AlertToneScheduleConfig schedule in missed)
-                AdvanceAlertToneSchedule(schedule, now);
-            settingsManager.SaveAlertToneScheduleConfigs(schedules);
-            string message = $"Not sent because the PC was asleep: {string.Join(", ", missed.Select(schedule => schedule.DisplayName))}";
-            Log.WriteWarning(message);
-            ShowOperatorNotice(message);
         }
 
         private void CancelAllToneTransmissions()

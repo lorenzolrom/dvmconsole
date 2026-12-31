@@ -197,6 +197,10 @@ namespace dvmconsole
         private readonly HashSet<PendingAlertToneSend> pendingAlertToneSends = new HashSet<PendingAlertToneSend>();
         private System.Windows.Threading.DispatcherTimer alertToneScheduleTimer;
         private bool alertToneScheduleCheckInProgress;
+        /// <summary>
+        /// When the last check started, if sending an announcement held up the next one.
+        /// </summary>
+        private DateTimeOffset? announcementsHeldUpSince;
 
         private bool selectAll = false;
         private const double RESOURCE_TAB_HEIGHT = 36.0;
@@ -2965,10 +2969,17 @@ namespace dvmconsole
             if (alertToneScheduleCheckInProgress || isShuttingDown || isReloadingResources || holdAnnouncements)
                 return;
 
+            // Announcements go out one after another. One that came due during a long one waited its turn and is
+            // not missed, so its lateness is measured from when that one started.
+            DateTimeOffset now = DateTimeOffset.Now;
+            DateTimeOffset asOf = announcementsHeldUpSince ?? now;
+            announcementsHeldUpSince = null;
             alertToneScheduleCheckInProgress = true;
             try
             {
-                await ProcessDueAlertToneSchedulesAsync();
+                // Sleep holds announcements up too, but the ones due then are missed.
+                if (await ProcessDueAlertToneSchedulesAsync(now, asOf) && !holdAnnouncements)
+                    announcementsHeldUpSince = now;
             }
             finally
             {
@@ -2976,21 +2987,29 @@ namespace dvmconsole
             }
         }
 
-        private async Task ProcessDueAlertToneSchedulesAsync()
+        /// <summary>
+        /// Sends the timed announcements that are due, and skips those that missed their time.
+        /// </summary>
+        /// <param name="now">Time of this check.</param>
+        /// <param name="asOf">Time lateness is measured at: earlier than <paramref name="now"/> after a send that held up this check.</param>
+        /// <returns>True if a send was attempted, which can have held up others.</returns>
+        private async Task<bool> ProcessDueAlertToneSchedulesAsync(DateTimeOffset now, DateTimeOffset asOf)
         {
             if (Codeplug == null)
-                return;
+                return false;
 
             List<SettingsManager.AlertToneScheduleConfig> schedules = settingsManager.GetAlertToneScheduleConfigs();
             if (schedules.Count == 0)
-                return;
+                return false;
 
-            DateTime nowLocal = DateTime.Now;
+            DateTime nowLocal = now.LocalDateTime;
+            SkipMissedAnnouncements(schedules, nowLocal, asOf);
+            bool sendAttempted = false;
             foreach (string scheduleId in schedules
                 .Where(schedule => schedule.Enabled && schedule.NextRunLocal <= nowLocal)
                 .OrderBy(schedule => schedule.NextRunLocal).Select(schedule => schedule.Id).ToList())
             {
-                if (isShuttingDown || isReloadingResources)
+                if (isShuttingDown || isReloadingResources || holdAnnouncements)
                     break;
 
                 // A send yields to the editor. Re-read each entry rather than saving an old list.
@@ -3044,6 +3063,7 @@ namespace dvmconsole
                 schedule.LastRunUtc = DateTime.UtcNow;
                 AdvanceAlertToneSchedule(schedule, nowLocal);
                 settingsManager.SaveAlertToneScheduleConfigs(schedules);
+                sendAttempted = true;
                 bool sent = await SendAlertToneAsync(alertTone.FilePath, forHold: false, targetChannel);
                 if (sent)
                 {
@@ -3065,6 +3085,28 @@ namespace dvmconsole
                     Log.WriteWarning($"Timed announcement '{schedule.DisplayName}' was not sent: no eligible resource completed the transmission. Check the target and schedule before retrying.");
                 }
             }
+            return sendAttempted;
+        }
+
+        /// <summary>
+        /// Moves announcements that missed their time to their next run, or turns one-time ones off, without sending them.
+        /// </summary>
+        private void SkipMissedAnnouncements(List<SettingsManager.AlertToneScheduleConfig> schedules, DateTime nowLocal, DateTimeOffset asOf)
+        {
+            List<SettingsManager.AlertToneScheduleConfig> missed = schedules
+                .Where(schedule => schedule.Enabled && schedule.NextRunLocal <= nowLocal &&
+                    AnnouncementTiming.IsMissed(schedule.NextRunLocal, asOf, TimeZoneInfo.Local))
+                .ToList();
+            if (missed.Count == 0)
+                return;
+
+            string message = "Not sent because the time had passed: " +
+                string.Join(", ", missed.Select(schedule => $"{schedule.DisplayName} ({schedule.NextRunLocal:g})"));
+            foreach (SettingsManager.AlertToneScheduleConfig schedule in missed)
+                AdvanceAlertToneSchedule(schedule, nowLocal);
+            settingsManager.SaveAlertToneScheduleConfigs(schedules);
+            Log.WriteWarning(message);
+            ShowOperatorNotice(message);
         }
 
         private bool IsHiddenResourceTarget(string targetResourceKey)
