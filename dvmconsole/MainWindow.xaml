@@ -120,7 +120,7 @@
             <MenuItem Header="_Radio">
                 <MenuItem Header="_Groups" InputGestureText="Ctrl+G" Click="PatchGroups_Click" x:Name="menuPatchGroups"
                           ToolTip="Patch and multi-select groups: membership, patch enable, group PTT." />
-                <MenuItem Header="Release All _PTT" InputGestureText="Esc" Click="ReleaseAllPtt_Click"
+                <MenuItem Header="Release All _PTT" InputGestureText="Esc" Click="ReleaseAllPtt_Click" IsEnabled="{Binding IsEnabled, ElementName=btnGlobalPtt}"
                           ToolTip="Immediately unkey every channel currently transmitting from the mic." />
                 <MenuItem Header="Clear All _Emergencies" Click="ClearEmergency_Click" x:Name="menuClearEmergencies" IsEnabled="False"
                           ToolTip="Acknowledge and clear all active emergency alarms." />

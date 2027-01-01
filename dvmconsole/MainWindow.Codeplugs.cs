@@ -163,7 +163,7 @@ namespace dvmconsole
             if (reconnects)
                 return await SaveOpenCodeplugAsync();
             bool open = codeplugEditor.IsOpenInConsole;
-            if (!codeplugEditor.Save(out Action use))
+            if (!SaveEdits(out Action use))
             {
                 ShowCodeplugEditor();   // it says why
                 return false;
@@ -422,6 +422,7 @@ namespace dvmconsole
 
         private async Task CloseCodeplugAsync()
         {
+            patchGroupsWindow.EndMemberEdit(commitChanges: true);
             configurationSetup.StoreAtExit();
             await ReloadResourcesAsync((_, _) =>
             {
@@ -554,7 +555,7 @@ namespace dvmconsole
                 return;
             if (codeplugEditor.IsDirty)
             {
-                if (!codeplugEditor.Save(out Action use))
+                if (!SaveEdits(out Action use))
                     return;
                 use?.Invoke();
             }
@@ -563,12 +564,21 @@ namespace dvmconsole
             codeplugEditor.RaiseChanged();
         });
 
+        /// <summary>
+        /// Saves the editor's codeplug. The setup is saved with it, so an unfinished member edit in the Groups window goes in first.
+        /// </summary>
+        private bool SaveEdits(out Action use)
+        {
+            patchGroupsWindow.EndMemberEdit(commitChanges: true);
+            return codeplugEditor.Save(out use);
+        }
+
         private async Task<bool> SaveOpenCodeplugAsync()
         {
             if (!codeplugEditor.IsDirty)
                 return true;
             if (!MayInterrupt("Save and reconnect now?", "Saving reconnects to the FNE systems, which ends it.", "Save") ||
-                !codeplugEditor.Save(out Action use))
+                !SaveEdits(out Action use))
                 return false;
             await LoadCodeplug(Codeplug.SourcePath, use, edited: true);
             return true;

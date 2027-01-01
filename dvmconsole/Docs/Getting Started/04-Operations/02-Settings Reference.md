@@ -25,7 +25,7 @@ Console works on its own copy, so your file is never changed. The file is checke
 
 ## Reload and Close Codeplug
 
-**Reload Codeplug** (**Ctrl+R**) reconnects to every FNE system, and reads the file the codeplug was opened from again if it has changed. **Close Codeplug** disconnects and returns to the start screen.
+**Reload Codeplug** (**Ctrl+R**) reconnects to every FNE system, and reads the file the codeplug was opened from again if it has changed. The current tab and the selected resources stay as they were. **Close Codeplug** disconnects and returns to the start screen.
 
 Console asks first when reloading, closing, opening another codeplug or quitting would cut off your own transmission, a tone or a patch.
 
@@ -228,7 +228,7 @@ Opens the Groups window. The shortcut is **Ctrl+G**.
 
 ## Release All PTT
 
-Ends every transmission started by PTT, including group PTT. Patches keep forwarding, and tones keep playing. The shortcut is **Esc**.
+Ends every transmission started by PTT, including group PTT. Patches keep forwarding, and tones keep playing. The shortcut is **Esc**. A PTT key or switch that is still held down has to be released before it transmits again.
 
 ## Clear All Emergencies
 

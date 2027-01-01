@@ -28,7 +28,8 @@ namespace dvmconsole
             if (settingsTransferWindow == null)
             {
                 settingsTransferWindow = new SettingsTransferWindow(new SettingsTransferView(settingsManager,
-                    ApplyImportedSettingsToRuntime, GetConfiguredZoneNames(), BuildSettingsTransferScope))
+                    ApplyImportedSettingsToRuntime, GetConfiguredZoneNames(), BuildSettingsTransferScope,
+                    () => patchGroupsWindow?.EndMemberEdit(commitChanges: true)))
                 { Owner = this };
                 settingsTransferWindow.Closed += (_, _) => settingsTransferWindow = null;
                 settingsTransferWindow.Show();

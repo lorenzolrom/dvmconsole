@@ -105,8 +105,8 @@ namespace dvmconsole
                 return;
             }
             // Ignore label input until key release, including repeats after closing the dialog. The same goes for what is
-            // typed in the codeplug editor.
-            if (editingRegionLabel || codeplugEditorWindow?.IsTyping == true)
+            // typed in the codeplug editor, and for Esc, which releases PTT or closes a window.
+            if (editingRegionLabel || codeplugEditorWindow?.IsTyping == true || (key == Keys.Escape && IsConsoleInFront()))
             {
                 ignoredHeldPttKeys.Add(key);
                 StartKeyboardPttWatchdog();
@@ -189,17 +189,26 @@ namespace dvmconsole
             ignoredHeldPttKeys.Clear();
         }
 
-        private void ReleaseKeyboardPttSlots()
+        private void ReleaseKeyboardPttSlots(bool keepHeldInputs = false)
         {
-            CancelKeyboardPttWatchdog();
+            // Esc must not let a key repeat start a new transmission before key-up.
+            if (!keepHeldInputs)
+                CancelKeyboardPttWatchdog();
             foreach (int slot in keyboardPttTargets.Keys.ToArray())
                 ReleaseKeyboardPttSlot(slot);
         }
 
-        private void ReleaseAllOperatorPttInputs()
+        private void ReleaseAllOperatorPttInputs(bool keepHeldInputs = false)
         {
-            ResetConsoleGpioInputs(clearToggle: true);
-            ReleaseKeyboardPttSlots();
+            if (keepHeldInputs)
+            {
+                // Preserve the GPIO edge tracker and independent RX mute controls.
+                foreach (int input in gpioPttTargets.Keys.ToArray())
+                    ReleaseConsoleGpioInput(input);
+            }
+            else
+                ResetConsoleGpioInputs(clearToggle: true);
+            ReleaseKeyboardPttSlots(keepHeldInputs);
             globalMousePttTargets.Clear();
             globalPttState = false;
             foreach (ChannelBox card in GetPttResourceCards())

@@ -498,7 +498,7 @@ namespace dvmconsole
             elementToTabMap.Clear();
             
             // Create tabs from zones
-            if (Codeplug.Zones != null && Codeplug.Zones.Count > 0)
+            if (Codeplug?.Zones != null && Codeplug.Zones.Count > 0)
             {
                 List<Codeplug.Zone> zones = settingsManager.OrderZones(Codeplug.Zones
                     .Where(zone => !string.IsNullOrWhiteSpace(zone?.Name)));
@@ -1146,6 +1146,8 @@ namespace dvmconsole
                 candidate = await Task.Run(() => CodeplugLoader.Load(filePath));
                 if (isShuttingDown)
                     return false;
+                // An unfinished member edit belongs to the setup that is stored here, not to the one that replaces it.
+                patchGroupsWindow.EndMemberEdit(commitChanges: true);
                 useSetup = savedSetup ?? configurationSetup.Prepare(candidate.SourcePath);
             }
             catch (Exception ex)
@@ -1175,11 +1177,14 @@ namespace dvmconsole
 
             if (isShuttingDown)
                 return false;
+            bool reload = string.Equals(Codeplug?.SourcePath, candidate.SourcePath, StringComparison.OrdinalIgnoreCase);
+            string tabName = reload && resourceTabs.SelectedItem is TabItem tab ? GetTabDisplayName(tab) : null;
             // Its setup goes in while no codeplug is loaded, so neither one's cards ever see the other's.
-            await ReloadResourcesAsync((_, _) =>
+            await ReloadResourcesAsync((channels, streams) =>
             {
                 useSetup?.Invoke();
-                LoadCodeplugCore(candidate);
+                LoadCodeplugCore(candidate, reload ? channels : null, reload ? streams : null);
+                SelectResourceTabByName(tabName);
             });
             if (!ReferenceEquals(Codeplug, candidate))
             {
@@ -1229,6 +1234,8 @@ namespace dvmconsole
             ClearLocalKeys();
             ClearNxdnKeys();
             patchGroupsWindow.SetPatchGroups(null, null);
+            patchGroupsWindow.SetMembershipContext(null);
+            activeAlertToneGroupTargets.Clear();
             patchGroupModes = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             patchGroupEnabledStates = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             currentPatchMemberships = new Dictionary<string, List<SettingsManager.PatchTalkgroupMember>>();
@@ -1265,6 +1272,8 @@ namespace dvmconsole
                 List<string> channels = CaptureActiveSelectedChannelKeys();
                 List<string> streams = CaptureActiveWebStreamNames();
                 IsEnabled = false;
+                // An edit started now would be saved with the setup that comes next.
+                patchGroupsWindow.IsEnabled = false;
                 await StopResourceActivityAsync();
                 await ResetFneConnectionsAsync();
                 ClearResourceWidgets();
@@ -1295,7 +1304,7 @@ namespace dvmconsole
                 isReloadingResources = false;
                 if (!isShuttingDown)
                     RefreshToneboard();
-                IsEnabled = !isShuttingDown;
+                IsEnabled = patchGroupsWindow.IsEnabled = !isShuttingDown;
                 UpdateEmptyConsole();
                 Cursor = Cursors.Arrow;
             }
@@ -1340,7 +1349,7 @@ namespace dvmconsole
         {
             TryResourceCleanup(() => callHistoryWindow?.ClearPageAlerts());
             TryResourceCleanup(StopPageTracking);
-            TryResourceCleanup(ReleaseAllOperatorPttInputs);
+            TryResourceCleanup(() => ReleaseAllOperatorPttInputs());
             TryResourceCleanup(StopOperatorPttTimers);
             TryResourceCleanup(StopAllTonePlayback);
             Task[] tones;
@@ -1396,7 +1405,7 @@ namespace dvmconsole
             catch (Exception ex) { Log.StackTrace(ex, false); }
         }
 
-        private void LoadCodeplugCore(Codeplug candidate)
+        private void LoadCodeplugCore(Codeplug candidate, List<string> activeChannels = null, List<string> activeStreams = null)
         {
             Log.Startup("Loading codeplug");
             ForgetEmergencies();
@@ -1424,7 +1433,7 @@ namespace dvmconsole
                 Log.Startup("Building resource widgets");
 
                 // generate widgets and enable controls
-                GenerateChannelWidgetsCore(new List<string>(), new List<string>());
+                GenerateChannelWidgetsCore(activeChannels, activeStreams);
                 RefreshPatchPtt();
                 UpdatePatchMemberIndicators(FilterPatchMemberships(memberships), patchGroupEnabledStates);
                 UpdateMultiSelectIndicators(FilterMultiSelectMemberships(memberships));
@@ -5193,6 +5202,9 @@ namespace dvmconsole
 
         private async Task ApplyImportedSettingsToRuntime(Codeplug candidate)
         {
+            // The imported groups are already saved.
+            patchGroupsWindow?.EndMemberEdit(commitChanges: false);
+
             bool opensCodeplug = candidate != null;
             Action useSetup = null;
             if (opensCodeplug)

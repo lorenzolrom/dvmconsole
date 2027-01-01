@@ -62,7 +62,7 @@ namespace dvmconsole
             sleepWakeGeneration++;
             Log.WriteLine("PC is going to sleep: ending all transmissions.");
 
-            TryResourceCleanup(ReleaseAllPtt);
+            TryResourceCleanup(() => ReleaseAllPtt(keepHeldInputs: false));
             TryResourceCleanup(CancelAllToneTransmissions);
             TryResourceCleanup(StopAllTonePlayback);
             foreach (var member in GetPttResourceCards().Select(card => (System: card.ResourceSystemName, card.DstId)).Distinct())

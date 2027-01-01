@@ -97,6 +97,7 @@ namespace dvmconsole
 
         private readonly SettingsManager settingsManager;
         private readonly Func<Codeplug, Task> importedCallback;
+        private readonly Action beforeTransfer;
         private string importFilePath;
         private readonly Func<IEnumerable<string>, SettingsManager.SettingsTransferScope> zoneScopeFactory;
 
@@ -104,13 +105,15 @@ namespace dvmconsole
             SettingsManager settingsManager,
             Func<Codeplug, Task> importedCallback,
             IEnumerable<string> zoneNames = null,
-            Func<IEnumerable<string>, SettingsManager.SettingsTransferScope> zoneScopeFactory = null)
+            Func<IEnumerable<string>, SettingsManager.SettingsTransferScope> zoneScopeFactory = null,
+            Action beforeTransfer = null)
         {
             InitializeComponent();
 
             this.settingsManager = settingsManager;
             this.importedCallback = importedCallback;
             this.zoneScopeFactory = zoneScopeFactory;
+            this.beforeTransfer = beforeTransfer;
 
             CategoryItems = new ObservableCollection<SettingsTransferCategoryItem>(
                 SettingsManager.GetSettingsTransferCategories()
@@ -194,6 +197,7 @@ namespace dvmconsole
 
             try
             {
+                beforeTransfer?.Invoke();
                 SettingsManager.SettingsTransferScope zoneScope = GetSelectedZoneScope();
                 settingsManager.ExportSettingsTransfer(dialog.FileName, selectedCategories, zoneScope);
                 string scopeText = zoneScope?.HasScope == true
@@ -224,6 +228,7 @@ namespace dvmconsole
             try
             {
                 IsEnabled = false;
+                beforeTransfer?.Invoke();
                 SettingsManager.SettingsTransferScope zoneScope = GetSelectedZoneScope();
                 List<string> skippedPatches = new List<string>();
                 List<string> importedCategories = settingsManager.ImportSettingsTransfer(importFilePath, selectedCategories, zoneScope, skippedPatches, out Codeplug codeplug);

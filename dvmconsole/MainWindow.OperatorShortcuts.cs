@@ -33,11 +33,16 @@ namespace dvmconsole
 
         private bool RunShortcut(Key key, ModifierKeys modifiers, bool isRepeat)
         {
-            if (modifiers == ModifierKeys.None && key == Key.Escape)
+            // Also with Shift or another modifier, which may be the PTT key being held.
+            if (key == Key.Escape)
             {
-                ReleaseAllPtt();
+                ReleaseAllPtt(keepHeldInputs: true);
                 return true;
             }
+            // A Ctrl key that is transmitting is not a shortcut modifier.
+            if (modifiers.HasFlag(ModifierKeys.Control) &&
+                (IsHoldingPtt(System.Windows.Forms.Keys.LControlKey) || IsHoldingPtt(System.Windows.Forms.Keys.RControlKey)))
+                return false;
             if (modifiers == ModifierKeys.None && key == Key.F1)
                 return isRepeat || Run(true, Documentation_Click);
             if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
@@ -84,15 +89,17 @@ namespace dvmconsole
             return true;
         }
 
-        private void ReleaseAllPtt_Click(object sender, RoutedEventArgs e) => ReleaseAllPtt();
+        private void ReleaseAllPtt_Click(object sender, RoutedEventArgs e) => ReleaseAllPtt(keepHeldInputs: true);
 
         /// <summary>
         /// Ends every transmission the operator started by PTT, including group PTT. Patches keep forwarding and
         /// tones keep playing.
         /// </summary>
-        private void ReleaseAllPtt()
+        /// <param name="keepHeldInputs">A key or switch still held down has to be released before it transmits again, and a
+        /// switch that mutes receive audio goes on doing so.</param>
+        private void ReleaseAllPtt(bool keepHeldInputs)
         {
-            ReleaseAllOperatorPttInputs();
+            ReleaseAllOperatorPttInputs(keepHeldInputs);
             StopAllPatchPttTargets();
             patchGroupsWindow?.ReleaseAllPtt();
         }
@@ -107,7 +114,7 @@ namespace dvmconsole
             lock (patchPttSync)
                 isKeyed |= activePatchPttTargets.Count > 0;
             if (isKeyed)
-                ReleaseAllPtt();
+                ReleaseAllPtt(keepHeldInputs: true);
             return isKeyed;
         }
 
