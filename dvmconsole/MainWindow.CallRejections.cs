@@ -57,6 +57,7 @@ namespace dvmconsole
                 return;
             }
 
+            List<ChannelBox> sharing = GetCardsSharingPtt(channel);
             CancellationTokenSource toneCancel;
             lock (toneTransmitSync)
                 activeToneTransmitCancels.TryGetValue(GetToneTransmitKey(channel), out toneCancel);
@@ -106,30 +107,15 @@ namespace dvmconsole
                     channel.PttState = false;
                     ResetChannel(channel);
                     channel.VolumeMeterLevel = 0;
-                    ForgetReleasedPttTargets(channel);
+                    ForgetEndedPttPresses();
                 }
             }
 
             SignalConsoleGpioPttDenied();
-            channel.ShowStatusMessage("REJECTED BY FNE", detail);
+            foreach (ChannelBox card in sharing.Prepend(channel))
+                card.ShowStatusMessage("REJECTED BY FNE", detail);
             ShowOperatorNotice($"{channel.ChannelName}: {detail}", temporary: true);
             PlayTransmitDeniedTone();
-        }
-
-        /// <summary>
-        /// Unlatches the PTT inputs that were keying a card the console stopped by itself.
-        /// </summary>
-        private void ForgetReleasedPttTargets(ChannelBox channel)
-        {
-            foreach (int slot in keyboardPttTargets.Keys.ToArray())
-            {
-                keyboardPttTargets[slot].Remove(channel);
-                if (keyboardPttTargets[slot].Count == 0)
-                    keyboardPttTargets.Remove(slot);
-            }
-            if (globalMousePttTargets.Remove(channel) && globalMousePttTargets.Count == 0)
-                globalPttState = false;
-            RefreshGlobalPttIndicator();
         }
     }
 }

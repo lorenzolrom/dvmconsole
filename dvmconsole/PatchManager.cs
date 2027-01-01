@@ -228,6 +228,22 @@ namespace dvmconsole
         }
 
         /// <summary>
+        /// Gets the members that a call heard on a resource would be forwarded to, each with its group. Only member 1 of a
+        /// one-way group has any.
+        /// </summary>
+        /// <param name="systemName"></param>
+        /// <param name="tgid"></param>
+        /// <returns>Group names and member resource keys, in group order.</returns>
+        public List<(string GroupName, string MemberKey)> GetForwardTargets(string systemName, string tgid)
+        {
+            string sourceKey = BuildKey(systemName, tgid);
+            lock (sync)
+                return groups.Values.Where(group => IsEligibleSource(group, sourceKey))
+                    .SelectMany(group => group.Members.Where(member => member.Key != sourceKey)
+                        .Select(member => (group.GroupName, member.Key))).ToList();
+        }
+
+        /// <summary>
         /// Handles call start from an inbound member.
         /// </summary>
         public void HandleCallStart(string systemName, string tgid, uint streamId, uint sourceId)

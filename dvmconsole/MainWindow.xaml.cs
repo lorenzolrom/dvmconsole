@@ -1425,6 +1425,7 @@ namespace dvmconsole
 
                 // generate widgets and enable controls
                 GenerateChannelWidgetsCore(new List<string>(), new List<string>());
+                RefreshPatchPtt();
                 UpdatePatchMemberIndicators(FilterPatchMemberships(memberships), patchGroupEnabledStates);
                 UpdateMultiSelectIndicators(FilterMultiSelectMemberships(memberships));
                 UpdateTarIndicators();
@@ -1662,7 +1663,15 @@ namespace dvmconsole
                 channelBox.CanStartPtt = CanStartChannelPtt;
                 channelBox.ShowTransmitError = (cardText, message) => RefuseTransmit(cardText, message, channelBox);
                 channelBox.ShowCallHistory = () => ShowCallHistory(channel.Name);
-                channelBox.TransmitStateChanged = () => UpdateTabAudioIndicatorForChannel(channelBox);
+                channelBox.PressPtt = input => PressPtt(channelBox, input);
+                channelBox.ReleasePtt = input => ReleasePtt(channelBox, input);
+                channelBox.IsPttHeld = input => IsPttHeld(channelBox, input);
+                channelBox.TransmitStateChanged = () =>
+                {
+                    UpdateTabAudioIndicatorForChannel(channelBox);
+                    if (sharedPttCards.Count > 0)
+                        RefreshSharedPttCards();
+                };
                 channelBox.IsReceiveKeyMissing = () => IsReceiveKeyMissing(channelBox, channel);
                 channelBox.DescribeReceiveAlgorithm = () => DescribeReceiveAlgorithm(channelBox, channel);
                 channelBox.HasTransmitKey = () => channel.GetChannelMode() switch
@@ -2867,6 +2876,7 @@ namespace dvmconsole
             if (channel == null)
                 return;
             channel.ReleaseAllPttInputs();
+            ReleasePttForCards((source, _) => source == channel);
 
             Codeplug.Channel cpgChannel = channel.ConfiguredChannel;
             Codeplug.System system = cpgChannel == null ? null : Codeplug?.GetSystemForChannel(channel.ConfiguredChannel);
@@ -2897,6 +2907,7 @@ namespace dvmconsole
 
             if (!isSelected)
                 StopChannelMonitoring(channel);
+            QueuePatchPttRefresh();
 
             if (!isRestoringSelectedChannelsOnStartup && !suppressSelectedResourcePersistence)
                 PersistSelectedResourceState();
@@ -4023,9 +4034,17 @@ namespace dvmconsole
             }
         }
 
+        private long lastTalkPermitTone;
+
         private void PlayTalkPermitTone()
         {
             if (App.NoAudio || !settingsManager.TalkPermitTone)
+                return;
+            // Once when several cards are keyed together.
+            long now = Environment.TickCount64;
+            bool alreadyPlayed = now - lastTalkPermitTone < 100;
+            lastTalkPermitTone = now;
+            if (alreadyPlayed)
                 return;
 
             Task.Run(() =>
@@ -6929,6 +6948,7 @@ namespace dvmconsole
             Dictionary<string, List<SettingsManager.PatchTalkgroupMember>> multiSelectMemberships = FilterMultiSelectMemberships(memberships);
 
             patchManager.ApplyMemberships(patchMemberships, patchGroupModes);
+            RefreshPatchPtt();
             PublishActiveGroups(publishImmediately: true, reason: "memberships committed");
             SynchronizeActivePatchReceiveStreams();
             UpdatePatchMemberIndicators(FilterPatchMemberships(memberships), patchGroupEnabledStates);
@@ -6969,6 +6989,7 @@ namespace dvmconsole
         {
             patchGroupModes = new Dictionary<string, bool>(modes ?? new Dictionary<string, bool>(), StringComparer.OrdinalIgnoreCase);
             patchManager.ApplyMemberships(FilterPatchMemberships(currentPatchMemberships, patchGroupEnabledStates), patchGroupModes);
+            RefreshPatchPtt();
             PublishActiveGroups(publishImmediately: false, reason: "group modes changed");
             SynchronizeActivePatchReceiveStreams();
         }
@@ -6980,6 +7001,7 @@ namespace dvmconsole
         {
             patchGroupEnabledStates = new Dictionary<string, bool>(states ?? new Dictionary<string, bool>(), StringComparer.OrdinalIgnoreCase);
             patchManager.ApplyMemberships(FilterPatchMemberships(currentPatchMemberships, patchGroupEnabledStates), patchGroupModes);
+            RefreshPatchPtt();
             PublishActiveGroups(publishImmediately: true, reason: "group enabled states changed");
             SynchronizeActivePatchReceiveStreams();
             UpdatePatchMemberIndicators(FilterPatchMemberships(currentPatchMemberships), patchGroupEnabledStates);
@@ -7852,13 +7874,13 @@ namespace dvmconsole
             if (!globalPttState)
             {
                 foreach (ChannelBox target in globalMousePttTargets)
-                    target.SetPttInput(globalMousePttOwner, false);
+                    ReleasePtt(target, globalMousePttOwner);
                 globalMousePttTargets.Clear();
             }
             else if (globalMousePttTargets.Count == 0)
             {
                 foreach (ChannelBox target in ResolvePrimaryPttTargets())
-                    if (target.SetPttInput(globalMousePttOwner, true))
+                    if (PressPtt(target, globalMousePttOwner))
                         globalMousePttTargets.Add(target);
                 if (globalMousePttTargets.Count == 0)
                     globalPttState = false;

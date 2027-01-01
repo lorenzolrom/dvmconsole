@@ -144,7 +144,7 @@ namespace dvmconsole
             }
             var started = new List<ChannelBox>();
             foreach (ChannelBox target in targets)
-                if (target.SetPttInput(keyboardPttOwners[slot - 1], true))
+                if (PressPtt(target, keyboardPttOwners[slot - 1]))
                     started.Add(target);
             if (started.Count > 0)
                 keyboardPttTargets[slot] = started;
@@ -162,7 +162,7 @@ namespace dvmconsole
         {
             if (keyboardPttTargets.Remove(slot, out List<ChannelBox> targets))
                 foreach (ChannelBox target in targets)
-                    target.SetPttInput(keyboardPttOwners[slot - 1], false);
+                    ReleasePtt(target, keyboardPttOwners[slot - 1]);
             RefreshGlobalPttIndicator();
         }
 
@@ -209,9 +209,9 @@ namespace dvmconsole
 
         private void RefreshGlobalPttIndicator()
         {
-            bool active = globalMousePttTargets.Any(card => card.IsOperatorTransmitting) ||
-                gpioPttTargets.Values.SelectMany(cards => cards).Any(card => card.IsOperatorTransmitting) ||
-                (keyboardPttTargets.TryGetValue(1, out List<ChannelBox> targets) && targets.Any(card => card.IsOperatorTransmitting));
+            bool active = globalMousePttTargets.Any(card => IsPressTransmitting(card, globalMousePttOwner)) ||
+                gpioPttTargets.Any(input => input.Value.Any(card => IsPressTransmitting(card, gpioPttOwners[input.Key]))) ||
+                (keyboardPttTargets.TryGetValue(1, out List<ChannelBox> targets) && targets.Any(card => IsPressTransmitting(card, keyboardPttOwners[0])));
             SetGlobalPttVisualState(active);
         }
 
@@ -240,7 +240,7 @@ namespace dvmconsole
 
         private bool IsHoldingPtt(Keys key) => keyboardPttDown.TryGetValue(key, out var pressed) &&
             !pressed.Toggle && keyboardPttTargets.TryGetValue(pressed.Slot, out List<ChannelBox> targets) &&
-            targets.Any(card => card.IsTransmittingFor(keyboardPttOwners[pressed.Slot - 1]));
+            targets.Any(card => IsPressTransmitting(card, keyboardPttOwners[pressed.Slot - 1]));
 
         private static bool IsShortcutKeyPhysicallyDown(Keys key) => (GetAsyncKeyState((int)key) & 0x8000) != 0;
 

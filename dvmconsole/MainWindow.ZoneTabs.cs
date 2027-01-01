@@ -125,6 +125,7 @@ namespace dvmconsole
         private void ApplyVisibleGroupMembers()
         {
             patchManager.ApplyMemberships(FilterPatchMemberships(currentPatchMemberships, patchGroupEnabledStates), patchGroupModes);
+            RefreshPatchPtt();
             PublishActiveGroups(publishImmediately: false, reason: "resource tabs changed");
             patchGroupsWindow.RefreshTheme();
             UpdatePatchMemberIndicators(FilterPatchMemberships(currentPatchMemberships), patchGroupEnabledStates);

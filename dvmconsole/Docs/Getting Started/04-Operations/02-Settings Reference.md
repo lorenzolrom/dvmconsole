@@ -131,6 +131,10 @@ Chooses the recording folder and which talkgroups are recorded. See **Configurat
 
 When enabled, a click on PTT keys up and the next click ends the transmission. When disabled, hold PTT to transmit. Off by default, and saved.
 
+## PTT Follows Patch
+
+When enabled, PTT on a resource in an enabled patch transmits on everything the patch would forward its calls to. Off by default, and saved. See **Configurations > Groups and Patching**.
+
 ## Talk Permit Tone
 
 Plays a short tone on this computer when keying up. It is not transmitted.

@@ -41,6 +41,7 @@ namespace dvmconsole
 
         private void SettingsMenu_SubmenuOpened(object sender, RoutedEventArgs e)
         {
+            menuPttFollowsPatch.IsChecked = settingsManager.PttFollowsPatch;
             menuTalkPermitTone.IsChecked = settingsManager.TalkPermitTone;
             menuRetainPatchStateOnStartup.IsChecked = settingsManager.RetainPatchStateOnStartup;
             menuRestoreSelectedChannels.IsChecked = settingsManager.RestoreSelectedChannelsOnStartup;
@@ -48,10 +49,12 @@ namespace dvmconsole
 
         private void SavedOption_Click(object sender, RoutedEventArgs e)
         {
+            settingsManager.PttFollowsPatch = menuPttFollowsPatch.IsChecked;
             settingsManager.TalkPermitTone = menuTalkPermitTone.IsChecked;
             settingsManager.RetainPatchStateOnStartup = menuRetainPatchStateOnStartup.IsChecked;
             settingsManager.RestoreSelectedChannelsOnStartup = menuRestoreSelectedChannels.IsChecked;
             settingsManager.SaveSettings();
+            RefreshPatchPtt();
         }
 
         private void ShowConsoleFolder_Click(object sender, RoutedEventArgs e)

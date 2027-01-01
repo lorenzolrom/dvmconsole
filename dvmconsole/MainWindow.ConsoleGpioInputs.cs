@@ -110,7 +110,7 @@ namespace dvmconsole
             if (gpioPttTargets.Remove(input, out List<ChannelBox> targets))
                 foreach (ChannelBox target in targets)
                 {
-                    try { target.SetPttInput(gpioPttOwners[input], false); }
+                    try { ReleasePtt(target, gpioPttOwners[input]); }
                     catch (Exception ex) { Log.WriteWarning($"Console GPIO PTT release failed: {ex.Message}"); }
                 }
             if (gpioMomentaryMuteInputs.Remove(input))
@@ -149,10 +149,10 @@ namespace dvmconsole
                 int version = gpioInputVersion;
                 foreach (ChannelBox target in targets)
                 {
-                    bool accepted = target.SetPttInput(gpioPttOwners[input], true);
+                    bool accepted = PressPtt(target, gpioPttOwners[input]);
                     if (version != gpioInputVersion)
                     {
-                        target.SetPttInput(gpioPttOwners[input], false);
+                        ReleasePtt(target, gpioPttOwners[input]);
                         break;
                     }
                     if (accepted)

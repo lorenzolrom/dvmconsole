@@ -84,6 +84,8 @@ Settings > Toggle Push To Talk Mode
 
 It is off by default, and saved.
 
+To make PTT cover the resource's patch, turn on **Settings > PTT Follows Patch**. See **Configurations > Groups and Patching**.
+
 If the console cannot transmit, it plays a low tone and shows the reason in a bubble on the card for a few seconds. Hover over it for the full message. If the FNE rejects a call, the console stops transmitting at once and shows it the same way.
 
 ---
@@ -94,7 +96,7 @@ Some P25 and NXDN secure-capable resources, and analog resources with a configur
 
 Click it to toggle that resource between protected and clear console transmit. The choice is saved by system/talkgroup and restored on the next startup. Analog voice inversion is not encryption, uses no FNE key, and cannot signal its on/off state to receivers. On an analog resource, the button also controls local RX decoding from the next call; both consoles must select the same mode to hear clear audio.
 
-If the resource does not show the button, transmit protection is fixed by the codeplug.
+If the resource does not show the button, transmit protection is fixed by the codeplug. It cannot be changed during a call, including one that another card of the same resource is transmitting.
 
 During an encrypted call, a lock appears beside the resource name: yellow when the console has the key, and red with a slash when it does not. Hover over it for the algorithm.
 
@@ -106,7 +108,7 @@ A key beside the name means the codeplug gives the resource an encryption key: g
 
 Global PTT keys the current primary selected channel.
 
-If no green primary channel is selected, global PTT does nothing. This applies to the toolbar, keyboard, and GPIO PTT 1; old all-channel settings are ignored. Use an explicit multi-select or patch group when you need to transmit to multiple resources.
+If no green primary channel is selected, global PTT does nothing. This applies to the toolbar, keyboard, and GPIO PTT 1; old all-channel settings are ignored. Use an explicit multi-select or patch group when you need to transmit to multiple resources, or turn on **Settings > PTT Follows Patch** to include the primary resource's patch.
 
 ## PTT Keybinds
 

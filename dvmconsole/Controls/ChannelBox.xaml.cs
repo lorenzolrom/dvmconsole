@@ -1564,7 +1564,8 @@ namespace dvmconsole.Controls
         private void UpdatePTTColor()
         {
             TransmitStateChanged?.Invoke();
-            if (IsOperatorTransmitting || PatchForwardingTxState)
+            bool keyed = IsOperatorTransmitting || PatchForwardingTxState || TransmitsOnOtherCard;
+            if (keyed)
             {
                 if (IsTxEncrypted)
                     PttButton.Background = ORANGE_GRADIENT;
@@ -1573,6 +1574,8 @@ namespace dvmconsole.Controls
             }
             else
                 PttButton.Background = GRAY_GRADIENT;
+            if (patchPttPath != null)
+                patchPttPath.Fill = keyed ? Brushes.White : PTT_ICON_IDLE;
         }
 
         /// <summary>
@@ -1866,9 +1869,11 @@ namespace dvmconsole.Controls
 
             // Keep the bolt clear of them.
             double scale = primary && bound ? 0.5 : primary || bound ? 0.75 : 1;
+            if (PttButton.Content is Viewbox)
+                scale *= 0.76;   // the patch icon fills its square; the bolt's picture has a margin
             SetButtonImageSize(PttButton, pttImageSize.Width * scale, pttImageSize.Height * scale);
-            if (PttButton.Content is Image bolt)
-                bolt.Margin = new Thickness(0, 0, 0, primary != bound ? 8 : 0);
+            if (PttButton.Content is FrameworkElement icon)
+                icon.Margin = new Thickness(0, 0, 0, primary != bound ? 8 : 0);
             UpdatePttToolTip();
         }
 
@@ -1905,7 +1910,7 @@ namespace dvmconsole.Controls
                 return;
             }
 
-            string text = "Push To Talk";
+            string text = patchPttGroups.Count > 0 ? $"Patch PTT: {string.Join(", ", patchPttGroups)}" : "Push To Talk";
             if (IsSelected && IsPrimary)
                 text += "\nPrimary for Global PTT" + (PttBindingPalette.IsValidKey(primaryPttKey) ? $" (key: {PttBindingPalette.KeyName(primaryPttKey)})" : string.Empty);
             if (fixedPttKey != null)
@@ -1976,7 +1981,7 @@ namespace dvmconsole.Controls
             if (!IsEncryptionSelectable)
                 return;
 
-            if (PttState || PatchForwardingTxState)
+            if (IsEncryptionFixed)
             {
                 bool analog = string.Equals(ChannelMode, "ANALOG", StringComparison.OrdinalIgnoreCase);
                 ShowStatusMessage("TRANSMITTING", analog ? "Voice inversion cannot be changed while transmitting." :
@@ -2180,7 +2185,7 @@ namespace dvmconsole.Controls
         /// <param name="e"></param>
         public void PttButton_Click(object sender, RoutedEventArgs e)
         {
-            SetPttInput(mousePttInput, !pttInputs.Contains(mousePttInput));
+            SetMousePtt(!IsMousePttHeld);
         }
 
         /// <summary>
@@ -2197,13 +2202,13 @@ namespace dvmconsole.Controls
         /// </summary>
         private void PttButton_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
-            SetPttInput(mousePttInput, pttToggleMode ? !pttInputs.Contains(mousePttInput) : true);
+            SetMousePtt(!pttToggleMode || !IsMousePttHeld);
         }
 
         private void PttButton_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
             if (!pttToggleMode)
-                SetPttInput(mousePttInput, false);
+                SetMousePtt(false);
         }
 
         private void CancelPendingPttRelease()

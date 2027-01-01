@@ -426,6 +426,11 @@ namespace dvmconsole
         public bool TogglePTTMode { get; set; } = false;
 
         /// <summary>
+        /// Flag indicating a resource's PTT also transmits wherever its enabled patches would forward a call heard on it.
+        /// </summary>
+        public bool PttFollowsPatch { get; set; } = false;
+
+        /// <summary>
         /// Flag indicating channel and other widgets are locked in place.
         /// </summary>
         public bool LockWidgets { get; set; } = true;
@@ -726,6 +731,7 @@ namespace dvmconsole
                     nameof(ShowChannels),
                     nameof(ShowAlertTones),
                     nameof(TogglePTTMode),
+                    nameof(PttFollowsPatch),
                     nameof(LockWidgets),
                     nameof(FitTabToWindow),
                     nameof(SnapCallHistoryToWindow),

@@ -66,6 +66,8 @@
                 <Separator />
                 <MenuItem Header="_Toggle Push To Talk Mode" IsCheckable="True" Checked="TogglePTTMode_Click" Unchecked="TogglePTTMode_Click" x:Name="menuTogglePTTMode"
                           ToolTip="On: click PTT once to key and again to unkey. Off: hold to talk." />
+                <MenuItem Header="PTT Fo_llows Patch" IsCheckable="True" Click="SavedOption_Click" x:Name="menuPttFollowsPatch"
+                          ToolTip="On: PTT on a patched resource transmits on the whole patch. In a one-way patch, only member 1 does. Off: PTT transmits on that resource alone." />
                 <MenuItem Header="Talk _Permit Tone" IsCheckable="True" Click="SavedOption_Click" x:Name="menuTalkPermitTone"
                           ToolTip="Play a short local chirp when keying up." />
                 <MenuItem Header="_Mute RX Audio While Transmitting" IsCheckable="True" Checked="ToggleMuteRxAudioWhileTransmitting_Click" Unchecked="ToggleMuteRxAudioWhileTransmitting_Click" x:Name="menuMuteRxAudioWhileTransmitting"
