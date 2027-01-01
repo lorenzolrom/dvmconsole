@@ -82,6 +82,14 @@ namespace dvmconsole
         /// </summary>
         public string Channel { get; set; }
         /// <summary>
+        /// The patch that sent the call out on this channel, or null.
+        /// </summary>
+        public string Patch { get; set; }
+        /// <summary>
+        /// Channel display text.
+        /// </summary>
+        public string ChannelText => Patch == null ? Channel : $"{Channel} (Patch: {Patch})";
+        /// <summary>
         /// Source ID.
         /// </summary>
         public int? SrcId
@@ -477,18 +485,20 @@ namespace dvmconsole
         /// <param name="timestamp"></param>
         /// <param name="streamId"></param>
         /// <param name="recording"></param>
-        public void AddConsoleTransmission(string channel, int srcId, int dstId, string ridAlias, string timestamp, uint streamId, Task<TarRecordingMetadata> recording = null, ushort? encryptionKeyId = null)
+        /// <param name="patchName">The patch that sends this call, when it is not the operator's own.</param>
+        public CallEntry AddConsoleTransmission(string channel, int srcId, int dstId, string ridAlias, string timestamp, uint streamId, Task<TarRecordingMetadata> recording = null, ushort? encryptionKeyId = null, string patchName = null)
         {
             if (string.IsNullOrWhiteSpace(channel) || streamId == 0)
-                return;
+                return null;
 
-            Dispatcher.Invoke(() =>
+            return Dispatcher.Invoke(() =>
             {
                 TrimHistoryForNewEntry();
 
-                ViewModel.CallHistory.Insert(0, new CallEntry
+                CallEntry entry = new CallEntry
                 {
                     Channel = channel,
+                    Patch = patchName,
                     SrcId = srcId,
                     SrcIdText = srcId.ToString(),
                     DstId = dstId,
@@ -503,7 +513,9 @@ namespace dvmconsole
                     Recording = recording,
                     ForegroundColor = Brushes.White,
                     BackgroundColor = Brushes.Red
-                });
+                };
+                ViewModel.CallHistory.Insert(0, entry);
+                return entry;
             });
         }
 
@@ -523,6 +535,16 @@ namespace dvmconsole
                 foreach (var entry in ViewModel.CallHistory.Where(c => c.IsConsoleTx && c.Channel == channel && c.SrcId == srcId && c.StreamId == streamId))
                     ResetEntryColors(entry);
             });
+        }
+
+        /// <summary>
+        /// Clears active highlighting for a transmission that ended.
+        /// </summary>
+        /// <param name="entry">Its row, or null when it has none.</param>
+        internal void TransmissionEnded(CallEntry entry)
+        {
+            if (entry != null)
+                Dispatcher.Invoke(() => ResetEntryColors(entry));
         }
 
         private void TrimHistoryForNewEntry()

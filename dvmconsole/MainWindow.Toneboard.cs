@@ -33,6 +33,7 @@ namespace dvmconsole
                 string.Equals(path, page.CodeplugPath, StringComparison.OrdinalIgnoreCase) &&
                 !string.IsNullOrWhiteSpace(page.TabName) && !string.IsNullOrWhiteSpace(page.DisplayName)).ToList();
             toneboardWindow.RefreshTones(tones ?? settingsManager.GetAlertToneConfigs(), pages, path != null, selected);
+            RefreshAlertToneButtons();
         }
 
         private bool IsCurrentPage(ToneboardPage page)

@@ -8,9 +8,17 @@ Alert tones provide paging, alerts, and channel hold tones.
 
 # Sending Alert Tones
 
-The toolbar's **Alert Tone 1** to **6** buttons are yours to set. Open **Tones > Manage Custom Alert Tones**, pick a number in a tone's **Toolbar** column and click **Save**. A number without a tone has no button, and a tone is on one button at most. Point at a button to see the tone's name.
+The toolbar's **Alert Tone 1** to **6** buttons are yours to set. Open **Tones > Manage Custom Alert Tones**, pick a number in a tone's **Toolbar** column and click **Save**. A number without a tone has no button, and a tone is on one button at most. Point at a button to see the tone's name and where it will go.
 
-Toolbar alert tone buttons send configured alert audio to the appropriate selected or primary resource depending on the current workflow.
+An alert tone goes to:
+
+- every resource armed with its alert tone button, and every member of an armed group
+- with nothing armed, the green primary resource. With **Settings > PTT Follows Patch** on, it goes to everything Global PTT would key. The resources show **TONE ON PRIMARY** or **TONE ON PATCH**
+- nothing, if there is no primary resource either, or if something is armed but cannot transmit
+
+Arming a resource never arms its patch. Arm the patch in the Groups window instead.
+
+A tone's button, on the toolbar, a tab or the Toneboard, is red while its tone goes out. Click it again to stop the tone on every resource, or click a resource's own alert tone button to stop it there alone. A click within half a second after the tone ends by itself is ignored, so that a late stop does not send it again.
 
 Alert tone transmit still uses the configured resource, system, talkgroup, mode, and validation rules.
 

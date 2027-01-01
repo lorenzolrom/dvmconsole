@@ -283,7 +283,7 @@ patchSourceIdPassthrough: false
 
 When `false`, forwarded patch traffic uses the configured console RID for the destination system.
 
-When `true`, the console attempts to pass through the inbound source ID while forwarding patch audio.
+When `true`, the console attempts to pass through the inbound source ID while forwarding patch audio. The cards it transmits on then show that caller as their last ID.
 
 ---
 

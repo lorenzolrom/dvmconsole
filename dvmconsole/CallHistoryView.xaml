@@ -29,7 +29,7 @@
                 </DataGrid.RowStyle>
                 <DataGrid.Columns>
                     <DataGridTextColumn x:Name="TimestampColumn" Header="Timestamp" Binding="{Binding Timestamp}" Width="170" MinWidth="170" />
-                    <DataGridTemplateColumn x:Name="ChannelColumn" Header="Channel" Width="150" SortMemberPath="Channel" ClipboardContentBinding="{Binding Channel}">
+                    <DataGridTemplateColumn x:Name="ChannelColumn" Header="Channel" Width="150" SortMemberPath="Channel" ClipboardContentBinding="{Binding ChannelText}">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <DockPanel HorizontalAlignment="Left" VerticalAlignment="Center">
@@ -48,7 +48,7 @@
                                             <Rectangle Canvas.Left="2" Canvas.Top="10" Width="14" Height="10" RadiusX="1.5" RadiusY="1.5" Fill="#FFE600" />
                                         </Canvas>
                                     </Viewbox>
-                                    <TextBlock Text="{Binding Channel}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding ChannelText}" TextTrimming="CharacterEllipsis" />
                                 </DockPanel>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>

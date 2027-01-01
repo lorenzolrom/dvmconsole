@@ -43,6 +43,13 @@ namespace dvmconsole
             AddPageButton.Click += (_, _) => EditPage?.Invoke(null);
         }
 
+        /// <summary>Gets the tooltip for a tone's name. Set by the main window.</summary>
+        internal Func<string, string> GetToneTip { get; set; }
+
+        /// <summary>The alert tones on the board, without its pages.</summary>
+        internal IEnumerable<AlertTone> ToneButtons => chips.Select(entry => entry.Chip).OfType<AlertTone>()
+            .Where(tone => tone.AlertToneId != null);
+
         /// <summary>Rebuild the board after settings changes without losing the selected group.</summary>
         internal void RefreshTones(IEnumerable<SettingsManager.AlertToneConfig> tones, IReadOnlyList<ToneboardPage> pages,
             bool canAddPage, string selected = null)
@@ -66,6 +73,7 @@ namespace dvmconsole
                     var tone = entry.tone;
                     var chip = new AlertTone(tone.Id, tone.FilePath, tone.DisplayName) { Margin = new Thickness(3) };
                     chip.OnAlertTone += sendTone;
+                    chip.GetTip = name => GetToneTip?.Invoke(name) ?? name;
                     panel.Children.Add(chip);
                     chips.Add((chip, chip.AlertFileName));
                 }

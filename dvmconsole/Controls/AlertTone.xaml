@@ -54,7 +54,7 @@
                     </TextBlock.Style>
                 </TextBlock>
             </DockPanel>
-            <Button Grid.Row="1" Click="PlayAlert_Click" Style="{StaticResource ConsoleToolbarButton}"
+            <Button x:Name="ActionButton" Grid.Row="1" Click="PlayAlert_Click" Style="{StaticResource ConsoleToolbarButton}"
                     AutomationProperties.Name="{Binding AlertFileName}" ToolTip="{Binding ToolTip, ElementName=CardContent}">
                 <StackPanel Orientation="Horizontal">
                     <Control x:Name="ActionIcon" Height="23" Width="26" Style="{StaticResource ConsoleToolbarIcon}" Template="{StaticResource ConsoleIcon.Alert}" />

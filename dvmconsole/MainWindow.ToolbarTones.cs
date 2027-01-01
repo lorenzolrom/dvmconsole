@@ -43,15 +43,24 @@ namespace dvmconsole
                 button.ToolTip = $"Alert Tone {number}: {tone?.DisplayName}";
                 System.Windows.Automation.AutomationProperties.SetName(button, (string)button.ToolTip);
             }
+            RefreshAlertToneButtons();
             alertToneSeparator.Visibility = ToolbarAlertButtons.Any(button => button.Visibility == Visibility.Visible)
                 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void ToolbarAlertTone_ToolTipOpening(object sender, ToolTipEventArgs e)
+        {
+            Button button = (Button)sender;
+            SettingsManager.AlertToneConfig tone = GetToolbarAlertTone((string)button.Tag);
+            if (tone != null)
+                button.ToolTip = GetAlertToneTip($"Alert Tone {button.Tag}: {tone.DisplayName}");
         }
 
         private async void ToolbarAlertTone_Click(object sender, RoutedEventArgs e)
         {
             SettingsManager.AlertToneConfig tone = GetToolbarAlertTone((string)((Button)sender).Tag);
             if (tone != null)
-                await SendAlertToneAsync(tone.FilePath);
+                await ClickAlertToneButtonAsync(tone.Id, tone.FilePath);
         }
 
         /// <summary>

@@ -134,6 +134,27 @@ namespace dvmconsole.Controls
         private bool IsMousePttHeld => IsPttHeld?.Invoke(mousePttInput) ?? pttInputs.Contains(mousePttInput);
 
         /// <summary>
+        /// Gets the patches this card's PTT transmits on.
+        /// </summary>
+        internal IReadOnlyList<string> PatchPttGroups => patchPttGroups;
+
+        /// <summary>
+        /// Creates the patch icon for another button, in that button's foreground color.
+        /// </summary>
+        internal static System.Windows.FrameworkElement CreatePatchPttView(Button button, double width, double height)
+        {
+            Path path = new Path { Data = PATCH_PTT_ICON };
+            path.SetBinding(Path.FillProperty, new System.Windows.Data.Binding(nameof(button.Foreground)) { Source = button });
+            return new Viewbox
+            {
+                Width = width,
+                Height = height,
+                Child = new Canvas { Width = 32, Height = 32, Children = { path } },
+                IsHitTestVisible = false
+            };
+        }
+
+        /// <summary>
         /// Names the patches this card's PTT transmits on. With any, the button shows the patch icon instead of the bolt.
         /// </summary>
         internal void SetPatchPtt(List<string> groups)

@@ -71,6 +71,9 @@ namespace dvmconsole.Controls
 
         public event Action<AlertTone> OnAlertTone;
 
+        /// <summary>Gets the tooltip for the tone's name. Set by the window that shows the tone.</summary>
+        internal Func<string, string> GetTip { get; set; }
+
         /*
         ** Methods
         */
@@ -90,6 +93,8 @@ namespace dvmconsole.Controls
             AlertFileName = string.IsNullOrWhiteSpace(displayName)
                 ? System.IO.Path.GetFileNameWithoutExtension(alertFilePath)
                 : displayName;
+            CardContent.ToolTipOpening += (_, _) => RefreshToolTip();
+            ActionButton.ToolTipOpening += (_, _) => RefreshToolTip();
         }
 
         /// <summary>Toneboard pages use the same send control as file tones, but have no audio file.</summary>
@@ -107,6 +112,37 @@ namespace dvmconsole.Controls
                 int count = page.Rid?.Split(',').Length ?? 0;
                 if (count > 1)
                     PageType.Text = $"RID ({count})";
+            }
+        }
+
+        private void RefreshToolTip()
+        {
+            if (GetTip != null)   // a Toneboard page has its own
+                CardContent.ToolTip = GetTip(AlertFileName);
+        }
+
+        /// <summary>Shows on the send button whether this tone is going out.</summary>
+        internal void SetPlaying(bool playing) => SetPlaying(ActionButton, playing);
+
+        /// <summary>
+        /// Makes a tone's button red while its tone is going out, like Global PTT, with a white icon.
+        /// </summary>
+        /// <param name="button">A tile's button or a toolbar button, with the alert tone icon.</param>
+        /// <param name="playing">Whether the tone is going out or its file is loading.</param>
+        internal static void SetPlaying(Button button, bool playing)
+        {
+            if (playing)
+            {
+                button.Background = ChannelBox.RED_GRADIENT;
+                button.Foreground = Brushes.White;
+                button.Resources["ConsoleIconAmber"] = Brushes.White;
+            }
+            else
+            {
+                // Restore the style resources so a theme change also updates the idle button.
+                button.ClearValue(BackgroundProperty);
+                button.ClearValue(ForegroundProperty);
+                button.Resources.Remove("ConsoleIconAmber");
             }
         }
 

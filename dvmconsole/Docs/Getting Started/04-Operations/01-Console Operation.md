@@ -108,7 +108,9 @@ A key beside the name means the codeplug gives the resource an encryption key: g
 
 Global PTT keys the current primary selected channel.
 
-If no green primary channel is selected, global PTT does nothing. This applies to the toolbar, keyboard, and GPIO PTT 1; old all-channel settings are ignored. Use an explicit multi-select or patch group when you need to transmit to multiple resources, or turn on **Settings > PTT Follows Patch** to include the primary resource's patch.
+If no green primary channel is selected, global PTT does nothing. This applies to the toolbar, keyboard, and GPIO PTT 1; old all-channel settings are ignored. Use an explicit multi-select or patch group when you need to transmit to multiple resources, or turn on **Settings > PTT Follows Patch** to include the primary resource's patch. The Global PTT button then shows the patch icon, as the primary resource's PTT button does.
+
+An alert tone sent with no resource or group armed goes to the same place. See **Alert Tones**.
 
 ## PTT Keybinds
 
@@ -179,6 +181,7 @@ Tabs show a speaker icon when a resource on that tab is receiving or transmittin
 
 - A green dot marks a call in progress, and a lock marks an encrypted call.
 - A bell marks a page.
+- A patched call is also listed for each channel the patch sends it to, with the patch's name and the radio ID it goes out with.
 - Double-click a recorded call to play it on this computer.
 
 **View > Snap Event History To Window** keeps the list at the bottom of the main window.

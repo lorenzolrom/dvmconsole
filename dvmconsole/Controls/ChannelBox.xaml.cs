@@ -1046,6 +1046,16 @@ namespace dvmconsole.Controls
         /// Exact history rows belonging to the current received call.
         /// </summary>
         internal ReceivedCallHistory RxHistory { get; set; }
+
+        /// <summary>
+        /// The history row of the patched call being sent out here.
+        /// </summary>
+        internal CallEntry PatchForwardHistory { get; set; }
+
+        /// <summary>
+        /// Lists the patched call being sent out here, once its first audio goes out. Null after that.
+        /// </summary>
+        internal Action PatchForwardStarted { get; set; }
         internal ReceiveCallState RxCall { get; } = new ReceiveCallState();
 
         /*

@@ -27,6 +27,7 @@ namespace dvmconsole
         /// </summary>
         private HashSet<ChannelBox> sharedPttCards = new();
         private bool patchPttRefreshQueued;
+        private System.Windows.FrameworkElement globalPatchPttIcon;
 
         /// <summary>
         /// Keys a card for an operator input. With PTT Follows Patch on, the input also holds the cards this one's patches
@@ -173,6 +174,18 @@ namespace dvmconsole
             }
             ReleasePttForCards((source, card) => !IsSameResource(source, card) &&
                 !(reach.TryGetValue(source, out HashSet<ChannelBox> reached) && reached.Contains(card)));
+            RefreshGlobalPttIcon();
+        }
+
+        /// <summary>
+        /// Gives Global PTT the primary resource's PTT icon: the patch icon when a press would cover its patch.
+        /// </summary>
+        private void RefreshGlobalPttIcon()
+        {
+            IReadOnlyList<string> groups = ResolvePrimaryPttTargets().FirstOrDefault()?.PatchPttGroups ?? Array.Empty<string>();
+            globalPatchPttIcon ??= ChannelBox.CreatePatchPttView(btnGlobalPtt, iconGlobalPtt.Width, iconGlobalPtt.Height);
+            btnGlobalPtt.Content = groups.Count > 0 ? globalPatchPttIcon : iconGlobalPtt;
+            btnGlobalPtt.ToolTip = groups.Count > 0 ? $"Global PTT\nPatch PTT: {string.Join(", ", groups)}" : "Global PTT";
         }
 
         /// <summary>
