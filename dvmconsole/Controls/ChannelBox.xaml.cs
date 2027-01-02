@@ -1934,7 +1934,7 @@ namespace dvmconsole.Controls
 
             string text = patchPttGroups.Count > 0 ? $"Patch PTT: {string.Join(", ", patchPttGroups)}" : "Push To Talk";
             if (IsSelected && IsPrimary)
-                text += "\nPrimary for Global PTT" + (PttBindingPalette.IsValidKey(primaryPttKey) ? $" (key: {PttBindingPalette.KeyName(primaryPttKey)})" : string.Empty);
+                text += "\nPrimary for Push To Talk" + (PttBindingPalette.IsValidKey(primaryPttKey) ? $" (key: {PttBindingPalette.KeyName(primaryPttKey)})" : string.Empty);
             if (fixedPttKey != null)
                 text += $"\nPTT key: {PttBindingPalette.KeyName(fixedPttKey.Key)}";
             PttButton.ToolTip = text;

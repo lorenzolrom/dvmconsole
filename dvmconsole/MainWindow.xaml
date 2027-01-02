@@ -170,7 +170,7 @@
                 <Separator />
 
                 <!-- Global PTT -->
-                <Button x:Name="btnGlobalPtt" Height="42" Width="110" ToolTip="Global PTT" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
+                <Button x:Name="btnGlobalPtt" Height="42" Width="110" ToolTip="Push To Talk" materialDesign:ButtonAssist.CornerRadius="5" Padding="0"
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                         Style="{StaticResource ConsoleToolbarButton}">
                     <Control x:Name="iconGlobalPtt" Width="38" Height="34" Style="{StaticResource ConsoleToolbarIcon}" Template="{StaticResource ConsoleIcon.Ptt}" />

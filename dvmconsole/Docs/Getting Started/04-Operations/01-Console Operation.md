@@ -104,11 +104,11 @@ A key beside the name means the codeplug gives the resource an encryption key: g
 
 ---
 
-# Global PTT
+# Push To Talk
 
-Global PTT keys the current primary selected channel.
+Push To Talk keys the current primary selected channel.
 
-If no green primary channel is selected, global PTT does nothing. This applies to the toolbar, keyboard, and GPIO PTT 1; old all-channel settings are ignored. Use an explicit multi-select or patch group when you need to transmit to multiple resources, or turn on **Settings > PTT Follows Patch** to include the primary resource's patch. The Global PTT button then shows the patch icon, as the primary resource's PTT button does.
+If no green primary channel is selected, Push To Talk does nothing. This applies to the toolbar, keyboard, and GPIO PTT 1; old all-channel settings are ignored. Use an explicit multi-select or patch group when you need to transmit to multiple resources, or turn on **Settings > PTT Follows Patch** to include the primary resource's patch. The Push To Talk button then shows the patch icon, as the primary resource's PTT button does.
 
 An alert tone sent with no resource or group armed goes to the same place. See **Alert Tones**.
 

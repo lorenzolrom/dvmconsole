@@ -144,17 +144,17 @@ Turn on **Settings > PTT Follows Patch** to make PTT on a resource follow its en
 - **One-way patch:** PTT on member 1 transmits on every member. PTT on the others transmits only on themselves.
 - **Several patches:** PTT transmits on every patch the resource would forward its calls to.
 
-The PTT button shows the Patch PTT icon when it covers a patch, and so does Global PTT for the primary resource. Hover over it for the patch names.
+The PTT button shows the Patch PTT icon when it covers a patch, and so does Push To Talk for the primary resource. Hover over it for the patch names.
 
 Important behavior:
 
-- It applies to the card's PTT button, PTT keys, Global PTT, and GPIO PTT inputs.
+- It applies to the card's PTT button, PTT keys, Push To Talk, and GPIO PTT inputs.
 - Only selected members transmit. RX-only members never do. A member with cards on two tabs transmits if either is selected; deselect both to leave it out.
 - A member that cannot transmit says why on its card, and the others still go out. An analog member needs a moment after its last call ends before it can transmit again.
 - Releasing PTT ends the whole transmission. In toggle mode, clicking any transmitting member ends it.
 - If the patch or this option is turned off, or a member is removed, during a transmission, those members stop and the resource you pressed stays keyed. New members join at the next press.
 - A resource with cards on two tabs transmits once, until PTT is released on both. If one card is set to protected and the other to clear, the second is refused with `TG IN USE`.
-- Pages, channel markers, and tones sent to armed resources still go only to the resources you choose. An alert tone sent with nothing armed goes where Global PTT would, patch included.
+- Pages, channel markers, and tones sent to armed resources still go only to the resources you choose. An alert tone sent with nothing armed goes where Push To Talk would, patch included.
 
 ---
 

@@ -13,7 +13,7 @@ The toolbar's **Alert Tone 1** to **6** buttons are yours to set. Open **Tones >
 An alert tone goes to:
 
 - every resource armed with its alert tone button, and every member of an armed group
-- with nothing armed, the green primary resource. With **Settings > PTT Follows Patch** on, it goes to everything Global PTT would key. The resources show **TONE ON PRIMARY** or **TONE ON PATCH**
+- with nothing armed, the green primary resource. With **Settings > PTT Follows Patch** on, it goes to everything Push To Talk would key. The resources show **TONE ON PRIMARY** or **TONE ON PATCH**
 - nothing, if there is no primary resource either, or if something is armed but cannot transmit
 
 Arming a resource never arms its patch. Arm the patch in the Groups window instead.

@@ -193,7 +193,7 @@ namespace dvmconsole
             IReadOnlyList<string> groups = ResolvePrimaryPttTargets().FirstOrDefault()?.PatchPttGroups ?? Array.Empty<string>();
             globalPatchPttIcon ??= ChannelBox.CreatePatchPttView(btnGlobalPtt, iconGlobalPtt.Width, iconGlobalPtt.Height);
             btnGlobalPtt.Content = groups.Count > 0 ? globalPatchPttIcon : iconGlobalPtt;
-            btnGlobalPtt.ToolTip = groups.Count > 0 ? $"Global PTT\nPatch PTT: {string.Join(", ", groups)}" : "Global PTT";
+            btnGlobalPtt.ToolTip = groups.Count > 0 ? $"Push To Talk\nPatch PTT: {string.Join(", ", groups)}" : "Push To Talk";
         }
 
         /// <summary>

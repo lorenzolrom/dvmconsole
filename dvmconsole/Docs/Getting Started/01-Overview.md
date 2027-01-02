@@ -7,7 +7,7 @@ The console is organized around resources. A resource is a channel card that map
 Common tasks include:
 
 - Monitor selected resources
-- Transmit with resource PTT or Global PTT
+- Transmit with resource PTT or Push To Talk
 - Send alert tones or hold tones
 - Build patch groups and multi-select groups
 - Manage audio input and output routing
