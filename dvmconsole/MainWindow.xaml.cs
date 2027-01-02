@@ -7658,7 +7658,10 @@ namespace dvmconsole
 
             if (cpgChannel.GetChannelMode() == Codeplug.ChannelMode.NXDN && sourceId is 0 or > ushort.MaxValue)
             {
-                Log.WriteWarning("NXDN patch source RID is outside 1-65535; disable source passthrough to use nxdnRid.");
+                channelBox.ShowStatusMessage("PATCH: INVALID ID", "This resource could not take the patched call. The debug log says why.");
+                if (warned.Targets.Add(targetKey))
+                    Log.WriteWarning($"Patch forward target blocked: {channelBox.ChannelName} ({systemName} TG {tgid}) needs a source RID from 1 to 65535 for NXDN, not {sourceId}. " +
+                        "Turn off source ID passthrough to use nxdnRid.");
                 return 0;
             }
 
@@ -7700,6 +7703,10 @@ namespace dvmconsole
         private void ShowPatchedCall(ChannelBox channel, Codeplug.Channel config, Codeplug.System system, string groupName,
             uint sourceId, string inboundKey, uint streamId)
         {
+            // A refusal still showing is the last call's: this one is going out.
+            foreach (ChannelBox card in GetCardsByResource()[BuildPatchTargetKey(channel.ResourceSystemName, channel.DstId)])
+                card.ClearPatchRefusal();
+
             int separator = inboundKey.LastIndexOf('|');
             string callerSystemName = separator < 0 ? inboundKey : inboundKey[..separator];
             Codeplug.System callerSystem = Codeplug?.Systems?.FirstOrDefault(entry => ResourceIdentity.SystemMatches(entry.Name, callerSystemName));

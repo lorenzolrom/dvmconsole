@@ -1792,6 +1792,18 @@ namespace dvmconsole.Controls
         }
 
         /// <summary>
+        /// Takes down a patched call's refusal (the messages that start with "PATCH"), and no other message. UI thread only.
+        /// </summary>
+        internal void ClearPatchRefusal()
+        {
+            if (StatusMessageBubble.Visibility != Visibility.Visible ||
+                !StatusMessageTextBlock.Text.StartsWith("PATCH", StringComparison.Ordinal))
+                return;
+            statusMessageTimer?.Stop();
+            StatusMessageBubble.Visibility = Visibility.Collapsed;
+        }
+
+        /// <summary>
         /// Shows or removes an emergency on this card.
         /// </summary>
         /// <param name="text">Text that stays on the card, or null when there is no emergency.</param>
