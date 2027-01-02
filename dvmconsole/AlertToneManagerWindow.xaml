@@ -60,8 +60,10 @@
                                   SelectionChanged="Selection_Changed">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Name"
+                                                    EditingElementStyle="{StaticResource BoxedCellEditor}"
                                                     Binding="{Binding DisplayName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                     ElementStyle="{StaticResource CenteredCellText}"
+                                                    CellStyle="{StaticResource BoxedCell}"
                                                     Width="180"
                                                     IsReadOnly="False" />
                                 <DataGridTemplateColumn Header="File"
@@ -197,8 +199,10 @@
                                                         Binding="{Binding Enabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                         Width="54" />
                                 <DataGridTextColumn Header="Name"
+                                                    EditingElementStyle="{StaticResource BoxedCellEditor}"
                                                     Binding="{Binding DisplayName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                     ElementStyle="{StaticResource CenteredCellText}"
+                                                    CellStyle="{StaticResource BoxedCell}"
                                                     Width="170" />
                                 <DataGridTemplateColumn Header="Alert Tone"
                                                         Width="200">
@@ -243,11 +247,12 @@
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="Repeat Min"
+                                                    EditingElementStyle="{StaticResource BoxedCellEditor}"
                                                     Binding="{Binding RepeatMinutes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, StringFormat=F0}"
                                                     ElementStyle="{StaticResource CenteredCellText}"
                                                     Width="100">
                                     <DataGridTextColumn.CellStyle>
-                                        <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+                                        <Style TargetType="DataGridCell" BasedOn="{StaticResource BoxedCell}">
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding ModeDisplay}" Value="Once">
                                                     <Setter Property="IsEnabled" Value="False" />

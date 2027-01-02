@@ -55,7 +55,9 @@
                           SelectionUnit="FullRow">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Preset"
+                                            EditingElementStyle="{StaticResource BoxedCellEditor}"
                                             Binding="{Binding DisplayName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                            CellStyle="{StaticResource BoxedCell}"
                                             Width="*" />
                     </DataGrid.Columns>
                 </DataGrid>
@@ -109,10 +111,24 @@
                               SelectionUnit="FullRow">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Frequency / Hold"
+                                                EditingElementStyle="{StaticResource BoxedCellEditor}"
                                                 Binding="{Binding FrequencyDisplay, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}"
-                                                Width="*" />
+                                                Width="*">
+                                <DataGridTextColumn.CellStyle>
+                                    <Style TargetType="DataGridCell" BasedOn="{StaticResource BoxedCell}">
+                                        <Style.Triggers>
+                                            <!-- "Hold" can't be typed over -->
+                                            <DataTrigger Binding="{Binding Kind}" Value="Hold">
+                                                <Setter Property="BorderThickness" Value="0" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DataGridTextColumn.CellStyle>
+                            </DataGridTextColumn>
                             <DataGridTextColumn Header="Duration (sec)"
+                                                EditingElementStyle="{StaticResource BoxedCellEditor}"
                                                 Binding="{Binding DurationSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True, StringFormat=F2}"
+                                                CellStyle="{StaticResource BoxedCell}"
                                                 Width="*" />
                         </DataGrid.Columns>
                     </DataGrid>
