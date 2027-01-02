@@ -39,6 +39,9 @@ internal sealed class DmrTxCall : IDisposable
     public uint StreamId => call.TxStreamID;
     public Task Completion { get; }
 
+    /// <summary>True once the call's audio is out and only silence completes its last superframe.</summary>
+    public bool IsFilling { get; private set; }
+
     public DmrTxCall(fnecore.FneSystemBase system, DMRCallData call,
         Func<short[], byte[]> encode, Action<byte[], ushort> send)
     {
@@ -145,6 +148,7 @@ internal sealed class DmrTxCall : IDisposable
             // Finish only what actually reached the wire, never the discarded audio queue.
             if (started && !failed)
             {
+                IsFilling = true;
                 int remaining = call.PendingVoiceBursts;
                 for (int i = 0; i < remaining; i++)
                 {

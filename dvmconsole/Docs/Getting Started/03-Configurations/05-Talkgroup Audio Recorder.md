@@ -33,6 +33,9 @@ It can record:
 
 - received call audio on TAR-enabled talkgroups
 - console-originated transmit audio on TAR-enabled talkgroups
+- calls that a patch sends to TAR-enabled talkgroups
+
+A patched call is recorded as TX on each TAR-enabled talkgroup the patch sends it to, with the radio ID it goes out with. If the talkgroup it came from is TAR-enabled too, the call is also recorded there as RX. Ignored RIDs apply to both.
 
 TAR only records when both of these are true:
 
@@ -121,7 +124,7 @@ Double-click a call in **Event History** to play that call's recording without o
 
 - TAR must have captured the call while recording was enabled for that talkgroup.
 - Playback is available after the call ends and its recording is saved.
-- Console transmit calls in Event History can also be played when TAR recorded them.
+- Console transmit calls and patched calls in Event History can also be played when TAR recorded them.
 - Use **Stop Playback** to stop. Playing another call in the same history window replaces the current playback, and closing the window stops it.
 - Calls without saved audio, ignored RIDs, and recordings removed by retention or deletion cannot be played. The history window shows a status message when audio is unavailable.
 - Playback uses local system audio output, like the viewer.

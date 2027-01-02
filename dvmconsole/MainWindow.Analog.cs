@@ -72,7 +72,7 @@ namespace dvmconsole
                                 fne.peer.SendMasterTraffic(new Tuple<byte, byte>(Constants.NET_FUNC_PROTOCOL,
                                     Constants.NET_PROTOCOL_SUBFUNC_ANALOG), packet, sequence, stream);
                                 if (sequence != ushort.MaxValue)
-                                    patchCall?.NoteVoiceSent();
+                                    patchCall?.NoteVoiceSent(1);
                             });
                     }
                     if (channel.AnalogTx.StreamId != stream)

@@ -379,7 +379,7 @@ namespace dvmconsole
                 if (!fne.IsStreamRejected(channel.TxStreamId))
                 {
                     peer.SendMasterTraffic(new Tuple<byte, byte>(Constants.NET_FUNC_PROTOCOL, Constants.NET_PROTOCOL_SUBFUNC_P25), payload, channel.pktSeq, channel.TxStreamId);
-                    channel.PatchForward?.NoteVoiceSent();
+                    channel.PatchForward?.NoteVoiceSent(9);
                 }
             }
 
@@ -407,7 +407,10 @@ namespace dvmconsole
                 fne.CreateP25LDU2Message(channel.netLDU2, ref payload, cryptoParams);
 
                 if (!fne.IsStreamRejected(channel.TxStreamId))
+                {
                     peer.SendMasterTraffic(new Tuple<byte, byte>(Constants.NET_FUNC_PROTOCOL, Constants.NET_PROTOCOL_SUBFUNC_P25), payload, channel.pktSeq, channel.TxStreamId);
+                    channel.PatchForward?.NoteVoiceSent(9);
+                }
             }
 
             channel.p25SeqNo++;

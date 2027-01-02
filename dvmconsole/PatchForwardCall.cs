@@ -11,6 +11,7 @@
 *
 */
 
+using System.IO;
 using System.Threading;
 
 namespace dvmconsole
@@ -22,7 +23,7 @@ namespace dvmconsole
     internal sealed class PatchForwardCall
     {
         private readonly Action firstVoiceSent;
-        private int isVoiceSent;
+        private int framesSent;
 
         /// <param name="firstVoiceSent">Called once, on the thread that sent the first voice packet.</param>
         public PatchForwardCall(Action firstVoiceSent) => this.firstVoiceSent = firstVoiceSent;
@@ -48,6 +49,28 @@ namespace dvmconsole
         /// </summary>
         public bool IsEnded { get; set; }
 
+        /// <summary>
+        /// The call's audio until its first voice is out and its recording starts; null when it isn't recorded, and after that.
+        /// A call that never goes out takes it along.
+        /// </summary>
+        public MemoryStream UnsentAudio { get; set; }
+        public DateTime AudioStartUtc { get; set; }
+
+        /// <summary>
+        /// Ends the call's recording, once the given task has sent what was queued; null while there is none.
+        /// </summary>
+        public Action<Task> StopRecording { get; set; }
+
+        /// <summary>
+        /// Done when the last of the call has been sent, after <see cref="IsEnded"/>.
+        /// </summary>
+        public Task AllSent { get; set; } = Task.CompletedTask;
+
+        /// <summary>
+        /// The 20 ms audio frames that have gone out, which a refusal or a forced stop leaves short of those received.
+        /// </summary>
+        public int FramesSent => Volatile.Read(ref framesSent);
+
         public void SetSource(uint sourceId, bool isCallerId)
         {
             SourceId = sourceId;
@@ -55,9 +78,10 @@ namespace dvmconsole
             HasSource = true;
         }
 
-        public void NoteVoiceSent()
+        /// <param name="frames">How many 20 ms frames the voice packet carried.</param>
+        public void NoteVoiceSent(int frames)
         {
-            if (Interlocked.Exchange(ref isVoiceSent, 1) == 0)
+            if (Interlocked.Add(ref framesSent, frames) == frames)
                 firstVoiceSent();
         }
     }

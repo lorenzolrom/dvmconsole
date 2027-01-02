@@ -56,6 +56,8 @@ namespace dvmconsole
             public MemoryStream PcmBuffer { get; } = new MemoryStream();
             public object SyncRoot { get; } = new object();
             public bool AcceptingAudio { get; set; } = true;
+            /// <summary>Of a patched call, how many 20 ms frames were sent: the rest of the audio isn't saved.</summary>
+            public Func<int> SentFrames { get; init; }
         }
 
         private sealed class TarRecordingIndex
@@ -197,25 +199,7 @@ namespace dvmconsole
                 if (activeSessions.TryGetValue(sessionKey, out TarActiveSession existingSession))
                     return existingSession.Completion.Task;
 
-                uint? consoleId = TryParseUInt(channel.GetSourceRid(system));
-                TarRecordingMetadata metadata = new TarRecordingMetadata
-                {
-                    Direction = TarRecordingDirection.TX,
-                    RecordingSourceType = TarRecordingSourceType.ConsoleTx,
-                    Protocol = (channel.Mode ?? string.Empty).ToUpperInvariant(),
-                    UtcStartTime = NormalizeUtc(startTimeUtc),
-                    SystemName = system.Name ?? string.Empty,
-                    ChannelName = channel.Name ?? string.Empty,
-                    TalkgroupId = TryParseUInt(channel.Tgid),
-                    TalkgroupName = channel.Name ?? string.Empty,
-                    SubscriberId = consoleId,
-                    SubscriberAlias = ResolveConsoleDisplayName(system),
-                    ConsoleId = consoleId,
-                    ConsoleName = ResolveConsoleDisplayName(system),
-                    StreamId = streamId,
-                    RetentionDaysAtRecordTime = config.RetentionDays > 0 ? config.RetentionDays : null,
-                    CodeplugId = settingsManager.CodeplugSetup?.InstanceId
-                };
+                TarRecordingMetadata metadata = CreateTxMetadata(system, channel, streamId, config, startTimeUtc);
 
                 UpdateEncryptionMetadata(metadata, isEncrypted, encryptionAlgorithm, encryptionKeyId);
 
@@ -257,6 +241,99 @@ namespace dvmconsole
 
             UpdateEncryptionMetadata(session.Metadata, isEncrypted, encryptionAlgorithm, encryptionKeyId);
             FinalizeSessionAsync(session, endTimeUtc);
+        }
+
+        /// <summary>
+        /// Builds the metadata of a transmission from this console, with the console as its source.
+        /// </summary>
+        private TarRecordingMetadata CreateTxMetadata(Codeplug.System system, Codeplug.Channel channel, uint streamId,
+            TarChannelConfig config, DateTime startTimeUtc)
+        {
+            uint? consoleId = TryParseUInt(channel.GetSourceRid(system));
+            return new TarRecordingMetadata
+            {
+                Direction = TarRecordingDirection.TX,
+                RecordingSourceType = TarRecordingSourceType.ConsoleTx,
+                Protocol = (channel.Mode ?? string.Empty).ToUpperInvariant(),
+                UtcStartTime = NormalizeUtc(startTimeUtc),
+                SystemName = system.Name ?? string.Empty,
+                ChannelName = channel.Name ?? string.Empty,
+                TalkgroupId = TryParseUInt(channel.Tgid),
+                TalkgroupName = channel.Name ?? string.Empty,
+                SubscriberId = consoleId,
+                SubscriberAlias = ResolveConsoleDisplayName(system),
+                ConsoleId = consoleId,
+                ConsoleName = ResolveConsoleDisplayName(system),
+                StreamId = streamId,
+                RetentionDaysAtRecordTime = config.RetentionDays > 0 ? config.RetentionDays : null,
+                CodeplugId = settingsManager.CodeplugSetup?.InstanceId
+            };
+        }
+
+        /// <summary>
+        /// Starts recording a call that a patch sends, once its first voice is out. Kept apart from the operator's own
+        /// transmissions, so that ending one of those never ends it or renames its caller. Called on the UI thread: the
+        /// recordings folder is only checked when the recording is saved, in the background.
+        /// </summary>
+        /// <param name="sourceId">The radio ID the call goes out with.</param>
+        /// <param name="sourceAlias">The name of that radio, or of the console when it is the console's own ID.</param>
+        /// <param name="audio">The audio so far.</param>
+        /// <param name="sentFrames">How many 20 ms frames have been sent, asked when the recording is saved.</param>
+        /// <returns>The recording, or null when this call isn't recorded; its result is null if no audio is saved.</returns>
+        public Task<TarRecordingMetadata> StartPatchRecording(
+            Codeplug.System system,
+            Codeplug.Channel channel,
+            uint streamId,
+            uint sourceId,
+            string sourceAlias,
+            bool isEncrypted,
+            string encryptionAlgorithm,
+            ushort? encryptionKeyId,
+            DateTime startTimeUtc,
+            byte[] audio,
+            Func<int> sentFrames)
+        {
+            if (system == null || channel == null || streamId == 0)
+                return null;
+
+            TarChannelConfig config = GetChannelConfig(system, channel);
+            if (!config.Enabled || config.IgnoredSubscriberIds.Contains(sourceId))
+                return null;
+
+            string sessionKey = BuildPatchSessionKey(system.Name, channel.Tgid, streamId);
+            TarActiveSession session;
+            lock (syncRoot)
+            {
+                if (stopping || activeSessions.ContainsKey(sessionKey))
+                    return null;
+
+                TarRecordingMetadata metadata = CreateTxMetadata(system, channel, streamId, config, startTimeUtc);
+                metadata.SubscriberId = sourceId == 0 ? null : sourceId;
+                metadata.SubscriberAlias = sourceAlias?.Trim() ?? string.Empty;
+                UpdateEncryptionMetadata(metadata, isEncrypted, encryptionAlgorithm, encryptionKeyId);
+                session = activeSessions[sessionKey] = new TarActiveSession
+                {
+                    SessionKey = sessionKey,
+                    ChannelName = channel.Name ?? string.Empty,
+                    Metadata = metadata,
+                    SentFrames = sentFrames
+                };
+            }
+
+            AppendAudio(sessionKey, audio);
+            return session.Completion.Task;
+        }
+
+        public void AppendPatchAudio(string systemName, string talkgroupId, uint streamId, byte[] pcmData)
+        {
+            AppendAudio(BuildPatchSessionKey(systemName, talkgroupId, streamId), pcmData);
+        }
+
+        public void StopPatchRecording(string systemName, string talkgroupId, uint streamId, DateTime endTimeUtc)
+        {
+            TarActiveSession session = RemoveSession(BuildPatchSessionKey(systemName, talkgroupId, streamId));
+            if (session != null)
+                FinalizeSessionAsync(session, endTimeUtc);
         }
 
         /// <summary>
@@ -653,6 +730,8 @@ namespace dvmconsole
                 byte[] pcmBytes;
                 lock (session.SyncRoot)
                     pcmBytes = session.PcmBuffer.ToArray();
+                if (session.SentFrames != null)
+                    Array.Resize(ref pcmBytes, (int)Math.Min(pcmBytes.Length, session.SentFrames() * 320L));
 
                 if (pcmBytes.Length == 0)
                 {
@@ -1001,6 +1080,11 @@ namespace dvmconsole
         private static string BuildTxSessionKey(string systemName, string talkgroupId, uint streamId)
         {
             return $"TX|{systemName?.Trim()}|{talkgroupId?.Trim()}|{streamId}";
+        }
+
+        private static string BuildPatchSessionKey(string systemName, string talkgroupId, uint streamId)
+        {
+            return $"PATCH|{systemName?.Trim()}|{talkgroupId?.Trim()}|{streamId}";
         }
 
         private static string ResolveConsoleDisplayName(Codeplug.System system)

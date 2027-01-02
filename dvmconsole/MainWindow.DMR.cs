@@ -88,7 +88,8 @@ namespace dvmconsole
                             Slot = checked((byte)config.Slot), TxStreamID = stream
                         };
                         PatchForwardCall patchCall = channel.PatchForward;
-                        channel.DmrTx = new DmrTxCall(fne, call,
+                        DmrTxCall sender = null;
+                        channel.DmrTx = sender = new DmrTxCall(fne, call,
                             samples => EncodeDmrCodeword(channel, samples),
                             (packet, sequence) =>
                             {
@@ -98,8 +99,8 @@ namespace dvmconsole
                                     return;
                                 fne.SendDMRFrame(call, packet, sequence);
                                 // The first packet is the header, and the last the release.
-                                if (sequence is not (0 or ushort.MaxValue))
-                                    patchCall?.NoteVoiceSent();
+                                if (sequence is not (0 or ushort.MaxValue) && sender?.IsFilling != true)
+                                    patchCall?.NoteVoiceSent(3);
                             });
                     }
                     short[] samples = new short[160];

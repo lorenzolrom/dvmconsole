@@ -265,6 +265,52 @@ namespace dvmconsole
             tarManager.StopTxRecording(system, channel, channelBox.TxStreamId, isEncrypted, algorithm, keyId, DateTime.UtcNow);
         }
 
+        /// <summary>
+        /// Keeps one frame that a patch sends, for the recording of the channel it goes out on. UI thread.
+        /// </summary>
+        private void AppendTarPatchAudio(PatchForwardCall call, string systemName, string talkgroupId, uint streamId, byte[] pcmData)
+        {
+            if (call.StopRecording != null)
+            {
+                tarManager.AppendPatchAudio(systemName, talkgroupId, streamId, pcmData);
+                return;
+            }
+            if (call.UnsentAudio == null)
+                return;
+
+            if (call.UnsentAudio.Length == 0)
+                call.AudioStartUtc = DateTime.UtcNow;
+            call.UnsentAudio.Write(pcmData, 0, pcmData.Length);
+        }
+
+        /// <summary>
+        /// Starts a patched call's recording now that it is really going out, with the audio so far. UI thread.
+        /// </summary>
+        private Task<TarRecordingMetadata> BeginTarPatchRecording(PatchForwardCall call, Codeplug.System system, Codeplug.Channel channel,
+            uint streamId, string sourceAlias, ushort? encryptionKeyId)
+        {
+            if (call.UnsentAudio == null)
+                return null;
+
+            byte[] audio = call.UnsentAudio.ToArray();
+            call.UnsentAudio = null;
+            Task<TarRecordingMetadata> recording = tarManager.StartPatchRecording(system, channel, streamId, call.SourceId, sourceAlias,
+                encryptionKeyId != null, DescribeTxEncryptionAlgorithm(channel), encryptionKeyId, call.AudioStartUtc, audio, () => call.FramesSent);
+            if (recording != null)
+                call.StopRecording = allSent => _ = StopTarPatchRecordingAsync(system.Name, channel.Tgid, streamId, allSent);
+            return recording;
+        }
+
+        /// <summary>
+        /// Saves a patched call's recording once its queued voice is out, as only what was sent is kept.
+        /// </summary>
+        private async Task StopTarPatchRecordingAsync(string systemName, string talkgroupId, uint streamId, Task allSent)
+        {
+            DateTime endTimeUtc = DateTime.UtcNow;
+            await allSent.ConfigureAwait(false);
+            tarManager.StopPatchRecording(systemName, talkgroupId, streamId, endTimeUtc);
+        }
+
         private void AddConsoleTxHistoryEntry(ChannelBox channelBox, Codeplug.System system, Codeplug.Channel channel, uint streamId, Task<TarRecordingMetadata> recording)
         {
             if (callHistoryWindow == null || !TryResolveConsoleTxHistoryIds(system, channel, out int sourceId, out int destinationId))

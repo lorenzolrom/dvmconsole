@@ -2327,7 +2327,8 @@ namespace dvmconsole
         {
             StopOperatorPtt(e);
             e.PatchForwardStreamId = 0;
-            if (e.PatchForward != null)
+            PatchForwardCall patchCall = e.PatchForward;
+            if (patchCall != null)
             {
                 e.PatchForward.IsEnded = true;
                 callHistoryWindow?.TransmissionEnded(e.PatchForward.History);
@@ -2361,6 +2362,11 @@ namespace dvmconsole
                 EndNxdnTransmission(e);
                 e.TxStreamId = 0;
                 e.NxdnFailedStreamId = 0;
+            }
+            if (patchCall != null)
+            {
+                patchCall.AllSent = Task.WhenAll(e.AnalogEndTask, e.DmrEndTask, e.NxdnEndTask);
+                patchCall.StopRecording?.Invoke(patchCall.AllSent);
             }
         }
 
@@ -7750,6 +7756,8 @@ namespace dvmconsole
                 PatchForwardCall call = null;
                 call = new PatchForwardCall(() => Dispatcher.BeginInvoke(new Action(() =>
                     ShowPatchedCall(call, channelBox, cpgChannel, system, groupName, inboundKey, streamId, encryptionKeyId))));
+                if (tarManager.GetChannelConfig(system, cpgChannel).Enabled)
+                    call.UnsentAudio = new MemoryStream();
                 channelBox.PatchForward = call;
                 return streamId;
             }
@@ -7786,11 +7794,15 @@ namespace dvmconsole
             bool own = !call.IsCallerId || IsConsoleSourceRid(callerSystem, sourceId);
             string alias = own ? ResolveConsoleHistoryDisplayName(system) : TryResolveSubscriberAlias(callerSystem, (int)sourceId);
 
+            Task<TarRecordingMetadata> recording = BeginTarPatchRecording(call, system, config, streamId, alias, encryptionKeyId);
             call.History = callHistoryWindow?.AddConsoleTransmission(config.Name, (int)sourceId, int.Parse(config.Tgid), alias,
-                DateTime.Now.ToString(CallHistoryWindow.TIMESTAMP_FORMAT), streamId,
+                DateTime.Now.ToString(CallHistoryWindow.TIMESTAMP_FORMAT), streamId, recording,
                 encryptionKeyId: encryptionKeyId, patchName: groupName);
             if (call.IsEnded)
+            {
                 callHistoryWindow?.TransmissionEnded(call.History);
+                call.StopRecording?.Invoke(call.AllSent);
+            }
             if (own || sourceId == 0)
                 return;
 
@@ -7870,6 +7882,8 @@ namespace dvmconsole
             PatchForwardCall call = channelBox.PatchForward;
             if (call != null && (!call.HasSource || cpgChannel.GetChannelMode() == Codeplug.ChannelMode.P25))
                 call.SetSource(sourceId, isCallerId);
+            if (call != null)
+                AppendTarPatchAudio(call, system.Name, cpgChannel.Tgid, streamId, pcm);
 
             if (cpgChannel.GetChannelMode() == Codeplug.ChannelMode.P25)
                 P25EncodeAudioFrame(pcm, fne, channelBox, cpgChannel, system, sourceId);

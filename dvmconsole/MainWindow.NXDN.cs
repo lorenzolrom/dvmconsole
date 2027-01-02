@@ -187,7 +187,7 @@ namespace dvmconsole
                                     fne.SendNXDNFrame(call, packet, sequence);
                                     // The first packet is the header, and the last the release.
                                     if (sequence is not (0 or ushort.MaxValue))
-                                        patchCall?.NoteVoiceSent();
+                                        patchCall?.NoteVoiceSent(4);
                                 });
                         }
                         catch { call.Dispose(); throw; }
