@@ -59,10 +59,6 @@ namespace dvmconsole.Controls
         private const double DEFAULT_VOLUME = 1.0;
         private const double VOLUME_MARKER_TRACK_PADDING = 4.0;
         private const double VOLUME_METER_VISIBLE_THRESHOLD = 0.01;
-        private static readonly Brush KEY_LOADED_BRUSH = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#5CF08A"));
-        private static readonly Brush KEY_MISSING_BRUSH = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FF5A5A"));
-        private static readonly Brush KEY_IDLE_BRUSH = Brushes.White;
-        private static readonly Brush SMALL_ENCRYPTED_ID_BRUSH = new SolidColorBrush(Color.FromArgb(0xCC, 0x00, 0x00, 0x00));
 
         public readonly static Border BORDER_DEFAULT;
         public readonly static Border BORDER_GREEN;
@@ -99,7 +95,7 @@ namespace dvmconsole.Controls
         private Visibility speakerIndicatorVisibility = Visibility.Collapsed;
         private Visibility lockIndicatorVisibility = Visibility.Collapsed;
         private Visibility lockIndicatorStrokeVisibility = Visibility.Collapsed;
-        private Brush lockIndicatorBrush = Brushes.Yellow;
+        private Brush lockIndicatorBrush = CardColors.Lock;
         private string lockIndicatorToolTip = string.Empty;
         private bool isRxOnly;
         private bool isEncryptionSelectable;
@@ -122,7 +118,7 @@ namespace dvmconsole.Controls
         private Visibility selectableEncryptionStrokeVisibility = Visibility.Collapsed;
         private Visibility keyIndicatorVisibility = Visibility.Collapsed;
         private string keyIndicatorToolTip = string.Empty;
-        private Brush keyIndicatorBrush = KEY_IDLE_BRUSH;
+        private Brush keyIndicatorBrush = CardColors.KeyIdle;
         private Visibility fneConnectionWarningVisibility = Visibility.Collapsed;
         private string fneConnectionWarningToolTip = "FNE disconnected";
 
@@ -1660,7 +1656,7 @@ namespace dvmconsole.Controls
             bool loaded = HasLoadedTransmitKey();
             string key = $"{ConfiguredChannel.Algo?.Trim().ToUpperInvariant()} key {ConfiguredChannel.GetKeyId():X}";
             KeyIndicatorVisibility = Visibility.Visible;
-            KeyIndicatorBrush = !IsTxEncrypted ? KEY_IDLE_BRUSH : loaded ? KEY_LOADED_BRUSH : KEY_MISSING_BRUSH;
+            KeyIndicatorBrush = !IsTxEncrypted ? CardColors.KeyIdle : loaded ? CardColors.KeyLoaded : CardColors.KeyMissing;
             KeyIndicatorOpacity = IsTxEncrypted ? 1.0 : 0.4;
             KeyIndicatorToolTip = !loaded ? $"{key} missing" : IsTxEncrypted ? $"{key} loaded" : $"{key}: receive only";
         }
@@ -1688,7 +1684,7 @@ namespace dvmconsole.Controls
             SpeakerIndicatorVisibility = HasReceiveBackground && !muted ? Visibility.Visible : Visibility.Collapsed;
             LockIndicatorVisibility = locked ? Visibility.Visible : Visibility.Collapsed;
             LockIndicatorStrokeVisibility = muted ? Visibility.Visible : Visibility.Collapsed;
-            LockIndicatorBrush = muted ? Brushes.White : Brushes.Yellow;
+            LockIndicatorBrush = muted ? CardColors.LockMuted : CardColors.Lock;
             LockIndicatorToolTip = "Encrypted call" + (string.IsNullOrWhiteSpace(algorithm) ? string.Empty : $" ({algorithm})") +
                 (muted ? " \u2014 no key, muted" : string.Empty);
         }
@@ -1713,7 +1709,7 @@ namespace dvmconsole.Controls
 
             bool small = CardSize == ResourceCardSize.Small;
             string last = LastSrcId ?? string.Empty;
-            LastSrcIdTextBlock.Foreground = small && IsReceivingEncrypted ? SMALL_ENCRYPTED_ID_BRUSH : Brushes.Gold;
+            LastSrcIdTextBlock.Foreground = small && talkgroupInactive ? CardColors.InactiveText : CardColors.IdText;
             ChannelTextBlock.Text = small ? ChannelName : $"{ChannelName} ({ChannelMode})";
             CardToolTip = small ? $"{ChannelName} ({ChannelMode}) \u00B7 {SystemName}\n{last}" : ChannelName;
             // The icons follow the name, or on small cards sit at the end of the line, before the patch icon.
@@ -1741,8 +1737,6 @@ namespace dvmconsole.Controls
                 }
             }
             LastSrcIdTextBlock.Text = talkgroupInactive ? "TG inactive" : last;
-            if (talkgroupInactive && !IsReceivingEncrypted)
-                LastSrcIdTextBlock.Foreground = Brushes.Orange;
             LayoutSmallTags();
         }
 

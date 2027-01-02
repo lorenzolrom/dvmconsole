@@ -59,15 +59,15 @@
                     </Viewbox>
                     <!-- A call is coming in and can be heard. -->
                     <materialDesign:PackIcon x:Name="SpeakerIndicator" Kind="VolumeHigh" DockPanel.Dock="Right" Width="15" Height="15" Margin="4,0,0,0"
-                                             Foreground="White" VerticalAlignment="Center" ToolTip="Receiving a call"
+                                             Foreground="{x:Static local:CardColors.Speaker}" VerticalAlignment="Center" ToolTip="Receiving a call"
                                              Visibility="{Binding SpeakerIndicatorVisibility}" />
-                    <TextBlock x:Name="ChannelTextBlock" FontWeight="Bold" Foreground="White" FontSize="12" TextTrimming="CharacterEllipsis"
+                    <TextBlock x:Name="ChannelTextBlock" FontWeight="Bold" Foreground="{x:Static local:CardColors.NameText}" FontSize="12" TextTrimming="CharacterEllipsis"
                                ToolTip="{Binding CardToolTip}" />
                 </DockPanel>
                 <DockPanel x:Name="IdLine">
                     <!-- Tags share the ID line on small cards and the system line on the others. -->
                     <StackPanel x:Name="SmallTagPanel" DockPanel.Dock="Right" Orientation="Horizontal" Margin="4,0,0,0" Visibility="Collapsed">
-                        <TextBlock x:Name="SmallTarTextBlock" Text="TAR" FontSize="9" FontWeight="SemiBold" Foreground="#D7B2FF" Margin="4,0,0,0"
+                        <TextBlock x:Name="SmallTarTextBlock" Text="TAR" FontSize="9" FontWeight="SemiBold" Foreground="{x:Static local:CardColors.TarTag}" Margin="4,0,0,0"
                                    VerticalAlignment="Center" ToolTip="{Binding TarIndicatorToolTip}" />
                         <Button x:Name="SmallEncryptionButton" Click="SelectableEncryptionButton_Click" Margin="4,0,0,0" Focusable="False" Cursor="Hand"
                                 VerticalAlignment="Center" Visibility="{Binding SelectableEncryptionVisibility}" ToolTip="{Binding SelectableEncryptionToolTip}"
@@ -101,31 +101,31 @@
                                 </ControlTemplate>
                             </Button.Template>
                         </Button>
-                        <TextBlock Text="FNE" FontSize="9" FontWeight="SemiBold" Foreground="#FFFF5A5A" Margin="4,0,0,0" VerticalAlignment="Center"
+                        <TextBlock Text="FNE" FontSize="9" FontWeight="SemiBold" Foreground="{x:Static local:CardColors.FneTag}" Margin="4,0,0,0" VerticalAlignment="Center"
                                    Visibility="{Binding FneConnectionWarningVisibility}" ToolTip="{Binding FneConnectionWarningToolTip}" />
-                        <TextBlock x:Name="SmallModeTextBlock" Text="{Binding ChannelMode}" FontSize="9" FontWeight="SemiBold" Foreground="#D9FFFFFF"
+                        <TextBlock x:Name="SmallModeTextBlock" Text="{Binding ChannelMode}" FontSize="9" FontWeight="SemiBold" Foreground="{x:Static local:CardColors.ModeTag}"
                                    Margin="4,0,0,0" VerticalAlignment="Center" />
                     </StackPanel>
                     <Grid x:Name="LastSrcIdPanel">
-                        <TextBlock x:Name="LastSrcIdTextBlock" Foreground="Gold" FontSize="10" TextTrimming="CharacterEllipsis"
+                        <TextBlock x:Name="LastSrcIdTextBlock" Foreground="{x:Static local:CardColors.IdText}" FontSize="10" TextTrimming="CharacterEllipsis"
                                    VerticalAlignment="Center" ToolTip="{Binding CardToolTip}" />
                         <!-- An emergency takes the whole line on small cards. -->
                         <Viewbox x:Name="SmallEmergencyBox" StretchDirection="DownOnly" HorizontalAlignment="Left" Visibility="Collapsed">
-                            <TextBlock x:Name="SmallEmergencyTextBlock" FontSize="10" FontWeight="Heavy" Foreground="White" />
+                            <TextBlock x:Name="SmallEmergencyTextBlock" FontSize="10" FontWeight="Heavy" Foreground="{x:Static local:CardColors.EmergencyText}" />
                         </Viewbox>
                     </Grid>
                 </DockPanel>
                 <DockPanel x:Name="SystemLine" HorizontalAlignment="Left">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <TextBlock x:Name="TarTextBlock" Text="TAR" FontSize="10" FontWeight="SemiBold" Foreground="#D7B2FF" Margin="6,0,0,0"
+                        <TextBlock x:Name="TarTextBlock" Text="TAR" FontSize="10" FontWeight="SemiBold" Foreground="{x:Static local:CardColors.TarTag}" Margin="6,0,0,0"
                                    Visibility="{Binding TarIndicatorVisibility}" ToolTip="{Binding TarIndicatorToolTip}" />
-                        <TextBlock x:Name="FneConnectionWarningTextBlock" Text="FNE" FontSize="10" FontWeight="SemiBold" Foreground="#FFFF5A5A" Margin="6,0,0,0"
+                        <TextBlock x:Name="FneConnectionWarningTextBlock" Text="FNE" FontSize="10" FontWeight="SemiBold" Foreground="{x:Static local:CardColors.FneTag}" Margin="6,0,0,0"
                                    Visibility="{Binding FneConnectionWarningVisibility}" ToolTip="{Binding FneConnectionWarningToolTip}" />
                     </StackPanel>
-                    <TextBlock x:Name="SystemTextBlock" FontStyle="Italic" Foreground="Gold" FontSize="10" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="SystemTextBlock" FontStyle="Italic" Foreground="{x:Static local:CardColors.IdText}" FontSize="10" TextTrimming="CharacterEllipsis"/>
                 </DockPanel>
-                <TextBlock x:Name="EmergencyTextBlock" FontSize="10" FontWeight="Bold" Foreground="White" Visibility="Collapsed" />
-                <TextBlock x:Name="InactiveTextBlock" Text="TG not active on FNE" FontSize="10" FontWeight="SemiBold" Foreground="Orange" Visibility="Collapsed"
+                <TextBlock x:Name="EmergencyTextBlock" FontSize="10" FontWeight="Bold" Foreground="{x:Static local:CardColors.EmergencyText}" Visibility="Collapsed" />
+                <TextBlock x:Name="InactiveTextBlock" Text="TG not active on FNE" FontSize="10" FontWeight="SemiBold" Foreground="{x:Static local:CardColors.InactiveText}" Visibility="Collapsed"
                            ToolTip="Transmit disabled" />
             </StackPanel>
 
