@@ -291,7 +291,7 @@
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type local:NoteRow}">
-            <TextBlock Text="{Binding Text}" FontSize="12.5" Opacity="0.7" TextWrapping="Wrap" Margin="0,4" />
+            <TextBlock Text="{Binding Text}" Style="{StaticResource WindowNote}" Margin="0,4" />
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type local:DividerRow}">
@@ -416,7 +416,7 @@
                         <Border x:Name="Plate" Background="Transparent" CornerRadius="3" Padding="6,3">
                             <DockPanel>
                                 <materialDesign:PackIcon x:Name="Icon" Kind="Alert" Width="14" Height="14" Margin="0,1,7,0" VerticalAlignment="Top" Foreground="{DynamicResource ConsoleIconAmber}" />
-                                <TextBlock x:Name="Message" Text="{Binding Message}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource ConsoleIconAmber}" />
+                                <TextBlock x:Name="Message" Text="{Binding Message}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource ConsoleIconAmber}" />
                             </DockPanel>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -488,7 +488,7 @@
                 </ScrollViewer>
                 <DockPanel Margin="14,9">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <TextBlock x:Name="ReconnectNote" Text="Saving reconnects to the FNE systems." FontSize="12.5" Opacity="0.7" VerticalAlignment="Center" Margin="0,0,14,0" />
+                        <TextBlock x:Name="ReconnectNote" Text="Saving reconnects to the FNE systems." Style="{StaticResource WindowNote}" VerticalAlignment="Center" Margin="0,0,14,0" />
                         <TextBlock x:Name="SavedText" Text="Saved" Foreground="{DynamicResource ConsoleIconGreen}" VerticalAlignment="Center" Margin="0,0,14,0" Visibility="Collapsed"
                                    AutomationProperties.LiveSetting="Polite" />
                         <Button x:Name="RevertButton" Content="Revert" Click="Revert_Click" Height="34" Margin="0,0,10,0"
@@ -571,7 +571,7 @@
                     </DockPanel>
                     <Border DockPanel.Dock="Right" Width="316" BorderBrush="{DynamicResource MaterialDesignDivider}" BorderThickness="1,1,0,0">
                         <Grid>
-                            <TextBlock x:Name="NoCardsText" Opacity="0.7" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="24" />
+                            <TextBlock x:Name="NoCardsText" Style="{StaticResource WindowNote}" TextAlignment="Center" VerticalAlignment="Center" Margin="24" />
                             <ScrollViewer x:Name="CardScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
                                 <ItemsControl x:Name="CardRows" Grid.IsSharedSizeScope="True" Margin="14,10" ItemContainerStyle="{StaticResource RowHolder}" Focusable="False" />
                             </ScrollViewer>

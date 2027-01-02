@@ -103,7 +103,7 @@ namespace dvmconsole.Controls
             InitializeComponent();
             AlertFileName = page.DisplayName;
             Card.Background = Brushes.Goldenrod;
-            CardContent.ToolTip = $"Send {page.Kind}: {page.DisplayName}\n{page.Target}\nRight-click to edit or remove.";
+            CardContent.ToolTip = $"Send {page.Kind}: {page.DisplayName}\n{page.Target}\nRight-click: edit, remove";
             PageType.Text = page.Kind;
             PageType.Visibility = Visibility.Visible;
             if (page.Kind == ToneboardPage.Radio)

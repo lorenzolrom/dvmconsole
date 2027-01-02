@@ -117,7 +117,7 @@ Fields:
 - `identity`: peer identity shown to the FNE.
 - `address`: FNE hostname or IP address.
 - `port`: FNE port.
-- `peerId`: peer ID used for the console connection.
+- `peerId`: peer ID used for the console connection. Each console needs its own.
 - `rid`: radio ID used when the console transmits.
 - `nxdnRid`: optional NXDN-specific radio ID (1-65535). NXDN uses `rid` if this is omitted; IDs are never truncated.
 - `password`: FNE password.

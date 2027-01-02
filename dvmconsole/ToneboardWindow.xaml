@@ -13,16 +13,15 @@
             <Button x:Name="ManageButton" DockPanel.Dock="Right" Content="Manage Tones" Margin="8,0,0,0"
                     Style="{StaticResource MaterialDesignOutlinedButton}" />
             <Button x:Name="AddPageButton" DockPanel.Dock="Right" Content="Add Page" Margin="12,0,0,0"
-                    ToolTip="Save a QCII, DTMF or RID page for this codeplug" />
+                    ToolTip="QCII, DTMF or RID page" />
             <TextBox x:Name="Filter" VerticalAlignment="Center" TextChanged="Filter_Changed"
                      materialDesign:HintAssist.Hint="Filter tones and pages" materialDesign:TextFieldAssist.HasClearButton="True" />
         </DockPanel>
         <controls:WindowButtons DockPanel.Dock="Bottom" Margin="3,10,3,0" />
         <Grid>
             <TabControl x:Name="BoardTabs" />
-            <TextBlock x:Name="EmptyMessage" MaxWidth="285" TextWrapping="Wrap" TextAlignment="Center"
-                       VerticalAlignment="Center" HorizontalAlignment="Center" Opacity="0.85"
-                       Text="Choose Add Page to save a page, or Manage Tones to assign tones to a tab." />
+            <TextBlock x:Name="EmptyMessage" Text="No tones on the Toneboard" Style="{StaticResource WindowNote}"
+                       VerticalAlignment="Center" HorizontalAlignment="Center" />
         </Grid>
     </DockPanel>
 </Window>

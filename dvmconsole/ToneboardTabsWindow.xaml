@@ -10,8 +10,7 @@
         FontFamily="{DynamicResource MaterialDesignFont}" TextElement.Foreground="{DynamicResource MaterialDesignBody}"
         Icon="/dvmconsole;component/Assets/AppIcon.ico">
     <DockPanel Margin="16">
-        <TextBlock DockPanel.Dock="Top" Text="A tab appears on the Toneboard once a tone is on it; a tab with no tones is not saved."
-                   TextWrapping="Wrap" Opacity="0.8" Margin="0,0,0,10" />
+        <TextBlock DockPanel.Dock="Top" Text="Tabs with no tones are not saved" Style="{StaticResource WindowNote}" Margin="0,0,0,10" />
         <controls:WindowButtons x:Name="Buttons" DockPanel.Dock="Bottom" Margin="0,14,0,0" />
         <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
             <Button x:Name="DeleteButton" DockPanel.Dock="Right" Content="Delete Tab" Height="32" Padding="14,0" Margin="8,0,0,0" Click="Delete_Click"

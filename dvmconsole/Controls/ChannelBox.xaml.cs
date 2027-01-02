@@ -124,7 +124,7 @@ namespace dvmconsole.Controls
         private string keyIndicatorToolTip = string.Empty;
         private Brush keyIndicatorBrush = KEY_IDLE_BRUSH;
         private Visibility fneConnectionWarningVisibility = Visibility.Collapsed;
-        private string fneConnectionWarningToolTip = "FNE system disconnected. Transmit disabled.";
+        private string fneConnectionWarningToolTip = "FNE disconnected";
 
         public FlashingBackgroundManager flashingBackgroundManager;
 
@@ -1620,14 +1620,8 @@ namespace dvmconsole.Controls
                 SelectableEncryptionVisibility = IsEncryptionSelectable ? Visibility.Visible : Visibility.Collapsed;
                 SelectableEncryptionStrokeVisibility = IsTxEncrypted ? Visibility.Visible : Visibility.Collapsed;
                 SelectableEncryptionBackground = IsTxEncrypted ? ORANGE_GRADIENT : GRAY_GRADIENT;
-                bool analog = string.Equals(ChannelMode, "ANALOG", StringComparison.OrdinalIgnoreCase);
-                SelectableEncryptionToolTip = analog
-                    ? IsTxEncrypted
-                        ? "Analog voice inversion: scrambled TX and descrambled RX. Click for clear mode."
-                        : "Analog voice inversion: clear TX and RX. Click for scrambled mode."
-                    : IsTxEncrypted
-                        ? "Selectable encryption: encrypted TX. Click to transmit clear."
-                        : "Selectable encryption: clear TX. Click to transmit encrypted.";
+                string kind = string.Equals(ChannelMode, "ANALOG", StringComparison.OrdinalIgnoreCase) ? "Voice inversion" : "Encryption";
+                SelectableEncryptionToolTip = $"{kind}: {(IsTxEncrypted ? "On" : "Off")}";
             });
         }
 
@@ -1656,9 +1650,7 @@ namespace dvmconsole.Controls
             KeyIndicatorVisibility = Visibility.Visible;
             KeyIndicatorBrush = !IsTxEncrypted ? KEY_IDLE_BRUSH : loaded ? KEY_LOADED_BRUSH : KEY_MISSING_BRUSH;
             KeyIndicatorOpacity = IsTxEncrypted ? 1.0 : 0.4;
-            KeyIndicatorToolTip = $"{key} is {(loaded ? "loaded" : "not loaded")}." +
-                (!IsTxEncrypted ? " Transmitting clear; the key is only used for encrypted receive." :
-                 loaded ? string.Empty : " Encrypted transmit is blocked until it is.");
+            KeyIndicatorToolTip = !loaded ? $"{key} missing" : IsTxEncrypted ? $"{key} loaded" : $"{key}: receive only";
         }
 
         /// <summary>
@@ -1916,7 +1908,7 @@ namespace dvmconsole.Controls
             }
             if (PttTimedOut)
             {
-                PttButton.ToolTip = "Transmit timed out. Release PTT before rekeying.";
+                PttButton.ToolTip = "PTT timed out";
                 return;
             }
 
@@ -2172,14 +2164,11 @@ namespace dvmconsole.Controls
         /// <summary>
         /// Sets the per-resource FNE connection warning badge.
         /// </summary>
-        public void SetFneConnectionWarning(bool isDisconnected, string toolTip = null)
+        public void SetFneConnectionWarning(bool isDisconnected)
         {
             void Apply()
             {
                 FneConnectionWarningVisibility = isDisconnected ? Visibility.Visible : Visibility.Collapsed;
-                FneConnectionWarningToolTip = string.IsNullOrWhiteSpace(toolTip)
-                    ? "FNE system disconnected. Transmit disabled."
-                    : toolTip;
             }
 
             if (Dispatcher.CheckAccess())

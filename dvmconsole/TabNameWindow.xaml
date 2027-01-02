@@ -12,7 +12,7 @@
     <StackPanel Margin="20">
         <TextBlock Text="Tab name" FontWeight="SemiBold" />
         <TextBox x:Name="NameBox" MaxLength="40" Margin="0,4,0,0" />
-        <TextBlock Text="Using the name of another tab merges the two." Opacity="0.8" TextWrapping="Wrap" Margin="0,8,0,0" />
+        <TextBlock Text="Using the name of another tab merges the two." Style="{StaticResource WindowNote}" Margin="0,8,0,0" />
         <controls:WindowButtons x:Name="Buttons" Margin="0,20,0,0" />
     </StackPanel>
 </Window>

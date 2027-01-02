@@ -16,7 +16,7 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <TextBlock x:Name="SummaryText" Margin="12,8,12,6" FontSize="12" Opacity="0.7" />
+        <TextBlock x:Name="SummaryText" Margin="12,8,12,6" Style="{StaticResource WindowNote}" />
         <ListView Grid.Row="1" x:Name="KeyStatusListView" ItemContainerStyle="{StaticResource ConsoleListRow}">
             <ListView.View>
                 <GridView ColumnHeaderContainerStyle="{StaticResource ConsoleListHeader}">
@@ -59,7 +59,7 @@
                 </GridView>
             </ListView.View>
         </ListView>
-        <TextBlock x:Name="EmptyText" Grid.Row="1" Text="No encrypted channels in this codeplug" Opacity="0.7"
+        <TextBlock x:Name="EmptyText" Grid.Row="1" Text="No encrypted channels in this codeplug" Style="{StaticResource WindowNote}"
                    HorizontalAlignment="Center" VerticalAlignment="Center" />
         <controls:WindowButtons Grid.Row="2" Margin="12,10" />
     </Grid>

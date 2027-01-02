@@ -58,7 +58,7 @@ namespace dvmconsole
         public bool CanRequest => !IsDmr && IsConnected && !IsLocal &&
             mainWindow.GetKeyRequestState(Channel).State is not (KeyRequestState.Queued or KeyRequestState.Requesting);
         public string RequestHint => IsDmr ? "This build cannot encrypt or decrypt DMR." :
-            IsLocal ? "This key comes from the local EKC container, which is used instead of the FNE's." :
+            IsLocal ? "Local EKC key in use" :
             !IsConnected ? $"{SystemName} is not connected." : $"Ask {SystemName} for this key again.";
         public string RequestStatus
         {

@@ -571,7 +571,7 @@ namespace dvmconsole
             if (entry == null || IsFneSystemConnected(normalizedSystemName))
                 return false;
 
-            channel.SetFneConnectionWarning(true, $"{normalizedSystemName} FNE disconnected. Transmit disabled.");
+            channel.SetFneConnectionWarning(true);
             Log.WriteWarning($"{context ?? channel.ChannelName}: FNE system '{normalizedSystemName}' is disconnected; keeping resource selected.");
             return true;
         }
@@ -604,9 +604,7 @@ namespace dvmconsole
 
             string systemName = channel.ResourceSystemName;
             bool disconnected = !IsFneSystemConnected(systemName);
-            channel.SetFneConnectionWarning(
-                disconnected,
-                disconnected ? $"{systemName} FNE disconnected. Transmit disabled." : null);
+            channel.SetFneConnectionWarning(disconnected);
         }
 
         private void CheckFneConnectionHealth(bool force = false)

@@ -70,14 +70,14 @@ namespace dvmconsole
                 Grid.SetColumn(clear, 2); grid.Children.Add(clear);
                 if (slot == 1)
                 {
-                    var target = new TextBlock { Text = "Ctrl + click selection", VerticalAlignment = VerticalAlignment.Center, Opacity = 0.75 };
+                    var target = new TextBlock { Text = "Ctrl + click selection", VerticalAlignment = VerticalAlignment.Center, Style = (Style)FindResource("WindowNote") };
                     Grid.SetColumn(target, 3); grid.Children.Add(target);
                 }
                 else
                 {
                     row.Target = saved?.Copy();
                     row.ResourcePicker = new Button { Style = plain, Foreground = text, HorizontalContentAlignment = HorizontalAlignment.Left,
-                        ToolTip = "Click to edit, then click a resource on the console", IsEnabled = resources.Count > 0 };
+                        IsEnabled = resources.Count > 0 };
                     UpdateResourceButton(row, saved == null ? null : resources.FirstOrDefault(saved.Matches));
                     row.ResourcePicker.Click += (_, _) =>
                     {
@@ -90,8 +90,7 @@ namespace dvmconsole
                 }
                 rows.Add(row); BindingRows.Children.Add(grid);
             }
-            Buttons.Edit(() => new { Rows = rows.Select(row => new { row.Key, row.Target?.TargetKey }), BackgroundKeys.IsChecked }, Save,
-                savedText: "Saved. PTT keys work again when you close this window.");
+            Buttons.Edit(() => new { Rows = rows.Select(row => new { row.Key, row.Target?.TargetKey }), BackgroundKeys.IsChecked }, Save);
         }
 
         private static void UpdateResourceButton(BindingRow row, Codeplug.Channel channel)
@@ -100,7 +99,7 @@ namespace dvmconsole
                 ? $"{channel.Name} ({channel.System} / TG {channel.Tgid} / {channel.GetChannelMode()}{(channel.GetChannelMode() == Codeplug.ChannelMode.DMR ? $" TS{channel.Slot}" : "")})"
                 : row.Target == null ? "Not assigned" : $"Unavailable: {row.Target.SystemName} / TG {row.Target.Tgid} / {row.Target.Mode}";
             row.ResourcePicker.Content = new TextBlock { Text = $"Click to edit: {label}", TextTrimming = TextTrimming.CharacterEllipsis };
-            row.ResourcePicker.ToolTip = $"{label}\nClick to edit, then click a resource on the console";
+            row.ResourcePicker.ToolTip = label;
         }
 
         internal void CompleteResourcePick(Codeplug.Channel channel)

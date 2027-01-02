@@ -22,8 +22,7 @@
         </Grid.RowDefinitions>
 
         <TextBlock Grid.Row="0" x:Name="IntroTextBlock"
-                   Opacity="0.8"
-                   TextWrapping="Wrap" />
+                   Style="{StaticResource WindowNote}" />
 
         <Border Grid.Row="2"
                 Padding="1"

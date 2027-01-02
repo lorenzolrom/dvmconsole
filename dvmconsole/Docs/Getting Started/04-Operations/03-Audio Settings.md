@@ -82,7 +82,7 @@ Web stream output overrides are keyed by stream name. Keep stream names stable i
 
 The **Enable AGC for console microphone audio** checkbox controls console microphone automatic gain behavior.
 
-When enabled, the console applies its microphone AGC path before transmit.
+When enabled, the console raises or lowers the microphone toward a target level before transmit, after gain and EQ. Turn it off to set the gain by hand.
 
 When disabled, only automatic gain control is bypassed. The configured microphone gain and EQ still apply.
 
@@ -90,7 +90,7 @@ This setting is saved.
 
 ## Microphone Gain, EQ, and Presets
 
-Microphone controls include input gain, low/mid/high EQ, and saved processing presets. Processing changes are previewed while this window is open, so they can affect microphone transmissions during the preview. **Save** keeps the settings; closing the window without saving restores the saved processing. **Save Preset** and **Delete** change the list of presets at once, without **Save**. Device routing changes are applied on Save, not during the processing preview.
+Microphone controls include input gain, low/mid/high EQ, and saved processing presets. Processing changes are previewed while this window is open, so they can affect microphone transmissions during the preview. **Save** keeps the settings; closing the window without saving restores the saved processing. **Save Preset** keeps the gain and EQ under the name entered, replacing a preset with the same name. **Save Preset** and **Delete** change the list of presets at once, without **Save**. Device routing changes are applied on Save, not during the processing preview.
 
 Per-resource routing identifies channels by system and talkgroup. Copies of the same resource share a route; identical TGIDs on different systems remain separate. Right-click a routing selector to fill the device choice up or down within the current zone.
 

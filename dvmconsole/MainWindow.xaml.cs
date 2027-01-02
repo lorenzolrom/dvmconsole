@@ -669,12 +669,6 @@ namespace dvmconsole
                 Text = "Hidden Tabs",
                 FontSize = 20,
                 FontWeight = FontWeights.Bold,
-                Margin = new Thickness(0, 0, 0, 6)
-            });
-            panel.Children.Add(new TextBlock
-            {
-                Text = "These tabs are hidden from the main tab strip and their resources are kept off. Click a tab to show it again, or open the manager for bulk changes.",
-                TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 18)
             });
 

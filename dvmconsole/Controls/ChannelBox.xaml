@@ -126,7 +126,7 @@
                 </DockPanel>
                 <TextBlock x:Name="EmergencyTextBlock" FontSize="10" FontWeight="Bold" Foreground="White" Visibility="Collapsed" />
                 <TextBlock x:Name="InactiveTextBlock" Text="TG not active on FNE" FontSize="10" FontWeight="SemiBold" Foreground="Orange" Visibility="Collapsed"
-                           ToolTip="The FNE does not list this talkgroup as active, so transmit is refused." />
+                           ToolTip="Transmit disabled" />
             </StackPanel>
 
             <!-- Patch Membership Indicator -->

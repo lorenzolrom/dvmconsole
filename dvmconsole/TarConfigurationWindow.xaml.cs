@@ -411,13 +411,11 @@ namespace dvmconsole
             ContextMenu menu = new ContextMenu();
             MenuItem fillUp = new MenuItem
             {
-                Header = "Fill Up",
-                ToolTip = "Copy this Record setting to rows above in this tab."
+                Header = "Fill Up"
             };
             MenuItem fillDown = new MenuItem
             {
-                Header = "Fill Down",
-                ToolTip = "Copy this Record setting to rows below in this tab."
+                Header = "Fill Down"
             };
             fillUp.Click += FillRecordUp_Click;
             fillDown.Click += FillRecordDown_Click;

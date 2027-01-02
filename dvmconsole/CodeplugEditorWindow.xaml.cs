@@ -207,7 +207,7 @@ namespace dvmconsole
                 cards.Clear();
                 CardList.View = (ViewBase)FindResource(streams ? "StreamColumns" : "ChannelColumns");
                 System.Windows.Automation.AutomationProperties.SetName(CardList, streams ? "Web Streams" : "Channels");
-                AddCardButton.ToolTip = streams ? "Add a web stream." : "Add a channel like the selected one, or the last.";
+                AddCardButton.ToolTip = streams ? "Add a web stream." : "Copies the selected channel's settings";
                 FitColumns();
             }
 
@@ -274,7 +274,7 @@ namespace dvmconsole
             RevertButton.ToolTip = editor.IsUnsavedNew ? "Give up this new codeplug." : "Go back to the saved codeplug.";
             SaveButton.Content = isOpen ? "Save" : "Save and Open";
             SaveButton.IsEnabled = CanSave;
-            SaveButton.ToolTip = isOpen ? "Save the changes and reconnect to every FNE system with them. (Ctrl+S)" : "Save and open, replacing the current codeplug. (Ctrl+S)";
+            SaveButton.ToolTip = isOpen ? "Ctrl+S" : "Save and open, replacing the current codeplug. (Ctrl+S)";
         }
 
         private bool CanSave => editor.Entry != null && !editor.Errors.Any() && (editor.IsDirty || !editor.IsOpenInConsole);

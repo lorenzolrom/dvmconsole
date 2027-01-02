@@ -18,7 +18,7 @@ Copyright (C) 2026 C. Lovell, Dev_Ranger
         TextElement.Foreground="{DynamicResource MaterialDesignBody}"
         PreviewKeyDown="CaptureKey_PreviewKeyDown">
     <Window.Resources>
-        <Style x:Key="HiddenWhenEmpty" TargetType="TextBlock">
+        <Style x:Key="HiddenWhenEmpty" TargetType="TextBlock" BasedOn="{StaticResource WindowNote}">
             <Style.Triggers>
                 <Trigger Property="Text" Value="">
                     <Setter Property="Visibility" Value="Collapsed" />
@@ -27,14 +27,10 @@ Copyright (C) 2026 C. Lovell, Dev_Ranger
         </Style>
     </Window.Resources>
     <StackPanel Margin="24">
-        <TextBlock Margin="0,0,0,12" TextWrapping="Wrap"
-                   Text="Green transmits on the Ctrl-click selection. Other slots transmit on their assigned resource." />
-        <TextBlock Margin="0,0,0,12" TextWrapping="Wrap" Opacity="0.75"
-                   Text="Keyboard PTT is off while this window is open." />
+        <TextBlock Margin="0,0,0,12" Text="Keyboard PTT off while open" Style="{StaticResource WindowNote}" />
         <StackPanel x:Name="BindingRows" Margin="0,0,0,12" />
-        <CheckBox x:Name="BackgroundKeys" Content="PTT keys work while the console is in the background" Margin="0,0,0,8"
-                  ToolTip="Turned off, the keys only work while a console window is in front." />
-        <TextBlock x:Name="CaptureStatus" Margin="0,0,0,8" TextWrapping="Wrap" FontSize="12" Opacity="0.75" Style="{StaticResource HiddenWhenEmpty}" />
+        <CheckBox x:Name="BackgroundKeys" Content="PTT keys work while the console is in the background" Margin="0,0,0,8" />
+        <TextBlock x:Name="CaptureStatus" Margin="0,0,0,8" Style="{StaticResource HiddenWhenEmpty}" />
         <controls:WindowButtons x:Name="Buttons" Margin="0,4,0,0" />
     </StackPanel>
 </Window>

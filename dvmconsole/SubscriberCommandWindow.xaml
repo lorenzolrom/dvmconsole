@@ -32,7 +32,7 @@
                 <TextBlock Text="Target radio ID" Grid.Row="2" VerticalAlignment="Center" Margin="0,12,20,0" />
                 <TextBox x:Name="TargetBox" Grid.Row="2" Grid.Column="1" MaxLength="8" materialDesign:TextFieldAssist.CharacterCounterVisibility="Collapsed" Margin="0,12,0,0" TextChanged="TargetBox_TextChanged"
                          AutomationProperties.Name="Target radio ID" />
-                <TextBlock x:Name="DescriptionText" Grid.Row="3" Grid.ColumnSpan="2" FontSize="12" Opacity="0.7" TextWrapping="Wrap" Margin="0,12,0,0" />
+                <TextBlock x:Name="DescriptionText" Grid.Row="3" Grid.ColumnSpan="2" Style="{StaticResource WindowNote}" Margin="0,12,0,0" />
             </Grid>
         </Border>
         <StackPanel x:Name="RecentPanel" Margin="0,16,0,0">

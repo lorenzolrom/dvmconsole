@@ -46,7 +46,7 @@ Copyright (C) 2026 DVMProject Authors
                 </DockPanel>
                 <CheckBox x:Name="StartupTestCheckBox" Margin="0,0,0,12"
                           Content="Test relays 1-8 on Console startup" />
-                <TextBlock x:Name="ConnectionText" Margin="0,0,0,12" TextWrapping="Wrap" />
+                <TextBlock x:Name="ConnectionText" Margin="0,0,0,12" Style="{StaticResource WindowNote}" />
             </StackPanel>
             <TabControl Grid.Row="1">
             <TabItem Header="Relay Outputs">
@@ -78,8 +78,6 @@ Copyright (C) 2026 DVMProject Authors
                                                 Click="TestRelay_Click" Style="{StaticResource MaterialDesignOutlinedButton}" />
                                         <TextBlock Text="{Binding Label}" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
                                     </DockPanel>
-                                    <TextBlock Margin="0,8,0,2" TextWrapping="Wrap"
-                                               Text="Any checked trigger turns this relay on. Clear all to leave it unused." />
                                 </StackPanel>
                                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                                     <ItemsControl ItemsSource="{Binding GroupedTriggers}">
@@ -118,11 +116,8 @@ Copyright (C) 2026 DVMProject Authors
             <TabItem Header="Switch Inputs">
                 <DockPanel Margin="0,12,0,0">
                     <StackPanel DockPanel.Dock="Top">
-                        <TextBlock Text="Normally open switches between A0-A5 and GND. No external voltage. All inputs default to Disabled."
-                                   TextWrapping="Wrap" Margin="0,0,0,8" />
-                        <TextBlock x:Name="InputStateText" TextWrapping="Wrap" Margin="0,0,0,12" />
-                        <TextBlock Text="One-shot actions require release/repress and have a 5-second cooldown per action, shared across inputs. Early presses are ignored. PTT and momentary mute are exempt."
-                                   TextWrapping="Wrap" Margin="0,0,0,8" />
+                        <TextBlock Text="A0–A5 to GND, no external voltage" Style="{StaticResource WindowNote}" Margin="0,0,0,8" />
+                        <TextBlock x:Name="InputStateText" Style="{StaticResource WindowNote}" Margin="0,0,0,12" />
                     </StackPanel>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <ItemsControl x:Name="InputList">
@@ -137,7 +132,7 @@ Copyright (C) 2026 DVMProject Authors
                                             </DockPanel>
                                             <ComboBox ItemsSource="{Binding ActionChoices}" DisplayMemberPath="Label" SelectedValuePath="Action"
                                                       SelectedValue="{Binding Action, Mode=TwoWay}" AutomationProperties.Name="Input action" />
-                                            <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Opacity="0.75" Margin="0,5,0,4" />
+                                            <TextBlock Text="{Binding Description}" Style="{StaticResource WindowNote}" Margin="0,5,0,4" />
                                             <StackPanel Visibility="{Binding TargetVisibility}">
                                                 <TextBlock Text="Target system" Margin="0,6,0,3" />
                                                 <ComboBox ItemsSource="{Binding Targets}" DisplayMemberPath="Label"
@@ -161,7 +156,7 @@ Copyright (C) 2026 DVMProject Authors
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <TextBlock x:Name="StatusText" TextWrapping="Wrap" MinHeight="34" />
+            <TextBlock x:Name="StatusText" Style="{StaticResource WindowNote}" MinHeight="34" />
             <controls:WindowButtons x:Name="Buttons" Grid.Row="1" Margin="0,8,0,0" />
         </Grid>
     </Grid>

@@ -10,7 +10,7 @@
                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
         </Border>
         <Thumb x:Name="MoveHandle" Cursor="SizeAll"
-               ToolTip="Drag to move the frame only. Right-click to edit or delete.">
+               ToolTip="Right-click: edit, delete">
             <Thumb.Template>
                 <ControlTemplate TargetType="Thumb">
                     <Border Background="Transparent" />

@@ -28,61 +28,50 @@
             <MenuItem Header="_File" x:Name="menuFile" SubmenuOpened="FileMenu_SubmenuOpened">
                 <MenuItem Header="_New Codeplug" Click="NewCodeplug_Click"
                           ToolTip="Create an empty codeplug." />
-                <MenuItem Header="_Open Codeplug..." Click="OpenCodeplug_Click"
-                          ToolTip="Open a .yml, .json or .zip codeplug. The original file is not modified." />
+                <MenuItem Header="_Open Codeplug..." Click="OpenCodeplug_Click" />
                 <!-- Filled each time the File menu opens. -->
                 <MenuItem Header="Open Recen_t" x:Name="menuOpenRecent">
                     <MenuItem Header="No codeplugs" IsEnabled="False" />
                 </MenuItem>
                 <MenuItem Header="_Reload Codeplug" InputGestureText="Ctrl+R" Click="ReloadCodeplug_Click" x:Name="menuReloadCodeplug" IsEnabled="False"
-                          ToolTip="Reload the codeplug and reconnect all FNE systems." />
-                <MenuItem Header="_Close Codeplug" Click="CloseCodeplug_Click" x:Name="menuCloseCodeplug" IsEnabled="False"
-                          ToolTip="Disconnect from all systems and return to the start screen." />
+                          ToolTip="Reconnects all FNEs" />
+                <MenuItem Header="_Close Codeplug" Click="CloseCodeplug_Click" x:Name="menuCloseCodeplug" IsEnabled="False" />
                 <Separator />
-                <MenuItem Header="_Edit Codeplug..." Click="EditCodeplug_Click"
-                          ToolTip="Change the open codeplug's FNE systems, tabs, channels, web streams and groups." />
+                <MenuItem Header="_Edit Codeplug..." Click="EditCodeplug_Click" />
                 <MenuItem Header="Ex_port Codeplug" x:Name="menuExportCodeplug">
                     <MenuItem Header="No codeplug open" IsEnabled="False" />
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="_Import / Export Settings" Click="SettingsTransfer_Click"
-                          ToolTip="Copy saved settings to or from a file, for everything or for selected tabs." />
+                <MenuItem Header="_Import / Export Settings" Click="SettingsTransfer_Click" />
                 <MenuItem Header="_Show Console Folder" Click="ShowConsoleFolder_Click"
                           ToolTip="Open the console's data folder." />
                 <Separator />
                 <MenuItem Header="E_xit" InputGestureText="Alt+F4" Click="Exit_Click" />
             </MenuItem>
             <MenuItem Header="_Settings" SubmenuOpened="SettingsMenu_SubmenuOpened">
-                <MenuItem Header="_Audio Settings" Click="AudioSettings_Click"
-                          ToolTip="Input and output devices, receive boost, microphone gain, EQ and AGC, and each resource's output." />
-                <MenuItem Header="PTT _Keybinds" Click="SetGlobalPTTKeybind"
-                          ToolTip="Set the global PTT key and up to four color-coded keys that each transmit on one resource." />
+                <MenuItem Header="_Audio Settings" Click="AudioSettings_Click" />
+                <MenuItem Header="PTT _Keybinds" Click="SetGlobalPTTKeybind" />
                 <MenuItem Header="Console _GPIO" Click="ConsoleGpioSettings_Click"
-                          ToolTip="USB relay outputs (tower light) and switch inputs on an Arduino running the Console GPIO firmware." />
+                          ToolTip="Arduino relays and switches" />
                 <MenuItem Header="_Clock Manager" Click="ClockManager_Click"
                           ToolTip="Choose extra time-zone clocks for the toolbar." />
-                <MenuItem Header="Talkgroup Audio Recorder Con_figuration" Click="TarConfiguration_Click"
-                          ToolTip="Recording folder, and per-talkgroup Record / Keep Days / Ignore RIDs." />
+                <MenuItem Header="Talkgroup Audio Recorder Con_figuration" Click="TarConfiguration_Click" />
                 <Separator />
                 <MenuItem Header="_Toggle Push To Talk Mode" IsCheckable="True" Checked="TogglePTTMode_Click" Unchecked="TogglePTTMode_Click" x:Name="menuTogglePTTMode"
-                          ToolTip="On: click PTT once to key and again to unkey. Off: hold to talk." />
+                          ToolTip="On: click to key, click to unkey" />
                 <MenuItem Header="PTT Fo_llows Patch" IsCheckable="True" Click="SavedOption_Click" x:Name="menuPttFollowsPatch"
-                          ToolTip="On: PTT on a patched resource transmits on the whole patch. In a one-way patch, only member 1 does. Off: PTT transmits on that resource alone." />
+                          ToolTip="One-way patch: member 1 only" />
                 <MenuItem Header="Talk _Permit Tone" IsCheckable="True" Click="SavedOption_Click" x:Name="menuTalkPermitTone"
                           ToolTip="Play a short local chirp when keying up." />
-                <MenuItem Header="_Mute RX Audio While Transmitting" IsCheckable="True" Checked="ToggleMuteRxAudioWhileTransmitting_Click" Unchecked="ToggleMuteRxAudioWhileTransmitting_Click" x:Name="menuMuteRxAudioWhileTransmitting"
-                          ToolTip="Silence all received audio while you are transmitting from the mic." />
-                <MenuItem Header="Retain Patch State on Start_up" IsCheckable="True" Click="SavedOption_Click" x:Name="menuRetainPatchStateOnStartup"
-                          ToolTip="Turn on the patches that were on when the console last closed." />
-                <MenuItem Header="Restore Selected Channels On _Startup" IsCheckable="True" Click="SavedOption_Click" x:Name="menuRestoreSelectedChannels"
-                          ToolTip="Select the channels that were selected when the console last closed. Off starts with none selected." />
+                <MenuItem Header="_Mute RX Audio While Transmitting" IsCheckable="True" Checked="ToggleMuteRxAudioWhileTransmitting_Click" Unchecked="ToggleMuteRxAudioWhileTransmitting_Click" x:Name="menuMuteRxAudioWhileTransmitting" />
+                <MenuItem Header="Retain Patch State on Start_up" IsCheckable="True" Click="SavedOption_Click" x:Name="menuRetainPatchStateOnStartup" />
+                <MenuItem Header="Restore Selected Channels On _Startup" IsCheckable="True" Click="SavedOption_Click" x:Name="menuRestoreSelectedChannels" />
                 <Separator />
                 <MenuItem Header="_Reset Settings" Click="ResetSettings_Click"
                           ToolTip="Return every console preference to its default." />
             </MenuItem>
             <MenuItem Header="_View" SubmenuOpened="ViewMenu_SubmenuOpened">
-                <MenuItem Header="_Event History" InputGestureText="Ctrl+Y" Click="CallHist_Click" x:Name="menuCallHistory"
-                          ToolTip="Recent calls with radio ID, alias, talkgroup and encryption key." />
+                <MenuItem Header="_Event History" InputGestureText="Ctrl+Y" Click="CallHist_Click" x:Name="menuCallHistory" />
                 <!-- Filled with the tabs in view each time it opens. -->
                 <MenuItem Header="_Go to Tab" x:Name="menuGoToTab" IsEnabled="False" SubmenuOpened="GoToTab_SubmenuOpened">
                     <MenuItem Header="No tabs" IsEnabled="False" />
@@ -99,16 +88,12 @@
                 </MenuItem>
                 <Separator />
                 <MenuItem Header="_Lock Widgets" InputGestureText="Ctrl+Shift+K" IsCheckable="True" Checked="ToggleLockWidgets_Click" Unchecked="ToggleLockWidgets_Click" x:Name="menuToggleLockWidgets"
-                          ToolTip="Off: right-drag cards, streams and tiles anywhere on the tab. On: positions are fixed." />
-                <MenuItem Header="_Fit Channel Display to Window Size" IsCheckable="True" Checked="ToggleFitTabToWindow_Click" Unchecked="ToggleFitTabToWindow_Click" x:Name="menuFitToWindow"
-                          ToolTip="Scale the tab down so everything on it fits the window." />
-                <MenuItem Header="_Reset Tab Layout" Click="SnapCardsToGrid_Click" x:Name="menuSnapCardsToGrid"
-                          ToolTip="Reset the current tab to the default grid." />
-                <MenuItem Header="_Snap Event History To Window" IsCheckable="True" Checked="ToggleSnapCallHistory_Click" Unchecked="ToggleSnapCallHistory_Click" x:Name="menuSnapCallHistory"
-                          ToolTip="Keep the call history at the bottom of the main window." />
+                          ToolTip="Off: right-drag to move" />
+                <MenuItem Header="_Fit Channel Display to Window Size" IsCheckable="True" Checked="ToggleFitTabToWindow_Click" Unchecked="ToggleFitTabToWindow_Click" x:Name="menuFitToWindow" />
+                <MenuItem Header="_Reset Tab Layout" Click="SnapCardsToGrid_Click" x:Name="menuSnapCardsToGrid" />
+                <MenuItem Header="_Snap Event History To Window" IsCheckable="True" Checked="ToggleSnapCallHistory_Click" Unchecked="ToggleSnapCallHistory_Click" x:Name="menuSnapCallHistory" />
                 <Separator />
-                <MenuItem Header="_Dark Mode" IsCheckable="True" Checked="ToggleDarkMode_Click" Unchecked="ToggleDarkMode_Click" x:Name="menuDarkMode"
-                          ToolTip="Switch between the dark and light console themes." />
+                <MenuItem Header="_Dark Mode" IsCheckable="True" Checked="ToggleDarkMode_Click" Unchecked="ToggleDarkMode_Click" x:Name="menuDarkMode" />
                 <MenuItem Header="Select _User Background..." Click="OpenUserBackground_Click" x:Name="menuUserBackground"
                           ToolTip="Show an image behind the channel cards." />
                 <MenuItem Header="Remo_ve User Background" Click="RemoveUserBackground_Click" x:Name="menuRemoveUserBackground"
@@ -118,57 +103,46 @@
                           ToolTip="Keep the console window above other apps." />
             </MenuItem>
             <MenuItem Header="_Radio">
-                <MenuItem Header="_Groups" InputGestureText="Ctrl+G" Click="PatchGroups_Click" x:Name="menuPatchGroups"
-                          ToolTip="Patch and multi-select groups: membership, patch enable, group PTT." />
-                <MenuItem Header="Release All _PTT" InputGestureText="Esc" Click="ReleaseAllPtt_Click" IsEnabled="{Binding IsEnabled, ElementName=btnGlobalPtt}"
-                          ToolTip="Immediately unkey every channel currently transmitting from the mic." />
+                <MenuItem Header="_Groups" InputGestureText="Ctrl+G" Click="PatchGroups_Click" x:Name="menuPatchGroups" />
+                <MenuItem Header="Release All _PTT" InputGestureText="Esc" Click="ReleaseAllPtt_Click" IsEnabled="{Binding IsEnabled, ElementName=btnGlobalPtt}" />
                 <MenuItem Header="Clear All _Emergencies" Click="ClearEmergency_Click" x:Name="menuClearEmergencies" IsEnabled="False"
                           ToolTip="Acknowledge and clear all active emergency alarms." />
                 <Separator />
-                <MenuItem Header="_Select All on Tab" InputGestureText="Ctrl+Shift+A" Click="SelectAllOnTab_Click" x:Name="menuSelectAll"
-                          ToolTip="Select (monitor) every channel on the current tab." />
-                <MenuItem Header="_Deselect All on Tab" InputGestureText="Ctrl+Shift+D" Click="DeselectAllOnTab_Click" x:Name="menuDeselectAll"
-                          ToolTip="Deselect every channel on the current tab; deselected cards go gray and silent." />
+                <MenuItem Header="_Select All on Tab" InputGestureText="Ctrl+Shift+A" Click="SelectAllOnTab_Click" x:Name="menuSelectAll" />
+                <MenuItem Header="_Deselect All on Tab" InputGestureText="Ctrl+Shift+D" Click="DeselectAllOnTab_Click" x:Name="menuDeselectAll" />
                 <Separator />
                 <MenuItem Header="Page Subsc_riber..." InputGestureText="Ctrl+Shift+P" Click="PageRID_Click" x:Name="menuPageSubscriber"
-                          ToolTip="Send a P25 call alert (digital page) to a radio ID." />
-                <MenuItem Header="Radio _Check Subscriber..." Click="RadioCheckRID_Click" x:Name="menuRadioCheckSubscriber"
-                          ToolTip="Send a P25 radio check to a radio ID." />
+                          ToolTip="P25 call alert" />
+                <MenuItem Header="Radio _Check Subscriber..." Click="RadioCheckRID_Click" x:Name="menuRadioCheckSubscriber" />
                 <Separator />
                 <MenuItem Header="_Inhibit Subscriber..." Click="InhibitRID_Click" x:Name="menuInhibitSubscriber"
-                          ToolTip="Remotely disable a radio (P25 extended function, asks for confirmation)." />
+                          ToolTip="Disables the radio" />
                 <MenuItem Header="_Uninhibit Subscriber..." Click="UninhibitRID_Click" x:Name="menuUninhibitSubscriber"
                           ToolTip="Re-enable a previously inhibited radio." />
                 <MenuItem Header="RX _muted by GPIO - click to unmute" Click="ClearConsoleGpioMute_Click" x:Name="menuClearGpioMute" Visibility="Collapsed"
-                          ToolTip="A Console GPIO switch input muted live local RX and web-stream audio." />
+                          ToolTip="Live audio and web streams" />
             </MenuItem>
             <MenuItem Header="To_nes">
                 <MenuItem Header="Tone_board" InputGestureText="Ctrl+T" Click="Toneboard_Click"
                           ToolTip="Custom alert tone buttons, grouped in tabs." />
                 <MenuItem Header="_QCII" Click="TonePresets_Click" x:Name="menuTonePresets"
-                          ToolTip="Tone presets: single tones, holds or ordered tone stacks (Quick Call II), sent to a selected resource." />
-                <MenuItem Header="_DTMF" Click="DtmfPresets_Click" x:Name="menuDtmfPresets"
-                          ToolTip="DTMF presets: digits, holds or ordered DTMF stacks, sent to a selected resource." />
+                          ToolTip="Quick Call II tone presets" />
+                <MenuItem Header="_DTMF" Click="DtmfPresets_Click" x:Name="menuDtmfPresets" />
                 <Separator />
-                <MenuItem Header="_Manage Custom Alert Tones" Click="ManageAlertTones_Click"
-                          ToolTip="Custom alert tones (tiles on their main tabs, buttons on the toolbar and Toneboard) and timed announcements." />
+                <MenuItem Header="_Manage Custom Alert Tones" Click="ManageAlertTones_Click" />
             </MenuItem>
             <MenuItem Header="_Tools">
-                <MenuItem Header="_FNE Connection Manager" Click="FneConnectionManager_Click"
-                          ToolTip="See each FNE system's state; connect, disconnect, reconnect, sync aliases." />
+                <MenuItem Header="_FNE Connection Manager" Click="FneConnectionManager_Click" />
                 <MenuItem Header="Talkgroup Audio Recorder _Viewer" InputGestureText="Ctrl+Shift+Y" Click="TarViewer_Click"
                           ToolTip="Browse and play recorded calls." />
                 <Separator />
-                <MenuItem Header="_Encryption Keys" Click="KeyStatus_Click" x:Name="menuKeyStatus"
-                          ToolTip="Key status by channel. Request keys from the FNE." />
+                <MenuItem Header="_Encryption Keys" Click="KeyStatus_Click" x:Name="menuKeyStatus" />
                 <MenuItem Header="_Sync Radio Aliases" Click="SyncRadioAliases_Click" x:Name="menuSyncAliases" IsEnabled="False"
-                          ToolTip="Download the radio alias list from each connected FNE with syncRadioAliases enabled." />
+                          ToolTip="Systems with syncRadioAliases on" />
             </MenuItem>
             <MenuItem Header="_Help">
-                <MenuItem Header="_Debug Logs" InputGestureText="Ctrl+L" Click="DebugLogs_Click"
-                          ToolTip="Live console and FNE network log." />
-                <MenuItem Header="D_ocumentation" InputGestureText="F1" Click="Documentation_Click"
-                          ToolTip="Built-in documentation: console guide and codeplug reference." />
+                <MenuItem Header="_Debug Logs" InputGestureText="Ctrl+L" Click="DebugLogs_Click" />
+                <MenuItem Header="D_ocumentation" InputGestureText="F1" Click="Documentation_Click" />
                 <MenuItem Header="_About" Click="About_Click"
                           ToolTip="Version, license and credits." />
             </MenuItem>
@@ -404,8 +378,8 @@
                         </Canvas>
                     </Viewbox>
                     <TextBlock Text="DVM Desktop Dispatch Console" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,18,0,0" />
-                    <TextBlock Text="Drop a .yml, .json or .zip codeplug here." Opacity="0.7"
-                               TextWrapping="Wrap" TextAlignment="Center" Margin="0,18,0,0" />
+                    <TextBlock Text="Drop a .yml, .json or .zip codeplug here." Style="{StaticResource WindowNote}"
+                               TextAlignment="Center" Margin="0,18,0,0" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
                         <Button Content="Open Codeplug..." Click="OpenCodeplug_Click" Margin="0,0,12,0" Style="{StaticResource MaterialDesignRaisedButton}" />
                         <Button Content="New Codeplug" Click="NewCodeplug_Click" Margin="0,0,12,0" Style="{StaticResource MaterialDesignOutlinedButton}" />
@@ -455,7 +429,7 @@
                     <TextBlock x:Name="statusKeys" Margin="16,0,0,0" />
                     <TextBlock x:Name="statusPatches" Margin="16,0,0,0" />
                     <TextBlock x:Name="statusSystems" Margin="16,0,0,0" />
-                    <TextBlock x:Name="statusPttKey" Margin="16,0,0,0" ToolTip="Set keys in Settings, PTT Keybinds." />
+                    <TextBlock x:Name="statusPttKey" Margin="16,0,0,0" />
                 </StackPanel>
                 <TextBlock x:Name="statusCodeplug" DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,16,0" />
                 <!-- A button, so it can also be reached without a mouse. -->

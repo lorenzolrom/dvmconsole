@@ -181,7 +181,7 @@ namespace dvmconsole
                 return true;
 
             if (channel != null)
-                channel.SetFneConnectionWarning(true, $"{normalizedSystemName} FNE disconnected. Transmit disabled.");
+                channel.SetFneConnectionWarning(true);
 
             if (channel != null && rollback != null)
                 Dispatcher.Invoke(() => rollback(channel));

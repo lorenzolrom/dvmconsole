@@ -92,8 +92,8 @@ namespace dvmconsole
         public ObservableCollection<SettingsTransferZoneItem> ZoneItems { get; }
         public bool HasZoneItems => ZoneItems.Count > 0;
         public string ZoneScopeHint => HasZoneItems
-            ? "Leave this unchecked for a full profile transfer. Enable it to export/import only resource-scoped settings for the checked zone tabs."
-            : "Load a codeplug before opening this window to limit a transfer to specific zone tabs.";
+            ? "Settings of the checked tabs only"
+            : "Codeplug not open";
 
         private readonly SettingsManager settingsManager;
         private readonly Func<Codeplug, Task> importedCallback;
@@ -308,9 +308,7 @@ namespace dvmconsole
                 item.IsAvailable = held?.Contains(item.Id, StringComparer.OrdinalIgnoreCase) ?? true;
                 item.IsSelected = item.IsAvailable;
             }
-            IntroTextBlock.Text = filePath == null
-                ? "Choose what to export, or import a settings file and choose what to take from it. Settings outside the chosen categories are left as they are."
-                : $"Importing {System.IO.Path.GetFileName(filePath)}: choose the categories to replace.";
+            IntroTextBlock.Text = filePath == null ? "Categories to export" : "Categories to import";
             ExportButton.Visibility = ImportButton.Visibility = filePath == null ? Visibility.Visible : Visibility.Collapsed;
             CancelImportButton.Visibility = ImportSelectedButton.Visibility = filePath == null ? Visibility.Collapsed : Visibility.Visible;
         }

@@ -73,8 +73,6 @@
                     <ComboBox x:Name="InputDeviceComboBox"
                               SelectedValuePath="DeviceKey"
                               DisplayMemberPath="DisplayName"/>
-                    <TextBlock Text="Use Windows Default unless this console should always use a specific mic."
-                               Opacity="0.72" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"/>
                 </StackPanel>
 
                 <StackPanel Grid.Column="2">
@@ -82,15 +80,13 @@
                     <ComboBox x:Name="MasterOutputComboBox"
                               SelectedValuePath="DeviceKey"
                               DisplayMemberPath="DisplayName"/>
-                    <TextBlock Text="Resources use this output unless an override is selected below."
-                               Opacity="0.72" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"/>
                 </StackPanel>
             </Grid>
 
             <DockPanel Margin="0,12,0,0">
                 <TextBlock Text="Receive Boost" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                <TextBlock DockPanel.Dock="Right" Opacity="0.72" FontSize="11" VerticalAlignment="Center"
-                           Text="Makes all received calls louder. Recordings and patches are not changed."/>
+                <TextBlock DockPanel.Dock="Right" Style="{StaticResource WindowNote}" VerticalAlignment="Center"
+                           Text="0 dB = no boost"/>
                 <TextBlock x:Name="ReceiveBoostValueTextBlock" DockPanel.Dock="Right" Width="60" VerticalAlignment="Center" Margin="10,0,0,0"/>
                 <Slider x:Name="ReceiveBoostSlider" Minimum="0" Maximum="18" TickFrequency="1" IsSnapToTickEnabled="True"
                         SmallChange="1" LargeChange="3" VerticalAlignment="Center"
@@ -140,7 +136,6 @@
                         <Button Content="Save Preset"
                                 Width="110"
                                 Margin="0,0,8,0"
-                                ToolTip="Saves the gain and EQ below as this preset, replacing one with the same name."
                                 Click="SaveMicPreset_Click"
                                 Style="{StaticResource MaterialDesignOutlinedButton}"/>
                         <Button Content="Delete"
@@ -150,7 +145,7 @@
                                 Style="{StaticResource MaterialDesignOutlinedButton}"/>
                         <Button Content="Reset"
                                 Width="80"
-                                ToolTip="Flatten mic gain and EQ to 1.00x / 0 dB. Press Save to persist."
+                                ToolTip="1.00x, 0 dB"
                                 Click="ResetMicProcessing_Click"
                                 Style="{StaticResource MaterialDesignOutlinedButton}"/>
                     </StackPanel>
@@ -224,16 +219,13 @@
                               Grid.Column="0"
                               Grid.ColumnSpan="3"
                               Content="Enable AGC for console microphone audio"
-                              ToolTip="Automatic gain control raises/lowers mic audio toward a target level. Disable it when manually tuning gain."
                               Checked="AgcToggle_Changed"
                               Unchecked="AgcToggle_Changed"/>
 
                     <TextBlock Grid.Row="12"
                                Grid.Column="0"
                                Grid.ColumnSpan="3"
-                               Opacity="0.72"
-                               FontSize="11"
-                               TextWrapping="Wrap"
+                               Style="{StaticResource WindowNote}"
                                Text="Mic gain and EQ are applied before AGC."/>
                 </Grid>
             </Expander>
@@ -324,7 +316,7 @@
 
         <DockPanel Grid.Row="3">
             <Button x:Name="RefreshDevicesButton" Content="Refresh Devices" Padding="14,0" Click="RefreshDevices_Click"
-                    ToolTip="Look for microphones and speakers again" Style="{StaticResource MaterialDesignPaperDarkButton}" />
+                    Style="{StaticResource MaterialDesignPaperDarkButton}" />
             <controls:WindowButtons x:Name="Buttons" />
         </DockPanel>
     </Grid>

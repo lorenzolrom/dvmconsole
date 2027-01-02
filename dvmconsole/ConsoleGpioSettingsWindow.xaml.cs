@@ -128,7 +128,7 @@ namespace dvmconsole
             RelayList.SelectedIndex = 0;
             StartupTestCheckBox.IsChecked = settings.TestOnStartup;
             RefreshPorts(settings.PortName);
-            Buttons.Edit(ShownSettings, Save, savedText: "Saved. Switch inputs work again when you close this window.");
+            Buttons.Edit(ShownSettings, Save);
             ConnectionText.Text = getStatus(SelectedPort);
             statusTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background,
                 (_, _) =>

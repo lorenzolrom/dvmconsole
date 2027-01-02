@@ -245,7 +245,7 @@ namespace dvmconsole
                 {
                     Text = "Loading audio devices...",
                     Margin = new Thickness(8),
-                    Opacity = 0.72
+                    Style = (Style)FindResource("WindowNote")
                 }
             });
         }
@@ -261,7 +261,7 @@ namespace dvmconsole
                 {
                     Text = "Audio devices could not be loaded. Close this window and try again.",
                     Margin = new Thickness(8),
-                    Opacity = 0.72
+                    Style = (Style)FindResource("WindowNote")
                 }
             });
         }
@@ -445,16 +445,6 @@ namespace dvmconsole
 
                 StackPanel panel = new StackPanel { Margin = new Thickness(8) };
                 panel.SetResourceReference(TextElement.ForegroundProperty, "MaterialDesignBody");
-                TextBlock hint = new TextBlock
-                {
-                    Text = "Choose Default to inherit the Master Output, or select a device to override this resource.",
-                    Opacity = 0.72,
-                    FontSize = 11,
-                    TextWrapping = TextWrapping.Wrap,
-                    Margin = new Thickness(0, 0, 0, 8)
-                };
-                panel.Children.Add(hint);
-
                 foreach (Codeplug.Channel channel in zone.Channels ?? new List<Codeplug.Channel>())
                     AddResourceOutputRow(panel, channel, outputDevices, visibleOutputSelections);
 
@@ -485,7 +475,7 @@ namespace dvmconsole
                     {
                         Text = "No resources are available. Load a codeplug to configure audio routing.",
                         Margin = new Thickness(8),
-                        Opacity = 0.72
+                        Style = (Style)FindResource("WindowNote")
                     }
                 });
             }
@@ -697,7 +687,6 @@ namespace dvmconsole
             MenuItem fillUpItem = new MenuItem
             {
                 Header = "Fill Up",
-                ToolTip = "Apply this output device to resources above this row.",
                 Tag = selector
             };
             fillUpItem.Click += FillOutputUp_Click;
@@ -705,7 +694,6 @@ namespace dvmconsole
             MenuItem fillDownItem = new MenuItem
             {
                 Header = "Fill Down",
-                ToolTip = "Apply this output device to resources below this row.",
                 Tag = selector
             };
             fillDownItem.Click += FillOutputDown_Click;

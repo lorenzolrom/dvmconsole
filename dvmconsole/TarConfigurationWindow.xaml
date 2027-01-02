@@ -17,6 +17,7 @@
     <Window.Resources>
         <Style x:Key="TarRecordCellStyle" TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
             <EventSetter Event="Loaded" Handler="RecordCell_Loaded" />
+            <Setter Property="ToolTip" Value="Right-click: Fill Up, Fill Down" />
         </Style>
         <Style x:Key="TarTabNavButtonStyle" TargetType="{x:Type Button}">
             <Setter Property="Focusable" Value="False"/>
@@ -60,19 +61,12 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="12" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="12" />
             <RowDefinition Height="*" />
             <RowDefinition Height="14" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0">
-            <TextBlock Opacity="0.8" TextWrapping="Wrap"
-                       Text="Choose where TAR saves recordings, then enable recording per talkgroup and set retention or ignored subscriber IDs." />
-        </StackPanel>
-
-        <Border Grid.Row="2"
+        <Border Grid.Row="0"
                 Padding="16"
                 CornerRadius="8"
                 BorderBrush="{DynamicResource MaterialDesignDivider}"
@@ -111,7 +105,7 @@
         </Border>
 
         <TabControl x:Name="ZoneTabs"
-                    Grid.Row="4"
+                    Grid.Row="2"
                     ItemsSource="{Binding ZoneGroups}"
                     Background="{DynamicResource MaterialDesignPaper}"
                     Foreground="{DynamicResource MaterialDesignBody}">
@@ -199,20 +193,7 @@
             <TabControl.ContentTemplate>
                 <DataTemplate>
                     <Grid Margin="8">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="8" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-
-                        <TextBlock Grid.Row="0"
-                                   Opacity="0.72"
-                                   FontSize="11"
-                                   TextWrapping="Wrap"
-                                   Text="Enable TAR on the talkgroups in this tab. Right-click a Record cell to fill its value up or down, then Save." />
-
-                        <DataGrid Grid.Row="2"
-                                  ItemsSource="{Binding Channels}"
+                        <DataGrid ItemsSource="{Binding Channels}"
                                   AutoGenerateColumns="False"
                                   CanUserAddRows="False"
                                   CanUserDeleteRows="False"
@@ -266,7 +247,7 @@
                                                                   ToolTip="Keep one day more" Style="{StaticResource MaterialDesignFlatButton}" />
                                                 </StackPanel>
                                                 <TextBox Text="{Binding RetentionText, UpdateSourceTrigger=LostFocus}" VerticalAlignment="Center"
-                                                         BorderThickness="0" ToolTip="Days to keep recordings, or 0 to keep them forever" />
+                                                         BorderThickness="0" ToolTip="0 = keep forever" />
                                             </DockPanel>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
@@ -287,7 +268,7 @@
             </TabControl.ContentTemplate>
         </TabControl>
 
-        <DockPanel Grid.Row="6">
+        <DockPanel Grid.Row="4">
             <Button Content="Enable All in Tab" Height="34" Padding="14,0" Margin="0,0,10,0" Tag="On" Click="SetAllInTab_Click"
                     Style="{StaticResource MaterialDesignOutlinedButton}" />
             <Button Content="Disable All in Tab" Height="34" Padding="14,0" Tag="Off" Click="SetAllInTab_Click"

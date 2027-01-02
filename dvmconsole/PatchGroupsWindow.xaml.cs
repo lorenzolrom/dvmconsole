@@ -339,7 +339,6 @@ namespace dvmconsole
                     Foreground = InfoTextBrush,
                     BorderThickness = new Thickness(1),
                     BorderBrush = GetAccentBrush(context),
-                    ToolTip = string.Empty,
                     Uid = "PatchPtt",
                     Tag = context
                 };
@@ -380,7 +379,6 @@ namespace dvmconsole
                     Foreground = InfoTextBrush,
                     BorderThickness = new Thickness(1),
                     BorderBrush = GetAccentBrush(context),
-                    ToolTip = string.Empty,
                     Uid = "PatchAlertTone",
                     Tag = context
                 };
@@ -418,7 +416,6 @@ namespace dvmconsole
                     Foreground = InfoTextBrush,
                     BorderThickness = new Thickness(1),
                     BorderBrush = GetAccentBrush(context),
-                    ToolTip = string.Empty,
                     Uid = "PatchEdit",
                     Tag = context
                 };
@@ -450,6 +447,7 @@ namespace dvmconsole
 
                 TextBlock statusText = new TextBlock
                 {
+                    FontSize = 12,
                     TextWrapping = TextWrapping.Wrap,
                     Foreground = InfoTextBrush
                 };
@@ -494,6 +492,7 @@ namespace dvmconsole
                 {
                     Margin = new Thickness(26, 2, 6, 8),
                     Text = "Member Order: 1 = Source, 2+ = Destinations",
+                    FontSize = 12,
                     TextWrapping = TextWrapping.Wrap,
                     Foreground = MutedTextBrush,
                     FontStyle = FontStyles.Italic,
@@ -509,6 +508,7 @@ namespace dvmconsole
                 context.SourceWarning = new TextBlock
                 {
                     Margin = new Thickness(26, 0, 6, 6),
+                    FontSize = 12,
                     TextWrapping = TextWrapping.Wrap,
                     Foreground = SOURCE_PROBLEM_BRUSH,
                     Visibility = Visibility.Collapsed
@@ -877,13 +877,16 @@ namespace dvmconsole
 
             if (context.Members.Count == 0)
             {
+                // While editing, the line above the list says what to do.
+                if (context.IsEditing)
+                    return;
+
                 context.TalkgroupListBox.Items.Add(new ListBoxItem
                 {
                     Content = new TextBlock
                     {
-                        Text = context.IsEditing
-                            ? "Drag channels here from the main console to add them to this group."
-                            : "No members. Click Edit Members to add channels.",
+                        Text = "No members",
+                        FontSize = 12,
                         Foreground = MutedTextBrush,
                         TextWrapping = TextWrapping.Wrap,
                         Margin = new Thickness(8)
@@ -982,8 +985,7 @@ namespace dvmconsole
                 Foreground = InfoTextBrush,
                 BorderBrush = GetAccentBrush(context),
                 BorderThickness = new Thickness(1),
-                Visibility = context.IsEditing ? Visibility.Visible : Visibility.Collapsed,
-                ToolTip = "Remove the missing member. The next member becomes member 1."
+                Visibility = context.IsEditing ? Visibility.Visible : Visibility.Collapsed
             };
             removeButton.Click += (s, e) =>
             {
@@ -1015,7 +1017,7 @@ namespace dvmconsole
             if (!context.IsOneWay)
                 return null;
             if (context.MissingSource != null)
-                return "Member 1, the source, is not in this codeplug, so nothing is forwarded.";
+                return "Source not in codeplug";
 
             ChannelIdentity source = context.Members.FirstOrDefault();
             if (source == null || MemberVisibleResolver == null || MemberVisibleResolver(new SettingsManager.PatchTalkgroupMember
@@ -1024,7 +1026,7 @@ namespace dvmconsole
                     Tgid = source.Tgid
                 }))
                 return null;
-            return "Member 1, the source, is on a hidden tab, so nothing is forwarded. Show its tab to use this patch.";
+            return "Source on a hidden tab";
         }
 
         /// <summary>
@@ -1347,9 +1349,6 @@ namespace dvmconsole
             {
                 context.EditButton.Background = context.IsEditing ? GetAccentBrush(context) : ButtonIdleBackground;
                 context.EditButton.Foreground = InfoTextBrush;
-                context.EditButton.ToolTip = context.IsEditing
-                    ? $"Editing {context.GroupName}. Drag channels from the main console into this group, use Remove to take them out, then click Stop Editing."
-                    : $"Edit members for {context.GroupName}. Click to start editing, then drag channels from the main console into this group.";
             }
 
             if (context.PttButton != null)
@@ -1359,13 +1358,10 @@ namespace dvmconsole
                 bool pttAvailable = patchAvailable && (!IsAnyGroupEditing || context.IsPttActive);
                 context.PttButton.IsEnabled = pttAvailable;
                 context.PttButton.Opacity = pttAvailable ? 1.0 : 0.55;
-                context.PttButton.ToolTip = context.IsPttTimedOut ? "Transmit timed out. Click to release PTT before rekeying." : !patchAvailable
-                    ? $"Enable {context.GroupName} before using Patch PTT."
-                    : IsAnyGroupEditing && !context.IsPttActive
-                        ? "PTT is disabled while patch editing is active. Click Stop Editing before transmitting."
-                    : context.IsPttActive
-                        ? $"Transmitting to every member in {context.GroupName}. Click again to stop."
-                        : $"Transmit to all members of {context.GroupName}.";
+                context.PttButton.ToolTip = context.IsPttTimedOut ? "PTT timed out"
+                    : !patchAvailable ? "Group disabled"
+                    : !pttAvailable ? "Off while editing"
+                    : $"{(isMultiSelect ? "Multi-Select PTT" : "Patch PTT")}: {context.GroupName}";
             }
 
             if (context.AlertToneButton != null)
@@ -1375,13 +1371,7 @@ namespace dvmconsole
                 context.AlertToneButton.BorderBrush = GetAccentBrush(context);
                 context.AlertToneButton.IsEnabled = patchAvailable;
                 context.AlertToneButton.Opacity = patchAvailable ? 1.0 : 0.55;
-                context.AlertToneButton.ToolTip = !patchAvailable
-                    ? $"Enable {context.GroupName} before arming it for alert tones."
-                    : context.IsAlertToneTransmitting
-                        ? $"Sending tones to {context.GroupName}. Click again to cancel."
-                    : context.IsAlertToneTargetActive
-                        ? $"All members in {context.GroupName} are armed for the next alert tone. Click again to clear."
-                        : $"Arm every member in {context.GroupName} for the next alert tone.";
+                context.AlertToneButton.ToolTip = patchAvailable ? $"Alert Tone: {context.GroupName}" : "Group disabled";
             }
 
             if (context.StatusBorder != null)
@@ -1394,7 +1384,7 @@ namespace dvmconsole
             {
                 if (context.IsEditing)
                 {
-                    context.StatusText.Text = "Drag channels here to add them. Click Stop Editing to finish.";
+                    context.StatusText.Text = "Drag channels here";
                 }
                 else
                 {
@@ -1415,7 +1405,6 @@ namespace dvmconsole
                 ChannelIdentity next = context.IsOneWay && context.MissingSource != null ? context.Members.FirstOrDefault() : null;
                 context.MakeSourceButton.Visibility = next == null ? Visibility.Collapsed : Visibility.Visible;
                 context.MakeSourceButton.Content = $"Make {next?.ChannelName} the Source";
-                context.MakeSourceButton.ToolTip = $"Removes the missing member and forwards from {next?.ChannelName} to the others.";
                 context.MakeSourceButton.Background = ButtonIdleBackground;
                 context.MakeSourceButton.Foreground = InfoTextBrush;
             }
@@ -1431,18 +1420,12 @@ namespace dvmconsole
             if (context.PatchEnabledToggle != null)
             {
                 context.PatchEnabledToggle.Foreground = InfoTextBrush;
-                context.PatchEnabledToggle.ToolTip = context.IsPatchEnabled
-                    ? $"Disable {context.GroupName}. Members stay assigned, but the patch becomes inactive."
-                    : $"Enable {context.GroupName}. Members stay assigned and traffic can be forwarded again.";
             }
 
             if (context.TalkgroupListBox != null)
             {
                 context.TalkgroupListBox.Background = ListBackground;
                 context.TalkgroupListBox.BorderBrush = context.IsEditing ? GetAccentBrush(context) : ListBorderBrush;
-                context.TalkgroupListBox.ToolTip = context.IsEditing
-                    ? "Editing is active. Drag channels here from the main console."
-                    : "Group members appear here.";
             }
         }
 

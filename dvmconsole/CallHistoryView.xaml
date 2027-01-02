@@ -59,9 +59,9 @@
                     <DataGridTextColumn x:Name="EncryptionKeyIdColumn" Header="ENC KID (hex)" Binding="{Binding EncryptionKeyId, StringFormat='{}{0:X4}'}" Width="115" />
                 </DataGrid.Columns>
             </DataGrid>
-            <TextBlock Text="No calls yet" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.6" IsHitTestVisible="False">
+            <TextBlock Text="No calls yet" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
                 <TextBlock.Style>
-                    <Style TargetType="TextBlock">
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource WindowNote}">
                         <Setter Property="Visibility" Value="Collapsed" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding HasItems, ElementName=CallHistoryGrid}" Value="False">

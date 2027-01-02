@@ -237,10 +237,10 @@ namespace dvmconsole
         {
             ConsoleGpioInputReport report = consoleGpio?.PortName == port ? consoleGpio.LatestInputs : null;
             if (report == null || Stopwatch.GetElapsedTime(report.Timestamp) > TimeSpan.FromSeconds(1))
-                return "Switch inputs unavailable. Requires Console GPIO v2 firmware. Input actions are suspended while this window is open.";
+                return "Switch inputs unavailable: requires Console GPIO v2 firmware";
             return string.Join("   ", Enumerable.Range(0, ConsoleGpioSettings.InputCount)
                 .Select(index => $"A{index}: {((report.Mask & (1 << index)) != 0 ? "pressed" : "released")}")) +
-                "\nInput actions are suspended here. Release switches after closing this window before using them.";
+                "\nSwitch inputs off while open";
         }
     }
 }

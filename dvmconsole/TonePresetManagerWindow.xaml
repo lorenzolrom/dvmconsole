@@ -27,9 +27,6 @@
             <TextBlock FontSize="18"
                        FontWeight="SemiBold"
                        Text="QCII Presets" />
-            <TextBlock Margin="0,6,0,0"
-                       Opacity="0.8"
-                       Text="Save single tones, holds, or ordered tone stacks, then send them to a selected resource." />
         </StackPanel>
 
         <Grid Grid.Row="2">

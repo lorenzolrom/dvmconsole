@@ -112,13 +112,13 @@ namespace dvmconsole
             DescriptionText.Text = Command switch
             {
                 SubscriberCommand.Page when choice != null && choice.System == null =>
-                    "P25 call alert sent through every configured system, each with its own console RID. Disconnected systems are skipped and listed; pages aren't queued for later.",
-                SubscriberCommand.Page => "P25 call alert: the radio alerts and shows the console RID. Most radios acknowledge it automatically; " +
-                    $"the console waits {PageTracker.ANSWER_WINDOW.TotalSeconds:0} s for that.",
+                    "Connected systems only",
+                SubscriberCommand.Page => string.Empty,
                 SubscriberCommand.RadioCheck => "P25 radio check. Replies are not shown.",
                 SubscriberCommand.Inhibit => "P25 radio inhibit: remotely disables the target radio.",
                 _ => "P25 radio uninhibit: re-enables a previously inhibited radio."
             };
+            DescriptionText.Visibility = DescriptionText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         }
 
         private void Send_Click(object sender, RoutedEventArgs e)

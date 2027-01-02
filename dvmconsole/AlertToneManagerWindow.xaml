@@ -37,9 +37,7 @@
                         BorderThickness="1"
                         Background="{DynamicResource MaterialDesignCardBackground}">
                     <DockPanel>
-                        <TextBlock DockPanel.Dock="Top" Margin="12,10,12,0" Opacity="0.8" TextWrapping="Wrap"
-                                   Text="Check one or more tabs per tone. Right-click a selector to fill up or down. Clear Main tabs for a Toneboard-only tone. Pick a Toolbar number to put a tone on that Alert Tone button; numbers without a tone have no button. Raw P25 captures (.imbe) are sent to P25 talkgroups unchanged and show as blue tiles." />
-                        <DockPanel DockPanel.Dock="Top" Margin="12,6,12,8">
+                        <DockPanel DockPanel.Dock="Top" Margin="12,10,12,8" LastChildFill="False">
                             <Button x:Name="ManageBoardTabsButton" Content="Toneboard Tabs…" Margin="12,0,0,0" Height="32" DockPanel.Dock="Right"
                                     Click="ManageBoardTabs_Click" ToolTip="Create, rename or delete Toneboard tabs." Style="{StaticResource MaterialDesignOutlinedButton}" />
                             <Button x:Name="AddBoardTabButton" Content="Add to selected tone" Margin="12,0,0,0" Height="32" DockPanel.Dock="Right" IsEnabled="False"
@@ -47,7 +45,6 @@
                             <TextBox x:Name="NewTabName" Width="180" MaxLength="{x:Static local:AlertToneManagerWindow.MAX_TAB_NAME_LENGTH}" VerticalAlignment="Center"
                                      materialDesign:TextFieldAssist.CharacterCounterVisibility="Collapsed"
                                      DockPanel.Dock="Right" materialDesign:HintAssist.Hint="New Toneboard tab" TextChanged="NewTabName_TextChanged" />
-                            <TextBlock Text="Select a tone to create a custom Toneboard tab." VerticalAlignment="Center" Opacity="0.8" />
                         </DockPanel>
                         <DataGrid x:Name="AlertToneGrid"
                                   ItemsSource="{Binding AlertTones}"
@@ -157,8 +154,8 @@
                                LastChildFill="False">
                         <TextBlock DockPanel.Dock="Left"
                                    VerticalAlignment="Center"
-                                   Opacity="0.8"
-                                   Text="Next Run is local time (24-hour). One-time announcements switch off after they play." />
+                                   Style="{StaticResource WindowNote}"
+                                   Text="Next Run: local time, 24-hour" />
 
                         <StackPanel Orientation="Horizontal"
                                     DockPanel.Dock="Right">

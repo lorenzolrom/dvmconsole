@@ -8,7 +8,7 @@
         Style="{StaticResource MaterialDesignWindow}" Background="{DynamicResource MaterialDesignPaper}" FontFamily="{DynamicResource MaterialDesignFont}"
         Icon="/dvmconsole;component/Assets/select.png">
     <DockPanel Margin="16">
-        <TextBlock DockPanel.Dock="Top" Text="Show, hide and reorder tabs." Opacity="0.7" FontSize="12" Margin="0,0,0,8" />
+        <TextBlock DockPanel.Dock="Top" Text="Show, hide and reorder tabs." Style="{StaticResource WindowNote}" Margin="0,0,0,8" />
         <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
             <Button Content="Reset Order" Height="34" Padding="14,0" Click="ResetOrder_Click" ToolTip="Put the tabs back in the codeplug's order"
                     Style="{StaticResource MaterialDesignOutlinedButton}" />
@@ -20,7 +20,7 @@
                  PreviewKeyDown="ZoneList_PreviewKeyDown" DragOver="ZoneList_DragOver" Drop="ZoneList_Drop">
             <ListBox.ItemTemplate>
                 <DataTemplate>
-                    <DockPanel Background="Transparent" ToolTip="Drag to reorder, or press Alt+Up or Alt+Down.">
+                    <DockPanel Background="Transparent" ToolTip="Reorder: drag, Alt+Up, Alt+Down">
                         <Path DockPanel.Dock="Right" Width="13" Height="9" VerticalAlignment="Center" Margin="8,0,4,0" Cursor="SizeNS"
                               Data="M0,1 H13 M0,4.5 H13 M0,8 H13" Stroke="{DynamicResource MaterialDesignBody}" StrokeThickness="1.2" Opacity="0.6" />
                         <CheckBox IsChecked="{Binding IsVisible, Mode=OneWay}" Click="Zone_Click" Content="{Binding ZoneName}" HorizontalAlignment="Left" />

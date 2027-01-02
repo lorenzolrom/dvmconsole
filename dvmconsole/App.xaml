@@ -12,6 +12,12 @@
                 <ResourceDictionary Source="/dvmconsole;component/Themes/ConsoleDark.xaml" />
                 <ResourceDictionary Source="/dvmconsole;component/Themes/ConsoleToolbar.xaml" />
             </ResourceDictionary.MergedDictionaries>
+            <!-- A window's notes and status messages: one size everywhere. -->
+            <Style x:Key="WindowNote" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Opacity" Value="0.72" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

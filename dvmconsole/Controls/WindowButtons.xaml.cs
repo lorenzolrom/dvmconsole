@@ -35,7 +35,6 @@ namespace dvmconsole.Controls
         private Func<object> edits;
         private Func<string> save;
         private Func<bool> commit;
-        private string savedText;
         /// <summary>The edits as they were last loaded or saved, and as they were when the note was shown.</summary>
         private string saved;
         private string noted;
@@ -59,13 +58,11 @@ namespace dvmconsole.Controls
         /// <param name="edits">What Save keeps, as the window shows it now. It is compared as JSON.</param>
         /// <param name="save">Saves, and returns null or why it couldn't.</param>
         /// <param name="commit">Finishes an edit still open in a table. False when it isn't valid.</param>
-        /// <param name="savedText">What to say once it is saved.</param>
-        internal void Edit(Func<object> edits, Func<string> save, Func<bool> commit = null, string savedText = "Saved")
+        internal void Edit(Func<object> edits, Func<string> save, Func<bool> commit = null)
         {
             this.edits = edits;
             this.save = save;
             this.commit = commit;
-            this.savedText = savedText;
             SaveButton.Visibility = Visibility.Visible;
             SaveButton.IsDefault = true;
             MarkSaved();
@@ -201,7 +198,7 @@ namespace dvmconsole.Controls
                 return false;
             }
             MarkSaved();
-            ShowSaved(savedText);
+            ShowSaved("Saved");
             return true;
         }
 

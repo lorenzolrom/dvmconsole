@@ -53,20 +53,10 @@ namespace dvmconsole
                         new TextRow(editor, "transmitTimeoutSeconds", none, order)
                         {
                             Prompt = "180", Unit = "seconds; 0 is no limit", IsPlain = true,
-                            Help = "The longest an individual or group PTT may stay keyed. Generated tones and patches aren't limited."
+                            Help = "Operator PTT only"
                         },
-                        new FlagRow(editor, "patchSourceIdPassthrough", none, order) { Help = "Off: calls a patch forwards carry the console's radio ID." },
-                        new FileRow(editor, "keyFile", none, order) { Prompt = "None", Help = "A KFDtool encrypted container (.ekc). The console asks for its password when it opens it." }
-                    }
-                },
-                new()
-                {
-                    Rows =
-                    {
-                        new NoteRow
-                        {
-                            Text = "Layouts, patches, tones, volumes and recording settings are saved with this codeplug."
-                        }
+                        new FlagRow(editor, "patchSourceIdPassthrough", none, order) { Help = "Off: console's radio ID" },
+                        new FileRow(editor, "keyFile", none, order) { Prompt = "None", Help = "KFDtool .ekc file" }
                     }
                 }
             };
@@ -87,7 +77,7 @@ namespace dvmconsole
                 {
                     Rows =
                     {
-                        new TextRow(editor, "name", id, order) { IsRequired = true, Change = name => editor.RenameSystem(id[0], name), Help = "System name. Renaming updates its channels." },
+                        new TextRow(editor, "name", id, order) { IsRequired = true, Change = name => editor.RenameSystem(id[0], name) },
                         new ValueRow { Title = "Used By", Get = Used }
                     }
                 },
@@ -101,7 +91,7 @@ namespace dvmconsole
                         new SecretRow(editor, "password", id, order) { IsRequired = true, Help = "The FNE's password." },
                         new FlagRow(editor, "encrypted", id, order) { Help = "Must match the FNE." },
                         new SecretRow(editor, "presharedKey", id, order) { Help = "For an encrypted connection: 64 hexadecimal characters." },
-                        new SecretRow(editor, "kmfPresharedKey", id, order) { Help = "Only if the FNE encrypts its key responses (kmfEncKeyRequest): its kmfPresharedKey, 64 hexadecimal characters." }
+                        new SecretRow(editor, "kmfPresharedKey", id, order) { Help = "kmfPresharedKey: 64 hex characters" }
                     }
                 },
                 new()
@@ -109,8 +99,8 @@ namespace dvmconsole
                     Title = "Identity",
                     Rows =
                     {
-                        new TextRow(editor, "peerId", id, order) { IsRequired = true, IsPlain = true, Help = "This console's peer ID on the FNE. Each console needs its own." },
-                        new TextRow(editor, "identity", id, order) { IsRequired = true, Help = "The name the FNE shows for this console." },
+                        new TextRow(editor, "peerId", id, order) { IsRequired = true, IsPlain = true, Help = "Unique to each console" },
+                        new TextRow(editor, "identity", id, order) { IsRequired = true, Help = "Name shown on the FNE" },
                         new TextRow(editor, "rid", id, order) { IsRequired = true, Help = "Console transmit RID." },
                         new TextRow(editor, "nxdnRid", id, order) { Prompt = "Same as Radio ID", Help = "1 to 65535." }
                     }
@@ -120,8 +110,8 @@ namespace dvmconsole
                     Title = "Radio Aliases",
                     Rows =
                     {
-                        new TextRow(editor, "aliasPath", id, order) { Prompt = "alias.yml", Help = "Names for radio IDs, in the codeplug's folder." },
-                        new FlagRow(editor, "syncRadioAliases", id, order) { Help = "Get the alias list from the FNE after connecting." }
+                        new TextRow(editor, "aliasPath", id, order) { Prompt = "alias.yml", Help = "Radio ID names" },
+                        new FlagRow(editor, "syncRadioAliases", id, order)
                     }
                 }
             };
@@ -139,7 +129,7 @@ namespace dvmconsole
                         new TextRow(editor, "name", id, order) { IsRequired = true },
                         new ChoiceRow(editor, "type", id, order, () => new EditorChoice[] { new("patch", "Patch"), new("multiselect", "Multi-Select") })
                         {
-                            Help = "A patch forwards calls between its members. A multi-select group is keyed together."
+                            Help = "Patch: forwards calls. Multi-Select: keyed together"
                         }
                     }
                 },
@@ -150,7 +140,7 @@ namespace dvmconsole
                     {
                         new ValueRow { Get = () => editor.Members(id[0]) is { Count: > 0 } members ? string.Join("\n", members) : "None yet" },
                         new ButtonRow { Button = "Choose in Groups", Press = chooseMembers, When = () => editor.IsOpenInConsole },
-                        new NoteRow { Text = "Members are chosen in Groups while the codeplug is open in the console.", When = () => !editor.IsOpenInConsole }
+                        new NoteRow { Text = "Codeplug not open", When = () => !editor.IsOpenInConsole }
                     }
                 }
             };
@@ -210,11 +200,11 @@ namespace dvmconsole
                 new DividerRow(),
                 new TextRow(editor, "scrambler_code", ids, order)
                 {
-                    Prompt = "0", IsPlain = true, When = () => Mode() == "analog", Help = "0 is off; 2 to 16 invert the audio. This is not secure encryption."
+                    Prompt = "0", IsPlain = true, When = () => Mode() == "analog", Help = "0 = off, 2–16 = inverted. Not encryption"
                 },
                 new ChoiceRow(editor, "algo", ids, order, Algorithms) { Standard = "none", When = () => Mode() is not (null or "analog") },
                 new TextRow(editor, "keyId", ids, order) { Prompt = "Hexadecimal", When = () => Mode() is not (null or "analog") && Encrypts() },
-                new FlagRow(editor, "selectable_encryption", ids, order) { Help = "Shows a switch on the card between encrypted (or scrambled) and clear." },
+                new FlagRow(editor, "selectable_encryption", ids, order) { Help = "Encrypted/clear switch on the card" },
                 new DividerRow(),
                 new FlagRow(editor, "rx_only", ids, order) { Help = "Blocks all transmit, including patches and tones." },
                 new ChoiceRow(editor, "card_size", ids, order, () => new EditorChoice[] { new("small", "Small"), new("normal", "Normal"), new("large", "Large") }) { Standard = "normal" },

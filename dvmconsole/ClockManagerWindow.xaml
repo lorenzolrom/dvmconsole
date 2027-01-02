@@ -30,9 +30,6 @@
             <TextBlock FontSize="18"
                        FontWeight="SemiBold"
                        Text="Clock Manager" />
-            <TextBlock Margin="0,6,0,0"
-                       Opacity="0.8"
-                       Text="Enable up to eight clocks for the top-right toolbar area, choose each clock's UTC offset, and color-code the boxes." />
         </StackPanel>
 
         <Border Grid.Row="2"
