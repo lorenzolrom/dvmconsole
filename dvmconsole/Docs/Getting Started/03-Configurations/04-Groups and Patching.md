@@ -58,7 +58,7 @@ If that setting is off, patches start disabled after restart even though members
 
 # Two-Way Patch
 
-When **Enable One-Way Patch** is off:
+When **One-Way** is off:
 
 - Patch Mode: Two-Way
 - All members can transmit and receive.
@@ -69,7 +69,9 @@ In this mode, any listed member can become the active patch source. Audio receiv
 
 # One-Way Patch
 
-When **Enable One-Way Patch** is on:
+**One-Way** only sets the direction. The patch forwards once **Patch Enabled** is on too.
+
+When **One-Way** is on:
 
 - Patch Mode: One-Way
 - First listed member is the source.
@@ -162,8 +164,10 @@ Resource cards show top-right indicators for patch or multi-select membership.
 
 Common meanings:
 
-- `patch_edit_off.png`: resource belongs to a disabled patch
-- `patch_edit_on.png`: resource belongs to an enabled patch
+- `patch_edit_off.png`: resource belongs to a disabled patch, or to a one-way patch whose source is hidden or missing
+- `patch_edit_on.png`: resource belongs to an enabled patch, and both sends to and receives from its enabled patches
+- `patch_source_on.png` (arrow up): resource is the source of its enabled one-way patches
+- `patch_destination_on.png` (arrow down): resource only receives from its enabled one-way patches
 - `msel_inactive.png`: resource belongs to a multi-select group
 
 If a resource belongs to both a patch and a multi-select group, the multi-select indicator takes priority in the card indicator area.

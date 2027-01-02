@@ -153,7 +153,8 @@ namespace dvmconsole
                 {
                     bool enabled = enabledStates != null && enabledStates.TryGetValue(group.Key, out bool isEnabled) && isEnabled;
                     bool oneWay = patchGroupModes.TryGetValue(group.Key, out bool isOneWay) && isOneWay;
-                    sb.AppendLine($"  {group.Key} ({(enabled ? "enabled" : "disabled")}, {(oneWay ? "one-way" : "two-way")})");
+                    string direction = !oneWay ? "two-way" : IsOneWaySource(group.Key, channelKey) ? "one-way source" : "one-way destination";
+                    sb.AppendLine($"  {group.Key} ({(enabled ? "enabled" : "disabled")}, {direction})");
 
                     foreach (SettingsManager.PatchTalkgroupMember member in group.Value.Where(m => m != null))
                     {

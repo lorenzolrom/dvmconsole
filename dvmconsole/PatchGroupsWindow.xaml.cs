@@ -464,8 +464,8 @@ namespace dvmconsole
 
                 CheckBox oneWayToggle = new CheckBox
                 {
-                    Content = "Enable One-Way Patch",
-                    Margin = new Thickness(6, 0, 6, 2),
+                    Content = "One-Way",
+                    Margin = new Thickness(26, 0, 6, 2), // only changes how an enabled patch forwards
                     IsChecked = context.IsOneWay,
                     Foreground = InfoTextBrush,
                     Visibility = isMultiSelect ? Visibility.Collapsed : Visibility.Visible,
@@ -490,7 +490,7 @@ namespace dvmconsole
 
                 TextBlock memberOrderHint = new TextBlock
                 {
-                    Margin = new Thickness(26, 2, 6, 8),
+                    Margin = new Thickness(46, 2, 6, 8),
                     Text = "Member Order: 1 = Source, 2+ = Destinations",
                     FontSize = 12,
                     TextWrapping = TextWrapping.Wrap,
@@ -507,7 +507,7 @@ namespace dvmconsole
 
                 context.SourceWarning = new TextBlock
                 {
-                    Margin = new Thickness(26, 0, 6, 6),
+                    Margin = new Thickness(46, 0, 6, 6),
                     FontSize = 12,
                     TextWrapping = TextWrapping.Wrap,
                     Foreground = SOURCE_PROBLEM_BRUSH,
@@ -517,7 +517,7 @@ namespace dvmconsole
 
                 context.MakeSourceButton = new Button
                 {
-                    Margin = new Thickness(26, 0, 6, 8),
+                    Margin = new Thickness(46, 0, 6, 8),
                     Padding = new Thickness(12, 0, 12, 0),
                     Height = 28,
                     HorizontalAlignment = HorizontalAlignment.Left,
@@ -1412,9 +1412,6 @@ namespace dvmconsole
             if (context.OneWayToggle != null)
             {
                 context.OneWayToggle.Foreground = InfoTextBrush;
-                context.OneWayToggle.ToolTip = context.IsOneWay
-                    ? "Disable one-way patch mode."
-                    : "Enable one-way patch mode.";
             }
 
             if (context.PatchEnabledToggle != null)

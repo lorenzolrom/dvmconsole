@@ -7064,6 +7064,7 @@ namespace dvmconsole
             RefreshPatchPtt();
             PublishActiveGroups(publishImmediately: false, reason: "group modes changed");
             SynchronizeActivePatchReceiveStreams();
+            UpdatePatchMemberIndicators(FilterPatchMemberships(currentPatchMemberships), patchGroupEnabledStates);
         }
 
         /// <summary>
@@ -7178,6 +7179,16 @@ namespace dvmconsole
                 members?.Count > 0 && !IsPatchMemberVisible(members[0], hiddenZoneNames);
         }
 
+        /// <summary>
+        /// Determines whether a resource is member 1 of a patch, the source when the patch is one-way.
+        /// </summary>
+        private bool IsOneWaySource(string groupName, string memberKey)
+        {
+            return currentPatchMemberships.TryGetValue(groupName, out List<SettingsManager.PatchTalkgroupMember> members) &&
+                members.FirstOrDefault() is SettingsManager.PatchTalkgroupMember source &&
+                string.Equals(BuildPatchTargetKey(source.SystemName, source.Tgid), memberKey, StringComparison.OrdinalIgnoreCase);
+        }
+
         private bool IsPatchMemberVisible(SettingsManager.PatchTalkgroupMember member, HashSet<string> hiddenZoneNames)
         {
             if (member == null || string.IsNullOrWhiteSpace(member.SystemName) || string.IsNullOrWhiteSpace(member.Tgid))
@@ -7224,21 +7235,34 @@ namespace dvmconsole
             Dictionary<string, bool> enabledStates = null)
         {
             HashSet<string> patchMembers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            HashSet<string> activePatchMembers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> patchSenders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> patchReceivers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             List<PatchStatusService.RegistryView> registries = patchStatusService?.GetRegistryViews() ?? new List<PatchStatusService.RegistryView>();
+
+            HashSet<string> hiddenZoneNames = GetHiddenResourceZoneSet();
 
             enabledStates ??= new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 
             foreach (KeyValuePair<string, List<SettingsManager.PatchTalkgroupMember>> kvp in memberships ?? new Dictionary<string, List<SettingsManager.PatchTalkgroupMember>>())
             {
-                bool isEnabled = enabledStates.TryGetValue(kvp.Key, out bool enabled) && enabled;
+                // a one-way patch without its source forwards nothing, so it counts as disabled. Hidden members are already
+                // left out of these memberships, so the source comes from the committed ones.
+                bool isActive = enabledStates.TryGetValue(kvp.Key, out bool enabled) && enabled &&
+                    !(currentPatchMemberships.TryGetValue(kvp.Key, out List<SettingsManager.PatchTalkgroupMember> committed) &&
+                        IsOneWaySourceUnavailable(kvp.Key, committed, hiddenZoneNames));
+                bool isOneWay = patchGroupModes.TryGetValue(kvp.Key, out bool oneWay) && oneWay;
                 foreach (SettingsManager.PatchTalkgroupMember member in (kvp.Value ?? new List<SettingsManager.PatchTalkgroupMember>())
                     .Where(m => !string.IsNullOrWhiteSpace(m?.SystemName) && !string.IsNullOrWhiteSpace(m?.Tgid)))
                 {
                     string memberKey = BuildPatchTargetKey(member.SystemName, member.Tgid);
                     patchMembers.Add(memberKey);
-                    if (isEnabled)
-                        activePatchMembers.Add(memberKey);
+                    if (!isActive)
+                        continue;
+                    bool isSource = isOneWay && IsOneWaySource(kvp.Key, memberKey);
+                    if (!isOneWay || isSource)
+                        patchSenders.Add(memberKey);
+                    if (!isSource)
+                        patchReceivers.Add(memberKey);
                 }
             }
 
@@ -7255,14 +7279,15 @@ namespace dvmconsole
                     string channelKey = BuildPatchTargetKey(channel.ResourceSystemName, channel.DstId);
                     List<RegistryPatch> registryPatches = FindRegistryPatches(channel, registries);
                     bool isMember = patchMembers.Contains(channelKey);
-                    bool isActive = activePatchMembers.Contains(channelKey);
+                    bool sends = patchSenders.Contains(channelKey);
+                    bool receives = patchReceivers.Contains(channelKey);
                     bool isPatchedRemotely = registryPatches.Count > 0;
 
                     // local membership and remote (registry) patches are kept apart so the card can show the remote
                     // patch icon when only another console has this resource patched
-                    channel.SetPatchMembershipIndicator(isMember, isActive,
+                    channel.SetPatchMembershipIndicator(isMember, sends || receives,
                         isMember || isPatchedRemotely ? BuildPatchIndicatorToolTip(channel, memberships, enabledStates, registryPatches) : null,
-                        isPatchedRemotely);
+                        isPatchedRemotely, sends, receives);
                 }
 
             }

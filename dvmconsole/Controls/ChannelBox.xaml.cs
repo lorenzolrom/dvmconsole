@@ -110,6 +110,8 @@ namespace dvmconsole.Controls
         private Visibility indicatorIconVisibility = Visibility.Collapsed;
         private string indicatorIconToolTip = "Member of one or more patch groups";
         private string patchIndicatorToolTip;
+        private bool patchSends = true;
+        private bool patchReceives = true;
         private Visibility tarIndicatorVisibility = Visibility.Collapsed;
         private string tarIndicatorToolTip = "TAR recording enabled for this channel";
         private Visibility selectableEncryptionVisibility = Visibility.Collapsed;
@@ -2101,7 +2103,8 @@ namespace dvmconsole.Controls
         /// Multi-select membership takes priority. Otherwise, in order: an enabled patch group on this console shows
         /// the patch enabled icon; an active patch reported by another console through the FNE patch status registry
         /// shows the remote patch icon; patch groups on this console that are all disabled show the patch disabled
-        /// icon; with no patches anywhere the icon is hidden.
+        /// icon; with no patches anywhere the icon is hidden. In one-way patches the enabled icon is an arrow: up when this
+        /// resource only feeds its enabled patches, down when it only receives from them.
         /// </remarks>
         private void UpdateIndicatorIcon()
         {
@@ -2118,7 +2121,8 @@ namespace dvmconsole.Controls
                     string defaultToolTip;
                     if (IsPatchGroupActive)
                     {
-                        IndicatorIconSource = "/dvmconsole;component/Assets/patch_edit_on.png";
+                        string icon = !patchReceives ? "patch_source_on" : !patchSends ? "patch_destination_on" : "patch_edit_on";
+                        IndicatorIconSource = $"/dvmconsole;component/Assets/{icon}.png";
                         defaultToolTip = "Member of one or more enabled patch groups";
                     }
                     else if (IsPatchedRemotely)
@@ -2146,11 +2150,16 @@ namespace dvmconsole.Controls
         /// Sets the patch membership indicator state for this resource.
         /// </summary>
         /// <param name="isMember">Member of at least one patch group on this console.</param>
-        /// <param name="isActive">Member of at least one enabled patch group on this console.</param>
+        /// <param name="isActive">Member of at least one enabled patch group on this console that can forward.</param>
         /// <param name="toolTip">Patch details to show on hover, or null for the default text.</param>
         /// <param name="isPatchedRemotely">Another console reports an active patch containing this resource.</param>
-        public void SetPatchMembershipIndicator(bool isMember, bool isActive = false, string toolTip = null, bool isPatchedRemotely = false)
+        /// <param name="sends">At least one of the enabled patches forwards calls heard on this resource.</param>
+        /// <param name="receives">At least one of the enabled patches forwards other members' calls to this resource.</param>
+        public void SetPatchMembershipIndicator(bool isMember, bool isActive = false, string toolTip = null, bool isPatchedRemotely = false,
+            bool sends = true, bool receives = true)
         {
+            patchSends = sends;
+            patchReceives = receives;
             IsPatchGroupMember = isMember;
             IsPatchGroupActive = isMember && isActive;
             IsPatchedRemotely = isPatchedRemotely;

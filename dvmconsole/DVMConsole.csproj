@@ -57,6 +57,8 @@
     <None Remove="Assets\patch_edit_off_light.png" />
     <None Remove="Assets\patch_edit_on.png" />
     <None Remove="Assets\patch_edit_on_light.png" />
+    <None Remove="Assets\patch_source_on.png" />
+    <None Remove="Assets\patch_destination_on.png" />
     <None Remove="Assets\patch_remote_on.png" />
     <None Remove="Assets\msel_active.png" />
     <None Remove="Assets\msel_inactive.png" />
@@ -247,6 +249,12 @@
       <CopyToOutputDirectory>Never</CopyToOutputDirectory>
     </Resource>
     <Resource Include="Assets\patch_edit_on_light.png">
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Assets\patch_source_on.png">
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Assets\patch_destination_on.png">
       <CopyToOutputDirectory>Never</CopyToOutputDirectory>
     </Resource>
     <Resource Include="Assets\patch_remote_on.png">
