@@ -28,7 +28,7 @@ namespace dvmconsole
     /// </summary>
     public partial class DtmfPresetManagerWindow : Window, INotifyPropertyChanged
     {
-        public sealed class DtmfPresetStepItem : INotifyPropertyChanged
+        public sealed class DtmfPresetStepItem : INotifyPropertyChanged, ITextChecked
         {
             private string kind = SettingsManager.DTMF_PRESET_STEP_KIND_DIGIT;
             private string digit = "1";
@@ -75,9 +75,8 @@ namespace dvmconsole
                     if (IsHold)
                         return;
 
-                    string enteredDigit = value?.Trim().ToUpperInvariant() ?? string.Empty;
-                    if (enteredDigit.Length != 1 || !"0123456789*#ABCD".Contains(enteredDigit))
-                        throw new FormatException("Enter one DTMF digit: 0-9, *, #, or A-D.");
+                    if (!TryParseDigit(value, out string enteredDigit))
+                        throw new FormatException(DIGIT_NOT_VALID);
                     Digit = enteredDigit;
                 }
             }
@@ -96,6 +95,21 @@ namespace dvmconsole
                     PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DurationSeconds)));
                 }
             }
+
+            private const string DIGIT_NOT_VALID = "Enter one DTMF digit: 0-9, *, #, or A-D.";
+
+            private static bool TryParseDigit(string text, out string digit)
+            {
+                digit = text?.Trim().ToUpperInvariant() ?? string.Empty;
+                return digit.Length == 1 && "0123456789*#ABCD".Contains(digit);
+            }
+
+            string ITextChecked.CheckText(string property, string text) => property switch
+            {
+                nameof(DigitDisplay) when !IsHold && !TryParseDigit(text, out _) => DIGIT_NOT_VALID,
+                nameof(DurationSeconds) when double.TryParse(text, out double seconds) && !double.IsFinite(seconds) => "Enter a finite duration in seconds.",
+                _ => null
+            };
 
             private bool IsHold => string.Equals(Kind, SettingsManager.TONE_PRESET_STEP_KIND_HOLD, StringComparison.OrdinalIgnoreCase);
 

@@ -30,7 +30,7 @@ namespace dvmconsole
     /// </summary>
     public partial class TonePresetManagerWindow : Window, INotifyPropertyChanged
     {
-        public sealed class TonePresetStepItem : INotifyPropertyChanged
+        public sealed class TonePresetStepItem : INotifyPropertyChanged, ITextChecked
         {
             private string kind = "Tone";
             private double frequencyHz = 1000;
@@ -59,12 +59,23 @@ namespace dvmconsole
                     if (IsHold)
                         return;
 
-                    if (!Double.TryParse(value, out double parsedFrequency) ||
-                        !double.IsFinite(parsedFrequency) || parsedFrequency < 1 || parsedFrequency > 4000)
-                        throw new FormatException("Enter a frequency from 1 to 4000 Hz.");
+                    if (!TryParseFrequency(value, out double parsedFrequency))
+                        throw new FormatException(FREQUENCY_NOT_VALID);
                     FrequencyHz = parsedFrequency;
                 }
             }
+
+            private const string FREQUENCY_NOT_VALID = "Enter a frequency from 1 to 4000 Hz.";
+
+            private static bool TryParseFrequency(string text, out double frequency) =>
+                double.TryParse(text, out frequency) && double.IsFinite(frequency) && frequency >= 1 && frequency <= 4000;
+
+            string ITextChecked.CheckText(string property, string text) => property switch
+            {
+                nameof(FrequencyDisplay) when !IsHold && !TryParseFrequency(text, out _) => FREQUENCY_NOT_VALID,
+                nameof(DurationSeconds) when double.TryParse(text, out double seconds) && !double.IsFinite(seconds) => "Enter a finite duration in seconds.",
+                _ => null
+            };
 
             private bool IsHold => string.Equals(Kind, "Hold", StringComparison.OrdinalIgnoreCase);
 
