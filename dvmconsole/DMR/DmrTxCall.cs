@@ -11,7 +11,6 @@
 *
 */
 
-using System.Diagnostics;
 using System.Threading.Channels;
 using fnecore.DMR;
 
@@ -113,23 +112,26 @@ internal sealed class DmrTxCall : IDisposable
 
     private async Task PumpAsync()
     {
-        long lastSent = 0;
+        var schedule = new PacketSchedule(60);
         ushort sequence = 0;
         bool started = false;
         bool failed = false;
+        bool ranDry = false;
         try
         {
             cancel.Token.ThrowIfCancellationRequested();
+            await schedule.WaitAsync(false, cancel.Token).ConfigureAwait(false);
             send(system.CreateDMRHeader(call), sequence++);
             started = true;
-            lastSent = Stopwatch.GetTimestamp();
+            schedule.Sent();
             await foreach (byte[] voice in audio.Reader.ReadAllAsync(cancel.Token).ConfigureAwait(false))
             {
-                await PaceAsync(lastSent, cancel.Token).ConfigureAwait(false);
+                await schedule.WaitAsync(ranDry, cancel.Token).ConfigureAwait(false);
                 cancel.Token.ThrowIfCancellationRequested();
                 send(system.CreateDMRVoice(call, voice), sequence);
                 sequence = (ushort)((sequence + 1) % ushort.MaxValue);
-                lastSent = Stopwatch.GetTimestamp();
+                schedule.Sent();
+                ranDry = audio.Reader.Count == 0;
             }
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
@@ -146,21 +148,15 @@ internal sealed class DmrTxCall : IDisposable
                 int remaining = call.PendingVoiceBursts;
                 for (int i = 0; i < remaining; i++)
                 {
-                    await PaceAsync(lastSent, CancellationToken.None).ConfigureAwait(false);
+                    await schedule.WaitAsync(false, CancellationToken.None).ConfigureAwait(false);
                     send(system.CreateDMRSilence(call), sequence);
                     sequence = (ushort)((sequence + 1) % ushort.MaxValue);
-                    lastSent = Stopwatch.GetTimestamp();
+                    schedule.Sent();
                 }
-                await PaceAsync(lastSent, CancellationToken.None).ConfigureAwait(false);
+                await schedule.WaitAsync(false, CancellationToken.None).ConfigureAwait(false);
                 send(system.CreateDMRRelease(call), ushort.MaxValue);
             }
         }
-    }
-
-    private static async Task PaceAsync(long lastSent, CancellationToken token)
-    {
-        TimeSpan delay = TimeSpan.FromMilliseconds(60) - Stopwatch.GetElapsedTime(lastSent);
-        if (delay > TimeSpan.Zero) await Task.Delay(delay, token).ConfigureAwait(false);
     }
 
     public void Dispose()

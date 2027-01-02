@@ -214,7 +214,10 @@ namespace dvmconsole
                             return;
                         EndTarTxRecording(channel, system, config);
                         channel.PttState = false;
+                        // Left set, it would keep the card out of every later patched call.
+                        channel.PatchForwardingTxState = false;
                         ResetChannel(channel);
+                        channel.VolumeMeterLevel = 0;
                     }));
                 }
             }

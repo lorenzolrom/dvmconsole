@@ -11,7 +11,6 @@
 *
 */
 
-using System.Diagnostics;
 using System.Threading.Channels;
 using fnecore.NXDN;
 
@@ -112,18 +111,20 @@ internal sealed class NxdnTxCall : IDisposable
     private async Task PumpAsync()
     {
         ushort sequence = 0;
-        long lastSent = 0;
+        var schedule = new PacketSchedule(80);
         bool started = false;
+        bool ranDry = false;
         try
         {
             await foreach (byte[] packet in packets.Reader.ReadAllAsync(cancel.Token).ConfigureAwait(false))
             {
-                await WaitForPacketTimeAsync(lastSent, cancel.Token).ConfigureAwait(false);
+                await schedule.WaitAsync(ranDry, cancel.Token).ConfigureAwait(false);
                 cancel.Token.ThrowIfCancellationRequested();
                 send(packet, sequence);
                 started = true;
-                lastSent = Stopwatch.GetTimestamp();
+                schedule.Sent();
                 sequence = (ushort)((sequence + 1) % ushort.MaxValue);
+                ranDry = packets.Reader.Count == 0;
             }
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
@@ -131,19 +132,10 @@ internal sealed class NxdnTxCall : IDisposable
         {
             if (started)
             {
-                await WaitForPacketTimeAsync(lastSent).ConfigureAwait(false);
+                await schedule.WaitAsync(false, CancellationToken.None).ConfigureAwait(false);
                 send(system.CreateNXDNRelease(call), ushort.MaxValue);
             }
         }
-    }
-
-    private static async Task WaitForPacketTimeAsync(long lastSent, CancellationToken cancellationToken = default)
-    {
-        if (lastSent == 0)
-            return;
-        TimeSpan remaining = TimeSpan.FromMilliseconds(80) - Stopwatch.GetElapsedTime(lastSent);
-        if (remaining > TimeSpan.Zero)
-            await Task.Delay(remaining, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
