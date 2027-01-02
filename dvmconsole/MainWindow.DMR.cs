@@ -87,14 +87,19 @@ namespace dvmconsole
                             SrcId = source, DstId = uint.Parse(config.Tgid),
                             Slot = checked((byte)config.Slot), TxStreamID = stream
                         };
+                        PatchForwardCall patchCall = channel.PatchForward;
                         channel.DmrTx = new DmrTxCall(fne, call,
                             samples => EncodeDmrCodeword(channel, samples),
                             (packet, sequence) =>
                             {
                                 if (!IsFneSystemConnected(system.Name))
                                     throw new InvalidOperationException("The FNE disconnected during DMR transmit.");
-                                if (!fne.IsStreamRejected(stream))
-                                    fne.SendDMRFrame(call, packet, sequence);
+                                if (fne.IsStreamRejected(stream))
+                                    return;
+                                fne.SendDMRFrame(call, packet, sequence);
+                                // The first packet is the header, and the last the release.
+                                if (sequence is not (0 or ushort.MaxValue))
+                                    patchCall?.NoteVoiceSent();
                             });
                     }
                     short[] samples = new short[160];

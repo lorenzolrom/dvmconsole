@@ -69,10 +69,10 @@ namespace dvmconsole.Controls
         }
 
         /// <summary>
-        /// Whether this card's voice is on the air from here or the other card. A transmission's encryption is fixed when it
-        /// starts, so the secure/clear button must wait: it would show secure over clear voice.
+        /// Whether this card's voice or tone is on the air from here or the other card. A transmission's encryption is fixed
+        /// when it starts, so the secure/clear button must wait: it would show secure over clear voice.
         /// </summary>
-        private bool IsEncryptionFixed => PttState || PatchForwardingTxState || TransmitsOnOtherCard;
+        private bool IsEncryptionFixed => PttState || IsTransmitting || TransmitsOnOtherCard;
 
         /// <summary>
         /// Each input owns its request; the final release ends the call.

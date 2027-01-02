@@ -22,7 +22,7 @@ A tone's button, on the toolbar, a tab or the Toneboard, is red while its tone g
 
 Alert tone transmit still uses the configured resource, system, talkgroup, mode, and validation rules.
 
-If the target TG is unavailable on the connected FNE, the console blocks the action and shows why on the card.
+If the target TG is unavailable on the connected FNE, the console blocks the action and shows why on the card. A resource that is already transmitting from its card on another tab is skipped with `TG IN USE`.
 
 ---
 

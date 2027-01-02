@@ -24,7 +24,8 @@ namespace dvmconsole
             if (config.GetChannelMode() != Codeplug.ChannelMode.Analog)
                 return true;
             ChannelBox channel = FindChannelBySystemAndTgid(config.System, config.Tgid);
-            bool finishing = channel != null && !channel.AnalogEndTask.IsCompleted;
+            bool finishing = GetPttResourceCards().Any(card => !card.AnalogEndTask.IsCompleted &&
+                ChannelMatchesResource(card, config.System, config.Tgid));
             Codeplug.System system = Codeplug.GetSystemForChannel(config);
             bool valid = uint.TryParse(config.GetSourceRid(system), out uint sourceId) && sourceId is > 0 and <= 0xFFFFFF &&
                 uint.TryParse(config.Tgid, out uint destinationId) && destinationId is > 0 and <= 0xFFFFFF;
@@ -59,6 +60,7 @@ namespace dvmconsole
                     if (channel.AnalogTx == null)
                     {
                         uint sourceId = sourceIdOverride ?? uint.Parse(config.GetSourceRid(system));
+                        PatchForwardCall patchCall = channel.PatchForward;
                         channel.AnalogTx = new AnalogTxCall(sourceId, uint.Parse(config.Tgid), stream,
                             channel.IsTxEncrypted ? config.ScramblerCode : 0,
                             (packet, sequence) =>
@@ -69,6 +71,8 @@ namespace dvmconsole
                                     return;
                                 fne.peer.SendMasterTraffic(new Tuple<byte, byte>(Constants.NET_FUNC_PROTOCOL,
                                     Constants.NET_PROTOCOL_SUBFUNC_ANALOG), packet, sequence, stream);
+                                if (sequence != ushort.MaxValue)
+                                    patchCall?.NoteVoiceSent();
                             });
                     }
                     if (channel.AnalogTx.StreamId != stream)

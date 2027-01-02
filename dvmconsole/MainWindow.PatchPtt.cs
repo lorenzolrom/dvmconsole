@@ -86,10 +86,13 @@ namespace dvmconsole
 
         /// <summary>
         /// Releases an operator input. A press that keyed several cards ends as a whole, from whichever of them it is released.
+        /// The same resource's card on another tab keeps its own press: a shared transmission ends when both let go.
         /// </summary>
         private void ReleasePtt(ChannelBox card, object input)
         {
-            var pressed = new HashSet<ChannelBox>(card.GetPttSources(input)) { card };
+            bool isPressed = IsPressHolding(card, input);
+            var pressed = new HashSet<ChannelBox>(card.GetPttSources(input)
+                .Where(source => !isPressed || !IsSameResource(source, card))) { card };
             foreach (ChannelBox held in GetPttResourceCards().Append(card).Distinct().ToList())
                 foreach (ChannelBox source in pressed)
                     held.SetPttInput(held == source ? input : new ChannelBox.PttForCard(source, input), false);
@@ -148,6 +151,13 @@ namespace dvmconsole
         private static List<ChannelBox> GetCardsSharingPtt(ChannelBox card) => card.GetPttForCards()
             .Select(hold => hold.Source).Where(source => IsSameResource(source, card)).Distinct().ToList();
 
+        /// <summary>
+        /// Gets the same resource's cards on other tabs that are transmitting. A talkgroup has one transmission, so nothing
+        /// may start another on this card meanwhile.
+        /// </summary>
+        private IEnumerable<ChannelBox> GetTransmittingCopies(ChannelBox card) => GetPttResourceCards()
+            .Where(other => other != card && (other.PttState || other.TxStreamId != 0) && IsSameResource(other, card));
+
         private void RefreshSharedPttCards()
         {
             List<ChannelBox> cards = GetPttResourceCards();
@@ -158,7 +168,7 @@ namespace dvmconsole
 
         /// <summary>
         /// Shows on each card what its PTT now covers, and releases held cards that the pressed card's patches no longer
-        /// reach. Cards added to a patch join at the next press.
+        /// reach, or all of them with PTT Follows Patch off. Cards added to a patch join at the next press.
         /// </summary>
         private void RefreshPatchPtt()
         {
@@ -166,11 +176,9 @@ namespace dvmconsole
             var reach = new Dictionary<ChannelBox, HashSet<ChannelBox>>();
             foreach (ChannelBox card in GetPttResourceCards())
             {
-                List<(string GroupName, ChannelBox Card)> targets = GetPatchPttTargets(card, cards);
+                List<(string GroupName, ChannelBox Card)> targets = settingsManager.PttFollowsPatch ? GetPatchPttTargets(card, cards) : new();
                 reach[card] = targets.SelectMany(target => cards[BuildPatchTargetKey(target.Card.ResourceSystemName, target.Card.DstId)]).ToHashSet();
-                card.SetPatchPtt(settingsManager.PttFollowsPatch
-                    ? targets.Where(target => target.Card.IsSelected).Select(target => target.GroupName).Distinct().ToList()
-                    : new List<string>());
+                card.SetPatchPtt(targets.Where(target => target.Card.IsSelected).Select(target => target.GroupName).Distinct().ToList());
             }
             ReleasePttForCards((source, card) => !IsSameResource(source, card) &&
                 !(reach.TryGetValue(source, out HashSet<ChannelBox> reached) && reached.Contains(card)));
@@ -208,16 +216,34 @@ namespace dvmconsole
             .ToLookup(card => BuildPatchTargetKey(card.ResourceSystemName, card.DstId));
 
         /// <summary>
-        /// Gets the cards that the enabled patches would forward a call heard on this card to, each with its patch. Like
-        /// forwarding, a resource with several cards uses the first, and receive-only resources are left out.
+        /// Gets the cards that the enabled patches would forward a call heard on this card to, each with its patch. Receive-only
+        /// resources are left out.
         /// </summary>
         private List<(string GroupName, ChannelBox Card)> GetPatchPttTargets(ChannelBox card, ILookup<string, ChannelBox> cards)
         {
             if (card.IsLocalPlayback || card.IsRxOnly)
                 return new();
             return patchManager.GetForwardTargets(card.ResourceSystemName, card.DstId)
-                .Select(target => (target.GroupName, Card: cards[target.MemberKey].FirstOrDefault()))
+                .Select(target => (target.GroupName, Card: ChoosePatchCard(cards[target.MemberKey])))
                 .Where(target => target.Card != null && !target.Card.IsRxOnly).ToList();
+        }
+
+        private ChannelBox FindPatchCard(string systemName, string tgid) =>
+            ChoosePatchCard(GetPttResourceCards().Where(card => ChannelMatchesResource(card, systemName, tgid)));
+
+        /// <summary>
+        /// Chooses the card a patch or group transmits on for a resource that has several: the first, or a selected one when
+        /// the first is not. Selected ones that would transmit differently leave it to the first, which then sends nothing.
+        /// </summary>
+        /// <param name="copies">The resource's cards, in tab order.</param>
+        private static ChannelBox ChoosePatchCard(IEnumerable<ChannelBox> copies)
+        {
+            List<ChannelBox> cards = copies.ToList();
+            ChannelBox first = cards.FirstOrDefault();
+            if (first == null || first.IsSelected || first.IsRxOnly)
+                return first;
+            List<ChannelBox> selected = cards.Where(card => IsGroupTransmitAllowed(card) && IsSameResource(card, first)).ToList();
+            return selected.Count > 0 && selected.All(card => SharesTransmission(card, selected[0])) ? selected[0] : first;
         }
 
         /// <summary>

@@ -146,6 +146,7 @@ namespace dvmconsole
                 foreach (ChannelBox card in cards)
                 {
                     if (activeToneTransmitCancels.TryGetValue(GetToneTransmitKey(card), out CancellationTokenSource tone) &&
+                        toneTransmitCards.GetValueOrDefault(tone) == card &&
                         toneTransmitCompletions.TryGetValue(tone, out TaskCompletionSource completion))
                         ending.Add(completion.Task);
                 }
@@ -155,7 +156,7 @@ namespace dvmconsole
             {
                 card.CanStartPtt = _ => false;
                 TryResourceCleanup(card.ReleaseAllPttInputs);
-                TryResourceCleanup(() => StopTonePlaybackForChannel(card, sendFallbackEndSignal: card.PageState || card.HoldState));
+                TryResourceCleanup(() => StopTonePlaybackForChannel(card, sendFallbackEndSignal: card.PageState || card.HoldState, ownToneOnly: true));
                 TryResourceCleanup(() => selectedChannelsManager.RemoveSelectedChannel(card));
             }
             await Task.WhenAll(ending);

@@ -46,6 +46,10 @@ namespace dvmconsole
             public string MemberKey { get; set; } = string.Empty;
             public uint StreamId { get; set; }
             public uint OutboundSourceId { get; set; }
+            /// <summary>
+            /// Whether that is the caller's ID. The configured fallback RID can be the same number.
+            /// </summary>
+            public bool IsCallerId { get; set; }
         }
 
         private sealed class GroupRuntime
@@ -101,23 +105,25 @@ namespace dvmconsole
 
         private readonly struct AudioWorkItem
         {
-            public AudioWorkItem(string systemName, string tgid, uint sourceId, uint streamId)
+            public AudioWorkItem(string systemName, string tgid, uint sourceId, bool isCallerId, uint streamId)
             {
                 SystemName = systemName;
                 Tgid = tgid;
                 SourceId = sourceId;
+                IsCallerId = isCallerId;
                 StreamId = streamId;
             }
 
             public string SystemName { get; }
             public string Tgid { get; }
             public uint SourceId { get; }
+            public bool IsCallerId { get; }
             public uint StreamId { get; }
         }
 
         private readonly Func<string, string, string, uint, string, uint, uint> beginForward;
         private readonly Action<string, string, uint, uint> endForward;
-        private readonly Action<string, string, byte[], uint, uint> sendForwardAudio;
+        private readonly Action<string, string, byte[], uint, bool, uint> sendForwardAudio;
         private readonly Func<string, string, uint> getFallbackSourceId;
 
         private readonly object sync = new object();
@@ -143,13 +149,13 @@ namespace dvmconsole
         /// The callback must roll back any partial acquisition before throwing.</param>
         /// <param name="endForward">Releases only the matching outbound stream, including local cleanup
         /// when sending the terminator fails.</param>
-        /// <param name="sendForwardAudio">Receives system, talkgroup, PCM, source ID and expected outbound stream ID.
-        /// The callback must reject audio if the destination no longer owns that stream.</param>
+        /// <param name="sendForwardAudio">Receives system, talkgroup, PCM, source ID, whether that is the caller's ID,
+        /// and expected outbound stream ID. The callback must reject audio if the destination no longer owns that stream.</param>
         /// <param name="getFallbackSourceId"></param>
         public PatchManager(
             Func<string, string, string, uint, string, uint, uint> beginForward,
             Action<string, string, uint, uint> endForward,
-            Action<string, string, byte[], uint, uint> sendForwardAudio,
+            Action<string, string, byte[], uint, bool, uint> sendForwardAudio,
             Func<string, string, uint> getFallbackSourceId)
         {
             this.beginForward = beginForward;
@@ -345,7 +351,10 @@ namespace dvmconsole
                         group.Source.SourceId = sourceId;
                         group.Source.SourceIdLatched = true;
                         foreach (ForwardTarget target in group.ActiveTargets.Values)
+                        {
                             target.OutboundSourceId = sourceId;
+                            target.IsCallerId = true;
+                        }
                     }
 
                     // Retry missing targets on source progress. ExecuteStarts uses the
@@ -373,7 +382,7 @@ namespace dvmconsole
                         ReferenceEquals(group, audioSource.Group) && ReferenceEquals(group.Source, audioSource.Source))
                     {
                         sends.AddRange(group.ActiveTargets.Values.Select(t =>
-                            new AudioWorkItem(t.SystemName, t.Tgid, t.OutboundSourceId, t.StreamId)));
+                            new AudioWorkItem(t.SystemName, t.Tgid, t.OutboundSourceId, t.IsCallerId, t.StreamId)));
                     }
                 }
             }
@@ -385,7 +394,7 @@ namespace dvmconsole
                     if (!outboundStreams.Contains(BuildStreamKey(send.SystemName, send.Tgid, send.StreamId)))
                         continue;
                 }
-                sendForwardAudio(send.SystemName, send.Tgid, pcm, send.SourceId, send.StreamId);
+                sendForwardAudio(send.SystemName, send.Tgid, pcm, send.SourceId, send.IsCallerId, send.StreamId);
             }
         }
 
@@ -546,7 +555,8 @@ namespace dvmconsole
                 bool ownsReservation = true;
                 try
                 {
-                    uint outboundSourceId = start.Passthrough && start.SourceId != 0
+                    bool isCallerId = start.Passthrough && start.SourceId != 0;
+                    uint outboundSourceId = isCallerId
                         ? start.SourceId : getFallbackSourceId(start.Member.SystemName, start.Member.Tgid);
 
                     // Fallback resolution may dispatch to the UI and invalidate the queued source.
@@ -575,7 +585,8 @@ namespace dvmconsole
                                 Tgid = start.Member.Tgid,
                                 MemberKey = start.Member.Key,
                                 StreamId = streamId,
-                                OutboundSourceId = outboundSourceId
+                                OutboundSourceId = outboundSourceId,
+                                IsCallerId = isCallerId
                             };
 
                             string streamKey = BuildStreamKey(start.Member.SystemName, start.Member.Tgid, streamId);

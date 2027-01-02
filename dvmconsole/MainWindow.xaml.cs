@@ -194,6 +194,8 @@ namespace dvmconsole
         private readonly object toneTransmitSync = new object();
         private readonly Dictionary<string, CancellationTokenSource> activeToneTransmitCancels = new Dictionary<string, CancellationTokenSource>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<CancellationTokenSource, TaskCompletionSource> toneTransmitCompletions = new();
+        /// <summary>The card each tone is going out on. Guarded by <see cref="toneTransmitSync"/>.</summary>
+        private readonly Dictionary<CancellationTokenSource, ChannelBox> toneTransmitCards = new();
         private readonly HashSet<PendingAlertToneSend> pendingAlertToneSends = new HashSet<PendingAlertToneSend>();
         private System.Windows.Threading.DispatcherTimer alertToneScheduleTimer;
         private bool alertToneScheduleCheckInProgress;
@@ -281,6 +283,8 @@ namespace dvmconsole
         {
             public CancellationTokenSource Cancel { get; } = new CancellationTokenSource();
             public HashSet<string> TargetKeys { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            /// <summary>The cards it will go out on. A resource's other cards share the key.</summary>
+            public HashSet<ChannelBox> TargetCards { get; } = new HashSet<ChannelBox>();
             /// <summary>Tone transmit keys of the targets that are members of each armed alert tone group, by group name.</summary>
             public Dictionary<string, HashSet<string>> GroupTargetKeys { get; } = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         }
@@ -1179,10 +1183,10 @@ namespace dvmconsole
             bool reload = string.Equals(Codeplug?.SourcePath, candidate.SourcePath, StringComparison.OrdinalIgnoreCase);
             string tabName = reload && resourceTabs.SelectedItem is TabItem tab ? GetTabDisplayName(tab) : null;
             // Its setup goes in while no codeplug is loaded, so neither one's cards ever see the other's.
-            await ReloadResourcesAsync((channels, streams) =>
+            await ReloadResourcesAsync((cards, streams) =>
             {
                 useSetup?.Invoke();
-                LoadCodeplugCore(candidate, reload ? channels : null, reload ? streams : null);
+                LoadCodeplugCore(candidate, reload ? cards : null, reload ? streams : null);
                 SelectResourceTabByName(tabName);
             });
             if (!ReferenceEquals(Codeplug, candidate))
@@ -1249,7 +1253,7 @@ namespace dvmconsole
         }
 
         /// <summary>Quiesces old resources before replacing their configuration or widgets.</summary>
-        private Task ReloadResourcesAsync(Action<List<string>, List<string>> rebuild)
+        private Task ReloadResourcesAsync(Action<Dictionary<string, bool>, List<string>> rebuild)
         {
             if (isShuttingDown || isReloadingResources)
                 return resourceReloadTask;
@@ -1259,7 +1263,7 @@ namespace dvmconsole
             return resourceReloadTask;
         }
 
-        private async Task ReloadResourcesCoreAsync(Action<List<string>, List<string>> rebuild)
+        private async Task ReloadResourcesCoreAsync(Action<Dictionary<string, bool>, List<string>> rebuild)
         {
             bool completed = false;
             try
@@ -1268,7 +1272,7 @@ namespace dvmconsole
                 // Publish the tracked reload before selection callbacks can reenter it.
                 await Task.Yield();
                 await zoneTabTask;
-                List<string> channels = CaptureActiveSelectedChannelKeys();
+                Dictionary<string, bool> cards = CaptureCardSelection();
                 List<string> streams = CaptureActiveWebStreamNames();
                 IsEnabled = false;
                 // An edit started now would be saved with the setup that comes next.
@@ -1279,7 +1283,7 @@ namespace dvmconsole
                 if (!isShuttingDown)
                 {
                     tarManager.ResumeRecording();
-                    rebuild(channels, streams);
+                    rebuild(cards, streams);
                     completed = !isShuttingDown;
                 }
             }
@@ -1404,7 +1408,7 @@ namespace dvmconsole
             catch (Exception ex) { Log.StackTrace(ex, false); }
         }
 
-        private void LoadCodeplugCore(Codeplug candidate, List<string> activeChannels = null, List<string> activeStreams = null)
+        private void LoadCodeplugCore(Codeplug candidate, Dictionary<string, bool> cardSelection = null, List<string> activeStreams = null)
         {
             Log.Startup("Loading codeplug");
             ForgetEmergencies();
@@ -1432,7 +1436,7 @@ namespace dvmconsole
                 Log.Startup("Building resource widgets");
 
                 // generate widgets and enable controls
-                GenerateChannelWidgetsCore(activeChannels, activeStreams);
+                GenerateChannelWidgetsCore(cardSelection, activeStreams);
                 RefreshPatchPtt();
                 UpdatePatchMemberIndicators(FilterPatchMemberships(memberships), patchGroupEnabledStates);
                 UpdateMultiSelectIndicators(FilterMultiSelectMemberships(memberships));
@@ -1463,7 +1467,7 @@ namespace dvmconsole
             return ReloadResourcesAsync(GenerateChannelWidgetsCore);
         }
 
-        private void GenerateChannelWidgetsCore(List<string> activeChannelKeys, List<string> activeWebStreamNames)
+        private void GenerateChannelWidgetsCore(Dictionary<string, bool> cardSelection, List<string> activeWebStreamNames)
         {
             Cursor = Cursors.Wait;
 
@@ -1629,10 +1633,10 @@ namespace dvmconsole
             ApplyVisibleGroupMembers();
             RefreshAllChannelConnectionVisuals();
 
-            RestoreSelectedChannels();
+            RestoreSelectedChannels(cardSelection);
             InitializeKeyboardShortcuts();
             RestoreSelectedWebStreams();
-            RestoreRuntimeSelectedResourceSnapshot(activeChannelKeys, activeWebStreamNames, hiddenZoneNames);
+            RestoreRuntimeSelectedResourceSnapshot(cardSelection, activeWebStreamNames, hiddenZoneNames);
             Cursor = Cursors.Arrow;
         }
 
@@ -1952,14 +1956,15 @@ namespace dvmconsole
             }
         }
 
-        private List<string> CaptureActiveSelectedChannelKeys()
+        /// <summary>
+        /// Gets whether each card is selected, by its position key: a resource's cards on several tabs are selected separately.
+        /// </summary>
+        private Dictionary<string, bool> CaptureCardSelection()
         {
-            return GetSelectedChannelsForPersistence()
-                .Where(channel => !channel.IsLocalPlayback)
-                .Select(BuildChannelSelectionKey)
-                .Where(key => !string.IsNullOrWhiteSpace(key))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            var selection = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            foreach (ChannelBox card in GetPttResourceCards().Where(card => !card.IsLocalPlayback))
+                selection[GetChannelPositionKey(card)] = card.IsSelected;
+            return selection;
         }
 
         private List<string> CaptureActiveWebStreamNames()
@@ -1973,26 +1978,19 @@ namespace dvmconsole
         }
 
         private void RestoreRuntimeSelectedResourceSnapshot(
-            IEnumerable<string> activeChannelKeys,
+            IReadOnlyDictionary<string, bool> cardSelection,
             IEnumerable<string> activeWebStreamNames,
             HashSet<string> hiddenZoneNames)
         {
-            HashSet<string> hiddenChannelKeys = GetHiddenZoneChannelKeys(hiddenZoneNames);
-            HashSet<string> visibleActiveChannelKeys = new HashSet<string>(
-                (activeChannelKeys ?? Enumerable.Empty<string>())
-                    .Where(key => !string.IsNullOrWhiteSpace(key) && !hiddenChannelKeys.Contains(key.Trim()))
-                    .Select(key => key.Trim()),
-                StringComparer.OrdinalIgnoreCase);
-
-            if (visibleActiveChannelKeys.Count > 0)
+            if (cardSelection?.Values.Contains(true) == true)
             {
                 bool previousSuppressPersistence = suppressSelectedResourcePersistence;
                 suppressSelectedResourcePersistence = true;
                 try
                 {
-                    foreach (ChannelBox channel in GetAllCanvases().SelectMany(canvas => canvas.Children.OfType<ChannelBox>()))
+                    foreach (ChannelBox channel in GetPttResourceCards().Where(card => !card.IsLocalPlayback))
                     {
-                        if (!visibleActiveChannelKeys.Contains(BuildChannelSelectionKey(channel)))
+                        if (!cardSelection.TryGetValue(GetChannelPositionKey(channel), out bool wasSelected) || !wasSelected)
                             continue;
                         if (channel.IsSelected)
                             continue;
@@ -2280,7 +2278,11 @@ namespace dvmconsole
                 PersistSelectedResourceState();
         }
 
-        private void RestoreSelectedChannels()
+        /// <summary>
+        /// Selects the cards of the saved resources, if that option is on.
+        /// </summary>
+        /// <param name="cardSelection">On a reload, the cards there were: they stay as they were instead. Null at startup.</param>
+        private void RestoreSelectedChannels(IReadOnlyDictionary<string, bool> cardSelection)
         {
             if (!settingsManager.RestoreSelectedChannelsOnStartup)
                 return;
@@ -2295,7 +2297,7 @@ namespace dvmconsole
                 {
                     foreach (ChannelBox channel in canvas.Children.OfType<ChannelBox>())
                     {
-                        if (channel.IsLocalPlayback)
+                        if (channel.IsLocalPlayback || cardSelection?.ContainsKey(GetChannelPositionKey(channel)) == true)
                             continue;
 
                         string resourceKey = BuildChannelSelectionKey(channel);
@@ -2325,9 +2327,12 @@ namespace dvmconsole
         {
             StopOperatorPtt(e);
             e.PatchForwardStreamId = 0;
-            e.PatchForwardStarted = null;
-            callHistoryWindow?.TransmissionEnded(e.PatchForwardHistory);
-            e.PatchForwardHistory = null;
+            if (e.PatchForward != null)
+            {
+                e.PatchForward.IsEnded = true;
+                callHistoryWindow?.TransmissionEnded(e.PatchForward.History);
+                e.PatchForward = null;
+            }
             lock (e.P25Sync)
             {
                 if (e.TxStreamId != 0)
@@ -2610,6 +2615,12 @@ namespace dvmconsole
             return BuildChannelSelectionKey(channel);
         }
 
+        /// <summary>
+        /// Whether a tone is sending this card's stream. The tone key cannot tell, because a resource's cards share it.
+        /// </summary>
+        private bool IsToneStream(ChannelBox channel, uint streamId) => streamId != 0 &&
+            gpioToneTransmissions.TryGetValue(channel, out var tone) && tone.StreamId == streamId;
+
         private CancellationTokenSource TryStartToneTransmitSession(ChannelBox channel)
         {
             if (isReloadingResources || isShuttingDown)
@@ -2626,6 +2637,7 @@ namespace dvmconsole
                 CancellationTokenSource cancelSource = new CancellationTokenSource();
                 activeToneTransmitCancels[key] = cancelSource;
                 toneTransmitCompletions[cancelSource] = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                toneTransmitCards[cancelSource] = channel;
                 return cancelSource;
             }
         }
@@ -2641,8 +2653,12 @@ namespace dvmconsole
                 {
                     activeToneTransmitCancels.Remove(key);
                 }
-                if (cancelSource != null && toneTransmitCompletions.Remove(cancelSource, out TaskCompletionSource completion))
-                    completion.TrySetResult();
+                if (cancelSource != null)
+                {
+                    toneTransmitCards.Remove(cancelSource);
+                    if (toneTransmitCompletions.Remove(cancelSource, out TaskCompletionSource completion))
+                        completion.TrySetResult();
+                }
             }
 
             cancelSource?.Dispose();
@@ -2664,8 +2680,8 @@ namespace dvmconsole
             foreach (ChannelBox channel in targets)
             {
                 string key = GetToneTransmitKey(channel);
-                if (!string.IsNullOrWhiteSpace(key))
-                    pending.TargetKeys.Add(key);
+                if (!string.IsNullOrWhiteSpace(key) && pending.TargetKeys.Add(key))
+                    pending.TargetCards.Add(channel);
             }
 
             if (includeArmedGroups)
@@ -2713,13 +2729,15 @@ namespace dvmconsole
         /// Removes one target from every loading send; a send left without targets is cancelled.
         /// The caller holds <see cref="toneTransmitSync"/>.
         /// </summary>
+        /// <param name="key">The target's tone transmit key.</param>
+        /// <param name="card">Only sends going out on this card, or null for any card of the resource.</param>
         /// <returns>True when a loading send targeted <paramref name="key"/>.</returns>
-        private bool CancelPendingAlertToneSendsForKeyLocked(string key)
+        private bool CancelPendingAlertToneSendsForKeyLocked(string key, ChannelBox card)
         {
             bool found = false;
             foreach (PendingAlertToneSend pending in pendingAlertToneSends)
             {
-                if (!pending.TargetKeys.Remove(key))
+                if ((card != null && !pending.TargetCards.Contains(card)) || !pending.TargetKeys.Remove(key))
                     continue;
 
                 found = true;
@@ -2770,12 +2788,18 @@ namespace dvmconsole
             return pendingAlertToneSends.Any(pending => pending.TargetKeys.Contains(key));
         }
 
-        private bool StopTonePlaybackForChannel(ChannelBox channel, bool sendFallbackEndSignal)
+        /// <summary>
+        /// Stops a tone that is going out, or loading, for a card's resource.
+        /// </summary>
+        /// <param name="sendFallbackEndSignal">End the card's transmission when no tone was stopped.</param>
+        /// <param name="ownToneOnly">Leave a tone alone that is going out from the resource's card on another tab. For
+        /// cleanup of this card; an operator's stop ends it from either.</param>
+        private bool StopTonePlaybackForChannel(ChannelBox channel, bool sendFallbackEndSignal, bool ownToneOnly = false)
         {
             if (channel == null)
                 return false;
 
-            bool cancelledActiveTone = false;
+            bool cancelledActiveTone = false, onOtherCard = false;
             string key = GetToneTransmitKey(channel);
 
             lock (toneTransmitSync)
@@ -2783,16 +2807,21 @@ namespace dvmconsole
                 if (!string.IsNullOrWhiteSpace(key) &&
                     activeToneTransmitCancels.TryGetValue(key, out CancellationTokenSource cancelSource))
                 {
-                    cancelledActiveTone = true;
-                    cancelSource.Cancel();
+                    onOtherCard = ownToneOnly && toneTransmitCards.GetValueOrDefault(cancelSource) != channel;
+                    if (!onOtherCard)
+                    {
+                        cancelledActiveTone = true;
+                        cancelSource.Cancel();
+                    }
                 }
 
                 // a send still loading its file counts as this card's tone
-                if (!string.IsNullOrWhiteSpace(key) && CancelPendingAlertToneSendsForKeyLocked(key))
+                if (!string.IsNullOrWhiteSpace(key) && CancelPendingAlertToneSendsForKeyLocked(key, ownToneOnly ? channel : null))
                     cancelledActiveTone = true;
             }
 
-            audioManager.StopOneShot(key);
+            if (!onOtherCard)
+                audioManager.StopOneShot(key);
             channel.VolumeMeterLevel = 0;
 
             if (!cancelledActiveTone && sendFallbackEndSignal)
@@ -2897,9 +2926,10 @@ namespace dvmconsole
             SlotStatus slotStatus = FindActiveReceiveStatus(channel, cpgChannel);
 
             bool ownsOutput = OwnsReceiveOutput(channel);
-            if (ownsOutput || channel.TxStreamId != 0)
+            // While the resource's card on another tab transmits, this one only ends what it carries itself.
+            if (channel.TxStreamId != 0 || (ownsOutput && (channel.IsReceiving || !GetTransmittingCopies(channel).Any())))
                 StopGroupTransmissionsForChannel(channel);
-            StopTonePlaybackForChannel(channel, sendFallbackEndSignal: channel.PageState || channel.HoldState);
+            StopTonePlaybackForChannel(channel, sendFallbackEndSignal: channel.PageState || channel.HoldState, ownToneOnly: true);
             EndTarRxRecordingFromChannelState(system, cpgChannel, channel, slotStatus, DateTime.Now);
             ClearReceiveState(channel, slotStatus);
             if (ownsOutput)
@@ -3559,7 +3589,7 @@ namespace dvmconsole
             {
                 if (channel.IsLocalPlayback)
                     continue;
-                if (forHold && (!channel.IsEnabled || channel.IsReceiving || channel.PttState || channel.PageState))
+                if (forHold && (!channel.IsEnabled || channel.IsReceiving || channel.PttState || channel.PageState || GetTransmittingCopies(channel).Any()))
                     continue;
 
                 if (!TryResolveChannelEndpoint(channel, out Codeplug.Channel cpgChannel, out Codeplug.System system, out PeerSystem fne, out string endpointError))
@@ -3594,6 +3624,12 @@ namespace dvmconsole
                 if (channel.TxStreamId != 0)
                 {
                     Log.WriteWarning($"{channel.ChannelName} CHANNEL already has active stream {channel.TxStreamId}; skipping tone stack.");
+                    continue;
+                }
+                if (GetTransmittingCopies(channel).Any())
+                {
+                    Log.WriteWarning($"{channel.ChannelName} is already transmitting from its card on another tab; skipping tone stack.");
+                    RefuseTransmit("TG IN USE", TG_IN_USE_MESSAGE, channel);
                     continue;
                 }
 
@@ -5238,7 +5274,7 @@ namespace dvmconsole
             if (candidate == null && !string.IsNullOrWhiteSpace(settingsManager.LastCodeplugPath))
                 candidate = Codeplug;
 
-            await ReloadResourcesAsync((channels, streams) =>
+            await ReloadResourcesAsync((cards, streams) =>
             {
                 useSetup?.Invoke();
                 menuToggleLockWidgets.IsChecked = settingsManager.LockWidgets;
@@ -5261,7 +5297,7 @@ namespace dvmconsole
                 if (candidate != null)
                     LoadCodeplugCore(candidate);
                 else
-                    GenerateChannelWidgetsCore(channels, streams);
+                    GenerateChannelWidgetsCore(cards, streams);
             });
             if (opensCodeplug && ReferenceEquals(Codeplug, candidate))
             {
@@ -6901,7 +6937,7 @@ namespace dvmconsole
             if (IsPatchPttTargetActive(systemName, tgid))
                 return PatchGroupsWindow.PatchTalkgroupState.Transmitting;
 
-            ChannelBox channel = FindChannelBySystemAndTgid(systemName, tgid);
+            ChannelBox channel = FindPatchCard(systemName, tgid);
             if (patchManager.IsForwardTargetActive(systemName, tgid))
                 return PatchGroupsWindow.PatchTalkgroupState.Transmitting;
             if (channel == null)
@@ -7311,7 +7347,12 @@ namespace dvmconsole
                 if (!TryResolvePatchEndpoint(member.SystemName, member.Tgid, out ChannelBox channelBox, out _, out _, out _))
                     continue;
 
-                channelBox.PageState = IsGroupTransmitAllowed(channelBox) && (e.IsActive || IsAlertToneGroupTargetStillActive(member));
+                bool isArmed = e.IsActive || IsAlertToneGroupTargetStillActive(member);
+                channelBox.PageState = IsGroupTransmitAllowed(channelBox) && isArmed;
+                // The group may have been armed while the resource's card on another tab was the one in use.
+                if (!isArmed)
+                    foreach (ChannelBox copy in GetPttResourceCards().Where(card => card.PageState && IsSameResource(card, channelBox)))
+                        copy.PageState = false;
             }
         }
 
@@ -7355,6 +7396,11 @@ namespace dvmconsole
                 if (channelBox.TxStreamId != 0)
                 {
                     Log.WriteWarning($"({system.Name}) {cpgChannel.GetChannelMode().ToString().ToUpperInvariant()} Traffic *CALL START     * TGID {tgid} skipped for Patch PTT; channel already has active stream {channelBox.TxStreamId}.");
+                    continue;
+                }
+                if (GetTransmittingCopies(channelBox).Any())
+                {
+                    RefuseTransmit("TG IN USE", TG_IN_USE_MESSAGE, channelBox);
                     continue;
                 }
 
@@ -7446,14 +7492,20 @@ namespace dvmconsole
         }
 
         /// <summary>
-        /// Releases only this resource's group PTT and patch forwarding legs when it is deselected.
+        /// Releases only this resource's group PTT and patch forwarding legs when it is deselected. A group PTT leg going
+        /// out from its card on another tab goes on.
         /// </summary>
         private void StopGroupTransmissionsForChannel(ChannelBox channel)
         {
             string key = BuildPatchTargetKey(channel.ResourceSystemName, channel.DstId);
             PatchPttTargetSession session;
             lock (patchPttSync)
-                activePatchPttTargets.Remove(key, out session);
+            {
+                if (activePatchPttTargets.TryGetValue(key, out session) && session.Channel == channel)
+                    activePatchPttTargets.Remove(key);
+                else
+                    session = null;
+            }
 
             if (session != null)
             {
@@ -7594,7 +7646,18 @@ namespace dvmconsole
         /// <returns></returns>
         private bool TryResolvePatchEndpoint(string systemName, string tgid, out ChannelBox channelBox, out Codeplug.Channel cpgChannel, out Codeplug.System system, out PeerSystem fne)
         {
-            channelBox = FindChannelBySystemAndTgid(systemName, tgid);
+            channelBox = FindPatchCard(systemName, tgid);
+            return TryResolveChannelEndpoint(channelBox, out cpgChannel, out system, out fne, out _);
+        }
+
+        /// <summary>
+        /// Resolves the endpoint a patch forward call started on. Selecting another card of the resource meanwhile changes
+        /// where the next call goes, not this one.
+        /// </summary>
+        private bool TryResolvePatchForward(string systemName, string tgid, uint streamId, out ChannelBox channelBox, out Codeplug.Channel cpgChannel, out Codeplug.System system, out PeerSystem fne)
+        {
+            channelBox = streamId == 0 ? null : GetPttResourceCards().FirstOrDefault(card => card.TxStreamId == streamId &&
+                card.PatchForwardStreamId == streamId && ChannelMatchesResource(card, systemName, tgid));
             return TryResolveChannelEndpoint(channelBox, out cpgChannel, out system, out fne, out _);
         }
 
@@ -7623,7 +7686,8 @@ namespace dvmconsole
             // Forwarding can only acquire an idle card, never borrow another sender's stream.
             if (channelBox.TxStreamId != 0 || channelBox.PttState || channelBox.PatchForwardingTxState ||
                 channelBox.PageState || channelBox.HoldState || channelBox.IsReceiving ||
-                !channelBox.AnalogEndTask.IsCompleted || !channelBox.DmrEndTask.IsCompleted || !channelBox.NxdnEndTask.IsCompleted)
+                !channelBox.AnalogEndTask.IsCompleted || !channelBox.DmrEndTask.IsCompleted || !channelBox.NxdnEndTask.IsCompleted ||
+                GetTransmittingCopies(channelBox).Any())
                 return 0;
             lock (toneTransmitSync)
             {
@@ -7681,7 +7745,12 @@ namespace dvmconsole
                     fne.SendP25TDU(sourceId, dstId, true, streamId, encrypted: channelBox.IsTxEncrypted && cpgChannel.HasEncryptionConfig());
 
                 Log.WriteLine($"Patch forward started: {channelBox.ChannelName} ({systemName} TG {tgid}) stream {streamId}, source {sourceId}.");
-                channelBox.PatchForwardStarted = () => ShowPatchedCall(channelBox, cpgChannel, system, groupName, sourceId, inboundKey, streamId);
+                ushort? encryptionKeyId = cpgChannel.GetChannelMode() != Codeplug.ChannelMode.Analog && channelBox.IsTxStreamEncrypted
+                    ? cpgChannel.GetKeyId() : null;
+                PatchForwardCall call = null;
+                call = new PatchForwardCall(() => Dispatcher.BeginInvoke(new Action(() =>
+                    ShowPatchedCall(call, channelBox, cpgChannel, system, groupName, inboundKey, streamId, encryptionKeyId))));
+                channelBox.PatchForward = call;
                 return streamId;
             }
             catch (Exception ex)
@@ -7700,9 +7769,13 @@ namespace dvmconsole
         /// Lists a patched call in the history of the channel it goes out on, with the ID it goes out with. A caller's own
         /// ID, named as on the caller's system, also becomes the last ID there; the console's does not.
         /// </summary>
-        private void ShowPatchedCall(ChannelBox channel, Codeplug.Channel config, Codeplug.System system, string groupName,
-            uint sourceId, string inboundKey, uint streamId)
+        private void ShowPatchedCall(PatchForwardCall call, ChannelBox channel, Codeplug.Channel config, Codeplug.System system,
+            string groupName, string inboundKey, uint streamId, ushort? encryptionKeyId)
         {
+            if (isShuttingDown || isReloadingResources)
+                return;
+
+            uint sourceId = call.SourceId;
             // A refusal still showing is the last call's: this one is going out.
             foreach (ChannelBox card in GetCardsByResource()[BuildPatchTargetKey(channel.ResourceSystemName, channel.DstId)])
                 card.ClearPatchRefusal();
@@ -7710,13 +7783,14 @@ namespace dvmconsole
             int separator = inboundKey.LastIndexOf('|');
             string callerSystemName = separator < 0 ? inboundKey : inboundKey[..separator];
             Codeplug.System callerSystem = Codeplug?.Systems?.FirstOrDefault(entry => ResourceIdentity.SystemMatches(entry.Name, callerSystemName));
-            bool own = sourceId == GetPatchFallbackSourceId(channel.ResourceSystemName, channel.DstId) || IsConsoleSourceRid(callerSystem, sourceId);
+            bool own = !call.IsCallerId || IsConsoleSourceRid(callerSystem, sourceId);
             string alias = own ? ResolveConsoleHistoryDisplayName(system) : TryResolveSubscriberAlias(callerSystem, (int)sourceId);
 
-            channel.PatchForwardHistory = callHistoryWindow?.AddConsoleTransmission(config.Name, (int)sourceId, int.Parse(config.Tgid), alias,
+            call.History = callHistoryWindow?.AddConsoleTransmission(config.Name, (int)sourceId, int.Parse(config.Tgid), alias,
                 DateTime.Now.ToString(CallHistoryWindow.TIMESTAMP_FORMAT), streamId,
-                encryptionKeyId: config.GetChannelMode() != Codeplug.ChannelMode.Analog && channel.IsTxEncrypted ? config.GetKeyId() : null,
-                patchName: groupName);
+                encryptionKeyId: encryptionKeyId, patchName: groupName);
+            if (call.IsEnded)
+                callHistoryWindow?.TransmissionEnded(call.History);
             if (own || sourceId == 0)
                 return;
 
@@ -7740,8 +7814,8 @@ namespace dvmconsole
         /// </summary>
         private void EndPatchForward(string systemName, string tgid, uint streamId, uint sourceId)
         {
-            bool hasEndpoint = TryResolvePatchEndpoint(systemName, tgid, out ChannelBox channelBox, out Codeplug.Channel cpgChannel, out Codeplug.System system, out PeerSystem fne);
-            if (channelBox == null || streamId == 0 || channelBox.TxStreamId != streamId || channelBox.PatchForwardStreamId != streamId)
+            bool hasEndpoint = TryResolvePatchForward(systemName, tgid, streamId, out ChannelBox channelBox, out Codeplug.Channel cpgChannel, out Codeplug.System system, out PeerSystem fne);
+            if (channelBox == null)
                 return;
 
             try
@@ -7783,19 +7857,19 @@ namespace dvmconsole
         /// <summary>
         /// Sends forwarded PCM audio to destination member.
         /// </summary>
-        private void SendPatchForwardAudio(string systemName, string tgid, byte[] pcm, uint sourceId, uint streamId)
+        private void SendPatchForwardAudio(string systemName, string tgid, byte[] pcm, uint sourceId, bool isCallerId, uint streamId)
         {
-            if (!TryResolvePatchEndpoint(systemName, tgid, out ChannelBox channelBox, out Codeplug.Channel cpgChannel, out Codeplug.System system, out PeerSystem fne))
+            if (!TryResolvePatchForward(systemName, tgid, streamId, out ChannelBox channelBox, out Codeplug.Channel cpgChannel, out Codeplug.System system, out PeerSystem fne))
                 return;
-            if (!IsGroupTransmitAllowed(channelBox) || streamId == 0 ||
-                channelBox.TxStreamId != streamId || channelBox.PatchForwardStreamId != streamId)
+            if (!IsGroupTransmitAllowed(channelBox))
                 return;
             if (isReloadingResources || isShuttingDown || !IsFneSystemConnected(system.Name))
                 return;
 
-            Action started = channelBox.PatchForwardStarted;
-            channelBox.PatchForwardStarted = null;
-            started?.Invoke();
+            // P25 sends the ID with every packet; the other modes keep the one they start with.
+            PatchForwardCall call = channelBox.PatchForward;
+            if (call != null && (!call.HasSource || cpgChannel.GetChannelMode() == Codeplug.ChannelMode.P25))
+                call.SetSource(sourceId, isCallerId);
 
             if (cpgChannel.GetChannelMode() == Codeplug.ChannelMode.P25)
                 P25EncodeAudioFrame(pcm, fne, channelBox, cpgChannel, system, sourceId);
@@ -7810,15 +7884,15 @@ namespace dvmconsole
         /// <summary>
         /// UI-thread wrapper for patch forward audio sends.
         /// </summary>
-        private void SendPatchForwardAudioOnUiThread(string systemName, string tgid, byte[] pcm, uint sourceId, uint streamId)
+        private void SendPatchForwardAudioOnUiThread(string systemName, string tgid, byte[] pcm, uint sourceId, bool isCallerId, uint streamId)
         {
             if (Dispatcher.CheckAccess())
             {
-                SendPatchForwardAudio(systemName, tgid, pcm, sourceId, streamId);
+                SendPatchForwardAudio(systemName, tgid, pcm, sourceId, isCallerId, streamId);
                 return;
             }
 
-            Dispatcher.Invoke(() => SendPatchForwardAudio(systemName, tgid, pcm, sourceId, streamId));
+            Dispatcher.Invoke(() => SendPatchForwardAudio(systemName, tgid, pcm, sourceId, isCallerId, streamId));
         }
 
         /// <summary>
@@ -7826,7 +7900,7 @@ namespace dvmconsole
         /// </summary>
         private uint GetPatchFallbackSourceId(string systemName, string tgid)
         {
-            Codeplug.Channel channel = FindChannelBySystemAndTgid(systemName, tgid)?.ConfiguredChannel;
+            Codeplug.Channel channel = FindPatchCard(systemName, tgid)?.ConfiguredChannel;
             Codeplug.System system = Codeplug?.GetSystemForChannel(channel);
             if (system == null || string.IsNullOrWhiteSpace(system.Rid))
                 return 0;

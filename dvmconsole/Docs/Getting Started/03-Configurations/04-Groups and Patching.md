@@ -147,10 +147,10 @@ The PTT button shows the Patch PTT icon when it covers a patch, and so does Glob
 Important behavior:
 
 - It applies to the card's PTT button, PTT keys, Global PTT, and GPIO PTT inputs.
-- Only selected members transmit. RX-only members never do.
+- Only selected members transmit. RX-only members never do. A member with cards on two tabs transmits if either is selected; deselect both to leave it out.
 - A member that cannot transmit says why on its card, and the others still go out. An analog member needs a moment after its last call ends before it can transmit again.
 - Releasing PTT ends the whole transmission. In toggle mode, clicking any transmitting member ends it.
-- If the patch is turned off or a member is removed during a transmission, those members stop and the resource you pressed stays keyed. New members join at the next press.
+- If the patch or this option is turned off, or a member is removed, during a transmission, those members stop and the resource you pressed stays keyed. New members join at the next press.
 - A resource with cards on two tabs transmits once, until PTT is released on both. If one card is set to protected and the other to clear, the second is refused with `TG IN USE`.
 - Pages, channel markers, and tones sent to armed resources still go only to the resources you choose. An alert tone sent with nothing armed goes where Global PTT would, patch included.
 

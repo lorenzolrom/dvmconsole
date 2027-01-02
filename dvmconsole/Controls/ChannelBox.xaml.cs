@@ -171,6 +171,7 @@ namespace dvmconsole.Controls
         public P25Crypto Crypter = new P25Crypto();
         // Transmit MI belongs to one stream and must not share receive synchronization state.
         internal readonly byte[] P25TxMi = new byte[P25Defines.P25_MI_LENGTH];
+        private uint txStreamId;
         internal uint P25CryptoStreamId;
         internal uint P25FailedStreamId;
         internal readonly object P25Sync = new();
@@ -1024,9 +1025,25 @@ namespace dvmconsole.Controls
         }
 
         /// <summary>
-        /// 
+        /// Stream being transmitted from this card, or 0. Starting one fixes its encryption.
         /// </summary>
-        public uint TxStreamId { get; internal set; }
+        public uint TxStreamId
+        {
+            get => txStreamId;
+            internal set
+            {
+                // Before the stream is visible to an encoder on another thread.
+                if (value != 0 && value != txStreamId)
+                    IsTxStreamEncrypted = IsTxEncrypted;
+                txStreamId = value;
+            }
+        }
+
+        /// <summary>
+        /// Whether the stream was started with encryption on. Unlike <see cref="IsTxEncrypted"/>, it cannot change before the
+        /// next stream.
+        /// </summary>
+        internal bool IsTxStreamEncrypted { get; private set; }
 
         /// <summary>
         /// Stream owned by automatic patch forwarding, separate from operator/group PTT.
@@ -1048,14 +1065,9 @@ namespace dvmconsole.Controls
         internal ReceivedCallHistory RxHistory { get; set; }
 
         /// <summary>
-        /// The history row of the patched call being sent out here.
+        /// The patched call being sent out here, or null.
         /// </summary>
-        internal CallEntry PatchForwardHistory { get; set; }
-
-        /// <summary>
-        /// Lists the patched call being sent out here, once its first audio goes out. Null after that.
-        /// </summary>
-        internal Action PatchForwardStarted { get; set; }
+        internal PatchForwardCall PatchForward { get; set; }
         internal ReceiveCallState RxCall { get; } = new ReceiveCallState();
 
         /*

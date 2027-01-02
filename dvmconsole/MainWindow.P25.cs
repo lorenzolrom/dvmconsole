@@ -112,7 +112,8 @@ namespace dvmconsole
 
                 channel.HoldState = false;
                 // The tone worker owns its terminator/session cleanup after cancellation.
-                if (StopTonePlaybackForChannel(channel, sendFallbackEndSignal: false))
+                bool isTone = IsToneStream(channel, stream);
+                if (StopTonePlaybackForChannel(channel, sendFallbackEndSignal: false, ownToneOnly: true) && isTone)
                     return;
 
                 try
@@ -172,7 +173,7 @@ namespace dvmconsole
                 return;
             }
 
-            bool encryptCall = channel.IsTxEncrypted && cpgChannel.HasEncryptionConfig();
+            bool encryptCall = channel.IsTxStreamEncrypted && cpgChannel.HasEncryptionConfig();
 
             if (channel.p25N > 17)
                 channel.p25N = 0;
@@ -376,7 +377,10 @@ namespace dvmconsole
                 fne.CreateP25LDU1Message(channel.netLDU1, ref payload, srcId, dstId, encryptCall);
 
                 if (!fne.IsStreamRejected(channel.TxStreamId))
+                {
                     peer.SendMasterTraffic(new Tuple<byte, byte>(Constants.NET_FUNC_PROTOCOL, Constants.NET_PROTOCOL_SUBFUNC_P25), payload, channel.pktSeq, channel.TxStreamId);
+                    channel.PatchForward?.NoteVoiceSent();
+                }
             }
 
             // send P25 LDU2

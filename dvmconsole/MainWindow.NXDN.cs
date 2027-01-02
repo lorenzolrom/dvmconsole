@@ -177,12 +177,17 @@ namespace dvmconsole
                                 call.KeyId = config.GetKeyId();
                                 call.Crypto.SetKey(call.KeyId, cipher, key);
                             }
+                            PatchForwardCall patchCall = channel.PatchForward;
                             channel.NxdnTx = new NxdnTxCall(fne, call,
                                 samples => EncodeNxdnCodeword(channel, samples),
                                 (packet, sequence) =>
                                 {
-                                    if (IsFneSystemConnected(system.Name) && !fne.IsStreamRejected(stream))
-                                        fne.SendNXDNFrame(call, packet, sequence);
+                                    if (!IsFneSystemConnected(system.Name) || fne.IsStreamRejected(stream))
+                                        return;
+                                    fne.SendNXDNFrame(call, packet, sequence);
+                                    // The first packet is the header, and the last the release.
+                                    if (sequence is not (0 or ushort.MaxValue))
+                                        patchCall?.NoteVoiceSent();
                                 });
                         }
                         catch { call.Dispose(); throw; }

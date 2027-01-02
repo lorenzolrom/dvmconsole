@@ -70,6 +70,12 @@ namespace dvmconsole
             // Do not replace a generated tone or group-forwarding stream with keyboard/mouse PTT.
             if (channel.TxStreamId != 0 && !channel.PttState)
                 return false;
+            if (GetTransmittingCopies(channel).Any(copy => !copy.PttState))
+            {
+                if (showWarning)
+                    RefuseTransmit("TG IN USE", TG_IN_USE_MESSAGE, channel);
+                return false;
+            }
 
             if (!CanStartPttOutsidePatchEditMode(showWarning, channel))
                 return false;

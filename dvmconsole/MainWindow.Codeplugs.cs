@@ -431,7 +431,7 @@ namespace dvmconsole
                 Codeplug = new Codeplug();
                 try { CreateTabsFromCodeplug(); }
                 finally { Codeplug = null; }
-                GenerateChannelWidgetsCore(new List<string>(), new List<string>());
+                GenerateChannelWidgetsCore(new Dictionary<string, bool>(), new List<string>());
                 settingsManager.LastCodeplugPath = string.Empty;
                 settingsManager.SaveSettings();
                 Log.WriteLine("Codeplug closed.");

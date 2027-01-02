@@ -58,9 +58,13 @@ namespace dvmconsole
             }
 
             List<ChannelBox> sharing = GetCardsSharingPtt(channel);
-            CancellationTokenSource toneCancel;
-            lock (toneTransmitSync)
-                activeToneTransmitCancels.TryGetValue(GetToneTransmitKey(channel), out toneCancel);
+            // Cards of one resource share the tone key, so the tone may be another card's.
+            CancellationTokenSource toneCancel = null;
+            if (IsToneStream(channel, stream))
+            {
+                lock (toneTransmitSync)
+                    activeToneTransmitCancels.TryGetValue(GetToneTransmitKey(channel), out toneCancel);
+            }
             PatchPttTargetSession groupSession;
             string groupKey = BuildPatchTargetKey(channel.ResourceSystemName, channel.DstId);
             lock (patchPttSync)
